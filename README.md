@@ -1,0 +1,68 @@
+# Eendraad
+
+Open-source editor for Belgian single-line electrical schematics ("eendraadschema") and
+floor plans. MIT licensed. Its native format is the plain-XML `.draad` document; files from compatible tools open as they are (the Open dialog has an "All files" filter).
+
+Eendraad is an independent implementation. It was written from scratch from the plain-XML
+structure of `.draad` files and from public electrical-drawing conventions (AREI/IEC). It contains
+no code or artwork from any other product, has no licence checks and sends no telemetry.
+It is not affiliated with the makers of any compatible software.
+
+![Schema preview](docs/screenshots/schema.png)
+![Floor plan](docs/screenshots/floor-plan.png)
+
+## Features
+- **Schema:** AREI-style eendraadschema: a busbar per differential, lettered circuits with breaker rating,
+  cable type, numbered points, symbols and room labels, plus a frame and title block (preview tab = the printed page).
+- **Diagram:** tree layout of the single-line diagram, 40 original symbols, zoom, select,
+  edit properties, add and delete nodes.
+- **Floor plan:** walls, windows, doors (left/right/opening, mirrored), stairs, furniture images,
+  diagram nodes placed on the plan; draw, drag, rotate, delete; multiple pages.
+- **Document:** installer, client, site, inspection body, paper size (A4/A3), circuit-list sorting.
+- **Favorites, copy/paste, recent files, checks:** reusable circuit fragments, copy and paste of diagram parts, and a Checks tab with
+  drafting hints (cable section vs breaker, missing differential, missing identification). The hints are not a compliance verdict.
+- **Undo/redo** for every edit; saving keeps a `.bak` of the original and preserves XML it does not understand.
+- **Export:** PDF in the layout of a keuring document (schema pages, situation plans labelled with circuit
+  letter and point number, circuit list, parts list; A4 or A3),
+  Excel (circuits + parts), SVG.
+
+Not implemented: NHC / EasyPanel exports, a favorites library, localisation.
+
+## Tests
+
+    dotnet test                       # unit tests + UI tests
+
+`tests/Eendraad.UiTests` drives the real window headlessly (Avalonia.Headless): it opens a document,
+clicks nodes, types into fields, draws on the floor plan, presses shortcuts and takes screenshots
+(saved under `tests/Eendraad.UiTests/bin/.../artifacts/`). Use the helpers in `Ui.cs`
+(`Click`, `Drag`, `TypeInto`, `SelectTab`, `Screenshot`) to script new flows.
+
+## Build and run
+Requires the .NET SDK (the projects target `net11.0`; change `TargetFramework` for an older SDK).
+
+    dotnet build
+    dotnet test
+    dotnet run --project src/Eendraad.App -- path/to/file.draad
+
+## Command line
+
+    eendraad info   <file.draad>                    structure summary
+    eendraad svg    <file.draad> <out.svg>          diagram as SVG
+    eendraad plan   <file.draad> <page#> <out.svg>  floor plan page as SVG
+    eendraad pdf    <file.draad> <out.pdf>
+    eendraad xlsx   <file.draad> <out.xlsx>
+    eendraad verify <file.draad>                    load + save round-trip check
+    eendraad symbols <out.svg>                     symbol sheet
+
+Run via `dotnet run --project src/Eendraad.Cli -- <command> ...`.
+
+## Safety notes
+- Work on copies of important files until you have checked the output in your other tools.
+- `.draad` files hold customer data and are git-ignored.
+- `docs/FORMAT.md` documents the parts of the format this project understands.
+
+## Third-party components (all MIT)
+Avalonia, SkiaSharp, ClosedXML (and their dependencies).
+
+## Licence
+MIT, see `LICENSE`.

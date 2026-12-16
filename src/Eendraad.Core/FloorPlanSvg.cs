@@ -1,0 +1,96 @@
+using System.Globalization;
+using System.Text;
+
+namespace Eendraad.Core;
+
+/// <summary>Draws one floor plan page as SVG. Units are millimetres.</summary>
+public static class FloorPlanSvg
+{
+    const double SymbolScale = 14; // 24-unit symbol -> ~336 mm
+
+    static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    public static string Render(FloorPlan plan, int pageIndex)
+    {
+        var page = plan.Pages[pageIndex];
+        var sb = new StringBuilder();
+        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {N(plan.Width)} {N(plan.Height)}\" width=\"{N(plan.Width / 20)}\" height=\"{N(plan.Height / 20)}\">");
+        sb.AppendLine("<rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
+        foreach (var e in page.Elements.Where(e => e.Kind == PlanElementKind.Figure && e.Image != null))
+        {
+            var b64 = Convert.ToBase64String(e.Image!);
+            sb.AppendLine($"<image href=\"data:image/png;base64,{b64}\" x=\"{N(e.P1.X - e.Width / 2)}\" y=\"{N(e.P1.Y - e.Height / 2)}\" width=\"{N(e.Width)}\" height=\"{N(e.Height)}\" transform=\"rotate({N(e.AngleDeg)} {N(e.P1.X)} {N(e.P1.Y)})\" opacity=\"0.9\"/>");
+        }
+        foreach (var e in page.Elements)
+            switch (e.Kind)
+            {
+                case PlanElementKind.Wall:
+                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness, "#222"));
+                    break;
+                case PlanElementKind.Window:
+                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness, "#222"));
+                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness * 0.55, "white"));
+                    sb.AppendLine(Line(e.P1, e.P2, 20, "#222"));
+                    break;
+                case PlanElementKind.Door:
+                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness + 10, "white"));
+                    sb.AppendLine(Door(e));
+                    break;
+                case PlanElementKind.Stairs:
+                    sb.AppendLine(Stairs(e));
+                    break;
+            }
+        foreach (var n in page.Nodes)
+        {
+            var rot = n.RotationRad * 180 / Math.PI;
+            var paths = string.Join("", SymbolLibrary.Get(n.Kind).Select(d => $"<path d=\"{d}\"/>"));
+            sb.AppendLine($"<g transform=\"translate({N(n.Position.X)},{N(n.Position.Y)}) rotate({N(rot)}) scale({N(SymbolScale)}) translate(-12,-12)\" fill=\"white\" stroke=\"#a00\" stroke-width=\"{N(2.0 / 1.0)}\" stroke-linecap=\"round\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"24\" stroke=\"none\"/>{paths}</g>");
+        }
+        sb.AppendLine("</svg>");
+        return sb.ToString();
+    }
+
+    static string Line(Pt a, Pt b, double w, string color) =>
+        $"<line x1=\"{N(a.X)}\" y1=\"{N(a.Y)}\" x2=\"{N(b.X)}\" y2=\"{N(b.Y)}\" stroke=\"{color}\" stroke-width=\"{N(w)}\"/>";
+
+    public readonly record struct DoorShape(Pt Hinge, Pt LeafEnd, Pt Free, double Radius, bool Clockwise);
+
+    /// <summary>Leaf hinged at one end, swinging a quarter circle to one side of the wall.</summary>
+    public static DoorShape? DoorGeometry(PlanElement e)
+    {
+        if (string.Equals(e.DoorType, "Gat", StringComparison.OrdinalIgnoreCase)) return null; // plain opening
+        double dx = e.P2.X - e.P1.X, dy = e.P2.Y - e.P1.Y, len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 1) return null;
+        bool right = e.DoorType?.StartsWith("Rechts", StringComparison.OrdinalIgnoreCase) ?? true;
+        if (e.Mirrored) right = !right;
+        var hinge = right ? e.P1 : e.P2;
+        var free = right ? e.P2 : e.P1;
+        double ux = (free.X - hinge.X) / len, uy = (free.Y - hinge.Y) / len;
+        var leafEnd = new Pt(hinge.X - uy * len * (right ? 1 : -1), hinge.Y + ux * len * (right ? 1 : -1));
+        return new DoorShape(hinge, leafEnd, free, len, !right);
+    }
+
+    static string Door(PlanElement e)
+    {
+        if (DoorGeometry(e) is not { } d) return "";
+        int sweep = d.Clockwise ? 1 : 0;
+        return $"<g fill=\"none\" stroke=\"#222\" stroke-width=\"25\"><line x1=\"{N(d.Hinge.X)}\" y1=\"{N(d.Hinge.Y)}\" x2=\"{N(d.LeafEnd.X)}\" y2=\"{N(d.LeafEnd.Y)}\"/>" +
+               $"<path d=\"M{N(d.LeafEnd.X)},{N(d.LeafEnd.Y)} A{N(d.Radius)},{N(d.Radius)} 0 0 {sweep} {N(d.Free.X)},{N(d.Free.Y)}\" stroke-width=\"10\" stroke-dasharray=\"60 40\"/></g>";
+    }
+
+    static string Stairs(PlanElement e)
+    {
+        double dx = e.P2.X - e.P1.X, dy = e.P2.Y - e.P1.Y, len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 1) return "";
+        double ux = dx / len, uy = dy / len, nx = -uy * e.Thickness / 2, ny = ux * e.Thickness / 2;
+        var sb = new StringBuilder("<g stroke=\"#222\" stroke-width=\"20\" fill=\"none\">");
+        sb.Append($"<polygon points=\"{N(e.P1.X + nx)},{N(e.P1.Y + ny)} {N(e.P2.X + nx)},{N(e.P2.Y + ny)} {N(e.P2.X - nx)},{N(e.P2.Y - ny)} {N(e.P1.X - nx)},{N(e.P1.Y - ny)}\"/>");
+        int steps = Math.Max(2, (int)(len / 250));
+        for (int i = 1; i < steps; i++)
+        {
+            double t = (double)i / steps, cx = e.P1.X + dx * t, cy = e.P1.Y + dy * t;
+            sb.Append($"<line x1=\"{N(cx + nx)}\" y1=\"{N(cy + ny)}\" x2=\"{N(cx - nx)}\" y2=\"{N(cy - ny)}\" stroke-width=\"10\"/>");
+        }
+        return sb.Append("</g>").ToString();
+    }
+}

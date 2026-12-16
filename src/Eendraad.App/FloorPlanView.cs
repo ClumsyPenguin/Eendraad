@@ -1,0 +1,285 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Eendraad.Core;
+
+namespace Eendraad.App;
+
+public sealed class FloorPlanView : Control
+{
+    const double SymbolScale = 14;
+    FloorPlan? _plan;
+    int _page;
+    double _scale = 0.05; // px per mm
+    bool _userZoomed;
+    PlanNode? _drag;
+    Pt _dragPos;
+    readonly Dictionary<byte[], Bitmap?> _bitmaps = new();
+    static readonly Dictionary<string, Geometry[]> Geo = new();
+
+    public string? SelectedNodeId { get; set; }
+    public event Action<string, double, double>? NodeMoved;
+    public event Action<string>? NodeSelected;
+
+    public void SetPlan(FloorPlan? plan, int page)
+    {
+        var keep = SelectedElement?.Source;
+        var firstShow = _plan == null && plan != null;
+        _plan = plan; _page = Math.Clamp(page, 0, Math.Max(0, (plan?.Pages.Count ?? 1) - 1));
+        // Until the user zooms, fit the plan into roughly the visible area.
+        if (_plan != null && (firstShow || !_userZoomed)) _scale = Math.Clamp(Math.Min(900 / Math.Max(1, _plan.Width), 560 / Math.Max(1, _plan.Height)), 0.01, 0.3);
+        SelectedElement = keep == null ? null : _plan?.Pages.ElementAtOrDefault(_page)?.Elements.FirstOrDefault(e => ReferenceEquals(e.Source, keep));
+        InvalidateMeasure(); InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        _plan == null ? new Size(10, 10) : new Size(_plan.Width * _scale, _plan.Height * _scale);
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta)) return;
+        _userZoomed = true;
+        _scale = Math.Clamp(_scale * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1), 0.01, 0.3);
+        InvalidateMeasure(); InvalidateVisual(); e.Handled = true;
+    }
+
+    /// <summary>Converts a plan position in millimetres to control coordinates.</summary>
+    public Point ToControl(double xMm, double yMm) => new(xMm * _scale, yMm * _scale);
+
+    public enum PlanTool { Select, Wall, Window, Door, Stairs }
+
+    public PlanTool Tool { get; set; } = PlanTool.Select;
+    public PlanElement? SelectedElement { get; private set; }
+    public PlanNode? SelectedNode => _plan?.Pages.ElementAtOrDefault(_page)?.Nodes.FirstOrDefault(n => n.NodeId == SelectedNodeId);
+    public event Action<PlanElementKind, Pt, Pt>? ElementDrawn;
+    public event Action? SelectionChanged;
+
+    Pt? _drawStart, _drawEnd;
+    PlanElement? _dragFig;
+    Pt _figPos, _figGrab;
+    public event Action<PlanElement, double, double>? FigureMoved;
+
+    static Pt Snap(Point p, double scale) => new(Math.Round(p.X / scale / 50) * 50, Math.Round(p.Y / scale / 50) * 50);
+
+    PlanNode? HitNode(Point p)
+    {
+        if (_plan == null || _page >= _plan.Pages.Count) return null;
+        double x = p.X / _scale, y = p.Y / _scale, r = SymbolScale * 12 * 0.9;
+        return _plan.Pages[_page].Nodes.LastOrDefault(n => Math.Abs(n.Position.X - x) <= r && Math.Abs(n.Position.Y - y) <= r);
+    }
+
+    PlanElement? HitElement(Point p)
+    {
+        if (_plan == null || _page >= _plan.Pages.Count) return null;
+        double x = p.X / _scale, y = p.Y / _scale;
+        var elements = _plan.Pages[_page].Elements;
+        var wall = elements.LastOrDefault(e =>
+        {
+            if (e.Kind == PlanElementKind.Figure) return false;
+            double dx = e.P2.X - e.P1.X, dy = e.P2.Y - e.P1.Y, l2 = dx * dx + dy * dy;
+            double t = l2 < 1 ? 0 : Math.Clamp(((x - e.P1.X) * dx + (y - e.P1.Y) * dy) / l2, 0, 1);
+            double px = e.P1.X + t * dx - x, py = e.P1.Y + t * dy - y;
+            return Math.Sqrt(px * px + py * py) <= Math.Max(e.Thickness / 2, 150);
+        });
+        if (wall != null) return wall;
+        return elements.LastOrDefault(e =>
+        {
+            if (e.Kind != PlanElementKind.Figure) return false;
+            double a = -e.AngleDeg * Math.PI / 180, ox = x - e.P1.X, oy = y - e.P1.Y;
+            double lx = ox * Math.Cos(a) - oy * Math.Sin(a), ly = ox * Math.Sin(a) + oy * Math.Cos(a);
+            return Math.Abs(lx) <= e.Width / 2 && Math.Abs(ly) <= e.Height / 2;
+        });
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        var pt = e.GetPosition(this);
+        if (Tool != PlanTool.Select)
+        {
+            _drawStart = _drawEnd = Snap(pt, _scale);
+            e.Pointer.Capture(this);
+            return;
+        }
+        var hit = HitNode(pt);
+        SelectedNodeId = hit?.NodeId;
+        SelectedElement = hit == null ? HitElement(pt) : null;
+        if (SelectedElement is { Kind: PlanElementKind.Figure } fg)
+        {
+            _dragFig = fg; _figPos = fg.P1;
+            _figGrab = new Pt(pt.X / _scale - fg.P1.X, pt.Y / _scale - fg.P1.Y);
+            e.Pointer.Capture(this);
+        }
+        if (hit != null)
+        {
+            _drag = hit; _dragPos = hit.Position;
+            e.Pointer.Capture(this);
+            NodeSelected?.Invoke(hit.NodeId);
+        }
+        SelectionChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        if (_drawStart is { } s)
+        {
+            var end = Snap(p, _scale);
+            // Lock to an axis when nearly straight.
+            if (Math.Abs(end.X - s.X) < 100) end = end with { X = s.X };
+            else if (Math.Abs(end.Y - s.Y) < 100) end = end with { Y = s.Y };
+            _drawEnd = end;
+            InvalidateVisual();
+            return;
+        }
+        if (_dragFig != null)
+        {
+            _figPos = new Pt(Math.Round((p.X / _scale - _figGrab.X) / 10) * 10, Math.Round((p.Y / _scale - _figGrab.Y) / 10) * 10);
+            InvalidateVisual();
+            return;
+        }
+        if (_drag == null) return;
+        _dragPos = new Pt(Math.Round(p.X / _scale / 10) * 10, Math.Round(p.Y / _scale / 10) * 10);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (_drawStart is { } s && _drawEnd is { } en)
+        {
+            _drawStart = _drawEnd = null;
+            e.Pointer.Capture(null);
+            var len = Math.Sqrt((en.X - s.X) * (en.X - s.X) + (en.Y - s.Y) * (en.Y - s.Y));
+            var kind = Tool switch
+            {
+                PlanTool.Wall => PlanElementKind.Wall, PlanTool.Window => PlanElementKind.Window,
+                PlanTool.Door => PlanElementKind.Door, _ => PlanElementKind.Stairs,
+            };
+            if (len >= 100) ElementDrawn?.Invoke(kind, s, en);
+            InvalidateVisual();
+            return;
+        }
+        if (_dragFig != null)
+        {
+            var f = _dragFig; _dragFig = null;
+            e.Pointer.Capture(null);
+            if (_figPos != f.P1) FigureMoved?.Invoke(f, _figPos.X, _figPos.Y);
+            return;
+        }
+        if (_drag == null) return;
+        var d = _drag; _drag = null;
+        e.Pointer.Capture(null);
+        if (_dragPos != d.Position) NodeMoved?.Invoke(d.NodeId, _dragPos.X, _dragPos.Y);
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        if (_plan == null || _page >= _plan.Pages.Count) return;
+        ctx.DrawRectangle(Brushes.White, null, new Rect(0, 0, _plan.Width * _scale, _plan.Height * _scale));
+        using var _ = ctx.PushTransform(Matrix.CreateScale(_scale, _scale));
+        var page = _plan.Pages[_page];
+        var dark = new SolidColorBrush(Color.Parse("#222"));
+
+        foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null))
+        {
+            var bmp = Bitmap(f.Image!);
+            if (bmp == null) continue;
+            var c = _dragFig != null && ReferenceEquals(_dragFig.Source, f.Source) ? _figPos : f.P1;
+            using var __ = ctx.PushTransform(Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(f.AngleDeg * Math.PI / 180) * Matrix.CreateTranslation(c.X, c.Y));
+            var rect = new Rect(c.X - f.Width / 2, c.Y - f.Height / 2, f.Width, f.Height);
+            ctx.DrawImage(bmp, rect);
+            if (SelectedElement != null && ReferenceEquals(SelectedElement.Source, f.Source))
+                ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#e07000")), 20), rect);
+        }
+
+        foreach (var e in page.Elements)
+        {
+            var a = new Point(e.P1.X, e.P1.Y); var b = new Point(e.P2.X, e.P2.Y);
+            switch (e.Kind)
+            {
+                case PlanElementKind.Wall: ctx.DrawLine(new Pen(dark, e.Thickness), a, b); break;
+                case PlanElementKind.Window:
+                    ctx.DrawLine(new Pen(dark, e.Thickness), a, b);
+                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness * 0.55), a, b);
+                    ctx.DrawLine(new Pen(dark, 20), a, b);
+                    break;
+                case PlanElementKind.Door when e.DoorType == "Gat":
+                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
+                    break;
+                case PlanElementKind.Door when FloorPlanSvg.DoorGeometry(e) is { } d:
+                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
+                    ctx.DrawLine(new Pen(dark, 25), new Point(d.Hinge.X, d.Hinge.Y), new Point(d.LeafEnd.X, d.LeafEnd.Y));
+                    var g = new StreamGeometry();
+                    using (var c = g.Open())
+                    {
+                        c.BeginFigure(new Point(d.LeafEnd.X, d.LeafEnd.Y), false);
+                        c.ArcTo(new Point(d.Free.X, d.Free.Y), new Size(d.Radius, d.Radius), 0, false,
+                            d.Clockwise ? SweepDirection.Clockwise : SweepDirection.CounterClockwise);
+                        c.EndFigure(false);
+                    }
+                    ctx.DrawGeometry(null, new Pen(dark, 10, new DashStyle([6, 4], 0)), g);
+                    break;
+                case PlanElementKind.Stairs: DrawStairs(ctx, e, dark); break;
+            }
+        }
+
+        if (SelectedElement is { } se && se.Kind != PlanElementKind.Figure)
+            ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#e07000")), Math.Max(se.Thickness, 80) + 60, lineCap: PenLineCap.Round) { Brush = new SolidColorBrush(Color.FromArgb(90, 224, 112, 0)) },
+                new Point(se.P1.X, se.P1.Y), new Point(se.P2.X, se.P2.Y));
+        if (_drawStart is { } ds && _drawEnd is { } de)
+            ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#2060d0")), Tool == PlanTool.Wall ? 200 : 140), new Point(ds.X, ds.Y), new Point(de.X, de.Y));
+        var red = new Pen(new SolidColorBrush(Color.Parse("#a00")), 2, lineCap: PenLineCap.Round);
+        var sel = new Pen(new SolidColorBrush(Color.Parse("#e07000")), 4);
+        foreach (var n in page.Nodes)
+        {
+            var pos = _drag?.NodeId == n.NodeId ? _dragPos : n.Position;
+            if (n.Kind == "Nota" && !string.IsNullOrEmpty(n.Text))
+            {
+                // A note on the plan is a room name: draw it as readable text, not as a symbol.
+                var ft = new FormattedText(n.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                    Typeface.Default, 15 / _scale, n.NodeId == SelectedNodeId ? new SolidColorBrush(Color.Parse("#e07000")) : Brushes.Black);
+                ctx.DrawText(ft, new Point(pos.X - ft.Width / 2, pos.Y - ft.Height / 2));
+                continue;
+            }
+            var m = Matrix.CreateTranslation(-12, -12) * Matrix.CreateScale(SymbolScale, SymbolScale)
+                    * Matrix.CreateRotation(n.RotationRad) * Matrix.CreateTranslation(pos.X, pos.Y);
+            using var __ = ctx.PushTransform(m);
+            ctx.DrawRectangle(Brushes.White, n.NodeId == SelectedNodeId ? sel : null, new Rect(0, 0, 24, 24));
+            foreach (var geo in Geometries(n.Kind)) ctx.DrawGeometry(null, red, geo);
+        }
+    }
+
+    static void DrawStairs(DrawingContext ctx, PlanElement e, IBrush dark)
+    {
+        double dx = e.P2.X - e.P1.X, dy = e.P2.Y - e.P1.Y, len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 1) return;
+        double ux = dx / len, uy = dy / len, nx = -uy * e.Thickness / 2, ny = ux * e.Thickness / 2;
+        var pen = new Pen(dark, 20);
+        Point P(double x, double y) => new(x, y);
+        ctx.DrawLine(pen, P(e.P1.X + nx, e.P1.Y + ny), P(e.P2.X + nx, e.P2.Y + ny));
+        ctx.DrawLine(pen, P(e.P2.X + nx, e.P2.Y + ny), P(e.P2.X - nx, e.P2.Y - ny));
+        ctx.DrawLine(pen, P(e.P2.X - nx, e.P2.Y - ny), P(e.P1.X - nx, e.P1.Y - ny));
+        ctx.DrawLine(pen, P(e.P1.X - nx, e.P1.Y - ny), P(e.P1.X + nx, e.P1.Y + ny));
+        int steps = Math.Max(2, (int)(len / 250));
+        for (var i = 1; i < steps; i++)
+        {
+            double t = (double)i / steps, cx = e.P1.X + dx * t, cy = e.P1.Y + dy * t;
+            ctx.DrawLine(new Pen(dark, 10), P(cx + nx, cy + ny), P(cx - nx, cy - ny));
+        }
+    }
+
+    Bitmap? Bitmap(byte[] data)
+    {
+        if (_bitmaps.TryGetValue(data, out var b)) return b;
+        try { using var ms = new MemoryStream(data); b = new Bitmap(ms); } catch { b = null; }
+        return _bitmaps[data] = b;
+    }
+
+    static Geometry[] Geometries(string kind)
+    {
+        if (!Geo.TryGetValue(kind, out var g)) Geo[kind] = g = SymbolLibrary.Get(kind).Select(Geometry.Parse).ToArray();
+        return g;
+    }
+}

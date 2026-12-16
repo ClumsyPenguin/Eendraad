@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Eendraad.App/Eendraad.App.csproj" />
+    <Project Path="src/Eendraad.Cli/Eendraad.Cli.csproj" />
+    <Project Path="src/Eendraad.Core/Eendraad.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Eendraad.Tests/Eendraad.Tests.csproj" />
+    <Project Path="tests/Eendraad.UiTests/Eendraad.UiTests.csproj" />
+  </Folder>
+</Solution>

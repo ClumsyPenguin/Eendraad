@@ -1,0 +1,291 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Eendraad.App;
+using Eendraad.Core;
+using Xunit;
+
+namespace Eendraad.UiTests;
+
+public class AppFlowTests
+{
+    [AvaloniaFact]
+    public void OpeningADocumentShowsItInTheStatusBar()
+    {
+        var path = Ui.WriteSample();
+        var w = Ui.OpenApp(path);
+        Assert.Contains(Path.GetFileName(path), w.Find<TextBlock>("Status").Text);
+        Assert.True(w.Find<Button>("PdfButton").IsEnabled);
+        Assert.False(w.Find<Button>("SaveButton").IsEnabled); // nothing changed yet
+    }
+
+    [AvaloniaFact]
+    public void ClickingANodeEditsItsPropertyAndUndoRestoresIt()
+    {
+        var path = Ui.WriteSample();
+        var w = Ui.OpenApp(path);
+        var view = w.Find<DiagramView>("View");
+
+        // Click the circuit breaker in the diagram.
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
+
+        // Change its rating in the properties panel.
+        var props = w.Find<StackPanel>("Props");
+        var rating = props.Descendants<TextBox>().First(t => t.Text == "20");
+        w.TypeInto(rating, "25", leaveTo: w.Find<TextBlock>("SelTitle"));
+        Assert.Equal("25", w.Editor!.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+        Assert.True(w.Find<Button>("SaveButton").IsEnabled);
+        Assert.True(w.Find<Button>("UndoButton").IsEnabled);
+
+        // Undo with the keyboard shortcut.
+        w.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Ui.Settle();
+        Assert.Equal("20", w.Editor!.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+
+        // Redo via the button.
+        w.Click(w.Find<Button>("RedoButton"));
+        Assert.Equal("25", w.Editor!.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+
+        // Save writes the edited value and makes a backup of the original.
+        w.Click(w.Find<Button>("SaveButton"));
+        Assert.Contains("NominaleStroomsterkte=\"25\"", File.ReadAllText(path));
+        Assert.True(File.Exists(path + ".bak"));
+        Assert.Contains("NominaleStroomsterkte=\"20\"", File.ReadAllText(path + ".bak"));
+    }
+
+    [AvaloniaFact]
+    public void AddAndDeleteNodesFromTheSidePanel()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var view = w.Find<DiagramView>("View");
+        w.Click(view.PointIn(view.PointOfNode("l1")!.Value, w));
+
+        var kind = w.Find<ComboBox>("KindBox");
+        kind.SelectedItem = "Lichtpunt";
+        w.Click(w.Find<Button>("AddButton"));
+        Assert.Equal(1, w.Editor!.Document.Root.Descendants("Lichtpunt").Count());
+
+        // The new node is selected; delete it again.
+        w.Click(w.Find<Button>("DeleteButton"));
+        Assert.Empty(w.Editor!.Document.Root.Descendants("Lichtpunt"));
+        w.Click(w.Find<Button>("UndoButton"));
+        Assert.Single(w.Editor!.Document.Root.Descendants("Lichtpunt"));
+    }
+
+    [AvaloniaFact]
+    public void DocumentTabEditsClientName()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Document");
+        var panel = w.Find<StackPanel>("DocFieldsPanel");
+        var client = panel.Descendants<TextBox>().First(t => t.Text == "Jan");
+        w.TypeInto(client, "Piet", leaveTo: w.Find<ComboBox>("PaperBox"));
+        Assert.Equal("Piet", DocumentInfo.Get(w.Editor!.Document, "Klant/Naam"));
+    }
+
+    [AvaloniaFact]
+    public void FloorPlanTool_DrawsAWallAndUndoRemovesIt()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements);
+
+        w.Find<ComboBox>("ToolBox").SelectedItem = "Wall";
+        Ui.Settle();
+        w.Drag(plan.PointIn(plan.ToControl(1000, 3000), w), plan.PointIn(plan.ToControl(6000, 3000), w));
+        Assert.Equal(2, FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Count);
+
+        w.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Ui.Settle();
+        Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements);
+    }
+
+    [AvaloniaFact]
+    public void FloorPlan_DraggingASymbolMovesIt()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        w.Drag(plan.PointIn(plan.ToControl(3000, 2500), w), plan.PointIn(plan.ToControl(4000, 3500), w));
+        var pos = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0].Position;
+        Assert.InRange(pos.X, 3900, 4100);
+        Assert.InRange(pos.Y, 3400, 3600);
+    }
+
+    [AvaloniaFact]
+    public void SchemaTabShowsAreiPagesAndFollowsEdits()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var box = w.Find<ComboBox>("SchemaPageBox");
+        Assert.True(box.ItemCount >= 3);                       // schema, situation plan, circuit list at least
+        Assert.NotNull(w.Find<Image>("SchemaImage").Source);
+        var items = box.Items.Cast<string>().ToList();
+        Assert.Contains(items, i => i.Contains("Eendraadschema"));
+        Assert.Contains(items, i => i.Contains("Lijst Kringen"));
+
+        w.SelectTab("Schema");
+        var before = w.Screenshot("schema-before");
+
+        // Edit the client in the Document tab; the preview must rebuild without errors.
+        w.SelectTab("Document");
+        var client = w.Find<StackPanel>("DocFieldsPanel").Descendants<TextBox>().First(t => t.Text == "Jan");
+        w.TypeInto(client, "Piet Pieters", leaveTo: w.Find<ComboBox>("PaperBox"));
+        w.SelectTab("Schema");
+        var after = w.Screenshot("schema-after");
+        Assert.NotEqual(new FileInfo(before).Length, new FileInfo(after).Length);   // title block text changed
+    }
+
+    [AvaloniaFact]
+    public void ScreenshotIsNotBlank()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var path = w.Screenshot("main-window");
+        Assert.True(new FileInfo(path).Length > 5000);
+    }
+
+    [AvaloniaFact]
+    public void CommittingAnEditOnceCreatesExactlyOneUndoStep()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var view = w.Find<DiagramView>("View");
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        var rating = w.Find<StackPanel>("Props").Descendants<TextBox>().First(t => t.Text == "20");
+        w.TypeInto(rating, "32", leaveTo: w.Find<TextBlock>("SelTitle"));
+
+        w.Editor!.Undo();   // one undo must be enough to get back the original value
+        Assert.Equal("20", w.Editor.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+        Assert.False(w.Editor.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public void EditIsKeptWhenSelectingAnotherNodeStraightAfterTyping()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var view = w.Find<DiagramView>("View");
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        var rating = w.Find<StackPanel>("Props").Descendants<TextBox>().First(t => t.Text == "20");
+        w.Click(rating); rating.SelectAll(); w.KeyTextInput("16");
+        // No explicit "leave the field": click another node directly.
+        w.Click(view.PointIn(view.PointOfNode("l1")!.Value, w));
+        Assert.Equal("16", w.Editor!.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+    }
+
+    static int Circuits(MainWindow w) =>
+        w.Editor!.Document.Root.Descendants("AutomatischeSchakelaar").Count(e => e.Attribute("NaamKring") != null);
+
+    [AvaloniaFact]
+    public void CopyAndPasteWithButtonsAndShortcuts()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var view = w.Find<DiagramView>("View");
+        Assert.Equal(1, Circuits(w));
+
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Click(w.Find<Button>("CopyButton"));
+
+        w.Click(view.PointIn(view.PointOfNode("v2")!.Value, w));
+        w.Click(w.Find<Button>("PasteButton"));
+        Assert.Equal(2, Circuits(w));
+
+        // Pasted subtree has fresh ids everywhere.
+        var ids = w.Editor!.Document.DiagramNodes().Select(e => e.Attribute("Id")!.Value).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+
+        // Keyboard: select the original again, Ctrl+C, select the board, Ctrl+V.
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
+        w.Click(view.PointIn(view.PointOfNode("v2")!.Value, w));
+        w.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+        Ui.Settle();
+        Assert.Equal(3, Circuits(w));
+
+        w.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        w.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Ui.Settle();
+        Assert.Equal(1, Circuits(w));
+    }
+
+    [AvaloniaFact]
+    public void FavoritesSaveInsertAndRemove()
+    {
+        var store = Path.Combine(Path.GetTempPath(), $"fav-{Guid.NewGuid():N}.json");
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.Favorites = new FavoritesStore(store);
+        var view = w.Find<DiagramView>("View");
+
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Click(w.Find<TextBox>("FavName"));
+        w.KeyTextInput("Stopcontactkring");
+        Ui.Settle();
+        w.Click(w.Find<Button>("FavSaveButton"));
+        Assert.Equal(["Stopcontactkring"], new FavoritesStore(store).Load().Select(f => f.Name));
+        Assert.Equal(["Stopcontactkring"], w.Find<ComboBox>("FavBox").Items.Cast<string>());
+
+        w.Click(view.PointIn(view.PointOfNode("v2")!.Value, w));
+        w.Find<ComboBox>("FavBox").SelectedItem = "Stopcontactkring";
+        Ui.Settle();
+        w.Click(w.Find<Button>("FavInsertButton"));
+        Assert.Equal(2, Circuits(w));
+
+        w.Click(w.Find<Button>("FavDeleteButton"));
+        Assert.Empty(new FavoritesStore(store).Load());
+    }
+
+    [AvaloniaFact]
+    public void ChecksTabListsFindingsAndClearsThemWhenFixed()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Checks");
+        var list = w.Find<ListBox>("ChecksList");
+        Assert.Contains(list.Items.Cast<string>(), i => i.StartsWith("Warning") && i.Contains("No address for the installation site"));
+        Assert.Contains(list.Items.Cast<string>(), i => i.StartsWith("Note") && i.Contains("300 mA"));
+        Assert.Contains("warning", w.Find<TextBlock>("ChecksSummary").Text);
+
+        // Fill in the site address on the Document tab; the warning must go away.
+        w.SelectTab("Document");
+        // Street boxes appear for installer, client, then site: take the client's.
+        var street = w.Find<StackPanel>("DocFieldsPanel").Descendants<TextBox>().Where(t => t.PlaceholderText == "Street").ElementAt(1);
+        w.TypeInto(street, "Dorpstraat", leaveTo: w.Find<ComboBox>("PaperBox"));
+        w.SelectTab("Checks");
+        Assert.DoesNotContain(list.Items.Cast<string>(), i => i.Contains("No address for the installation site"));
+    }
+
+    [AvaloniaFact]
+    public void RecentFilesAreListedAndReopenWithOneClick()
+    {
+        var store = Path.Combine(Path.GetTempPath(), $"recent-{Guid.NewGuid():N}.txt");
+        var w = Ui.OpenApp();
+        w.Recent = new RecentFiles(store);
+        var a = Ui.WriteSample(); var b = Ui.WriteSample();
+
+        w.OpenFile(a); w.OpenFile(b);
+        Ui.Settle();
+        var box = w.Find<ComboBox>("RecentBox");
+        Assert.Equal([b, a], box.Items.Cast<string>());
+
+        box.SelectedItem = a;
+        Ui.Settle();
+        Assert.Contains(Path.GetFileName(a), w.Find<TextBlock>("Status").Text);
+        Assert.Equal([a, b], box.Items.Cast<string>());     // reopened file moves to the top
+    }
+
+    /// <summary>Opt-in: set EENDRAAD_SCREENSHOTS=1 to refresh the images used in the README.</summary>
+    [AvaloniaFact]
+    public void GenerateDocumentationScreenshots()
+    {
+        if (Environment.GetEnvironmentVariable("EENDRAAD_SCREENSHOTS") != "1") return;
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Eendraad.slnx"))) dir = dir.Parent;
+        var target = Path.Combine(dir!.FullName, "docs", "screenshots");
+        Directory.CreateDirectory(target);
+
+        var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
+        foreach (var (tab, name) in new[] { ("Schema", "schema"), ("Diagram", "diagram"), ("Floor plan", "floor-plan"), ("Checks", "checks") })
+        {
+            w.SelectTab(tab);
+            File.Copy(w.Screenshot("doc-" + name), Path.Combine(target, name + ".png"), overwrite: true);
+        }
+    }
+}

@@ -1,0 +1,261 @@
+using System.Xml.Linq;
+
+namespace Eendraad.Core;
+
+/// <summary>Undoable edits on a .draad document. Operates on the underlying XML so nothing unknown is lost.</summary>
+public sealed class DraadEditor
+{
+    interface IEdit { void Apply(); void Revert(); }
+
+    readonly Stack<IEdit> _undo = new();
+    readonly Stack<IEdit> _redo = new();
+
+    public DraadDocument Document { get; }
+    public bool Dirty { get; private set; }
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+    public event Action? Changed;
+
+    public DraadEditor(DraadDocument doc) => Document = doc;
+
+    public XElement? Find(string id) =>
+        Document.Root.Descendants().FirstOrDefault(e => e.Attribute("Id")?.Value == id && e.Ancestors("RootNodes").Any());
+
+    public void SetAttribute(string id, string name, string? value)
+    {
+        var e = Find(id) ?? throw new KeyNotFoundException(id);
+        Do(new SetAttr(e, name, value));
+    }
+
+    public string AddChild(string parentId, string kind, IDictionary<string, string>? attrs = null, bool satellite = false)
+    {
+        var parent = Find(parentId) ?? throw new KeyNotFoundException(parentId);
+        var id = Guid.NewGuid().ToString();
+        var el = new XElement(kind, new XAttribute("Id", id));
+        foreach (var (k, v) in attrs ?? new Dictionary<string, string>()) el.SetAttributeValue(k, v);
+        Do(new AddNode(parent, el, satellite ? "Satellites" : "Children"));
+        return id;
+    }
+
+    /// <summary>Serialises a node and everything below it, for copy or favorites.</summary>
+    public string CopySubtree(string id) =>
+        (Find(id) ?? throw new KeyNotFoundException(id)).ToString(SaveOptions.DisableFormatting);
+
+    /// <summary>Inserts a copied subtree under a node. Every Id gets a fresh value; returns the new root id.</summary>
+    public string PasteSubtree(string parentId, string xml, bool satellite = false)
+    {
+        var parent = Find(parentId) ?? throw new KeyNotFoundException(parentId);
+        var el = XElement.Parse(xml);
+        if (el.Name.LocalName == "StartNode") throw new InvalidOperationException("Cannot paste a start node.");
+        foreach (var e in el.DescendantsAndSelf().Where(e => e.Attribute("Id") != null))
+            e.SetAttributeValue("Id", Guid.NewGuid().ToString());
+        Do(new AddNode(parent, el, satellite ? "Satellites" : "Children"));
+        return el.Attribute("Id")!.Value;
+    }
+
+    public void Delete(string id)
+    {
+        var e = Find(id) ?? throw new KeyNotFoundException(id);
+        if (e.Name.LocalName == "StartNode") throw new InvalidOperationException("Cannot delete a start node.");
+        Do(new RemoveNode(e));
+    }
+
+    /// <summary>Moves a node's marker on the floor plan (position in millimetres).</summary>
+    public void MovePlanNode(string nodeId, double x, double y)
+    {
+        var el = Document.Root.Descendants("GrondplanNode").FirstOrDefault(n => n.Element("NodeId")?.Value == nodeId)
+                 ?? throw new KeyNotFoundException(nodeId);
+        var pos = el.Element("Position") ?? throw new InvalidDataException("GrondplanNode without Position");
+        Do(new MovePos(pos, x, y));
+    }
+
+    static string F(double v) => v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
+
+    static XElement PtEl(string name, double x, double y) =>
+        new(name, new XAttribute("X", F(x)), new XAttribute("Y", F(y)));
+
+    /// <summary>Adds a wall, window, door or stairs element to a floor plan page.</summary>
+    public XElement AddPlanElement(PlanPage page, PlanElementKind kind, Pt p1, Pt p2)
+    {
+        var src = page.Source ?? throw new ArgumentException("Page has no source.");
+        var el = kind switch
+        {
+            PlanElementKind.Wall => new XElement("Muur"),
+            PlanElementKind.Window => new XElement("Raam", new XAttribute("Breedte", "140")),
+            PlanElementKind.Door => new XElement("Deur", new XAttribute("Breedte", "140"),
+                new XAttribute("Type", "RechtsDraaiend"), new XAttribute("Gespiegeld", "Nee")),
+            PlanElementKind.Stairs => new XElement("Trap", new XAttribute("Breedte", "800")),
+            _ => throw new ArgumentException("Unsupported kind."),
+        };
+        el.Add(PtEl("P1", p1.X, p1.Y), PtEl("P2", p2.X, p2.Y));
+        Do(new AddNode(src, el, "GrondplanElementen"));
+        return el;
+    }
+
+    /// <summary>Adds a furniture image (PNG bytes) centred at the given point, sized in millimetres.</summary>
+    public XElement AddFigure(PlanPage page, byte[] png, Pt center, double width, double height)
+    {
+        var src = page.Source ?? throw new ArgumentException("Page has no source.");
+        var el = new XElement("Figuur",
+            new XAttribute("Breedte", F(width)), new XAttribute("Hoek", "0"), new XAttribute("Hoogte", F(height)),
+            new XAttribute("ImageAsBase64", Convert.ToBase64String(png)),
+            PtEl("Center", center.X, center.Y));
+        Do(new AddNode(src, el, "GrondplanElementen"));
+        return el;
+    }
+
+    public void MoveFigure(PlanElement fig, double x, double y)
+    {
+        var c = fig.Source?.Element("Center") ?? throw new InvalidDataException("Figure without Center.");
+        Do(new MovePos(c, x, y));
+    }
+
+    public void DeletePlanElement(PlanElement e) => Do(new RemoveNode(e.Source ?? throw new ArgumentException("No source.")));
+
+    /// <summary>Puts a diagram node on a floor plan page.</summary>
+    public XElement PlaceNodeOnPlan(PlanPage page, string nodeId, double x, double y)
+    {
+        var src = page.Source ?? throw new ArgumentException("Page has no source.");
+        if (Find(nodeId) == null) throw new KeyNotFoundException(nodeId);
+        var el = new XElement("GrondplanNode", new XElement("NodeId", nodeId), PtEl("Position", x, y), new XElement("Rotation", "0"));
+        Do(new AddNode(src, el, "GrondplanNodes"));
+        return el;
+    }
+
+    public void RemoveFromPlan(PlanNode n) => Do(new RemoveNode(n.Source ?? throw new ArgumentException("No source.")));
+
+    public void RotatePlanNode(PlanNode n, double radians)
+    {
+        var rot = n.Source?.Element("Rotation") ?? throw new InvalidDataException("No Rotation element.");
+        Do(new SetText(rot, F(radians)));
+    }
+
+    public void SetPlanElementAttribute(PlanElement e, string name, string? value) =>
+        Do(new SetAttr(e.Source ?? throw new ArgumentException("No source."), name, value));
+
+    /// <summary>Sets a document field by path; creates missing elements. Pass "@Name" as the last part for an attribute.</summary>
+    public void SetField(string path, string value) => Do(new SetPath(Document.Root, path, value));
+
+    public void SetRootAttribute(string name, string? value) => Do(new SetAttr(Document.Root, name, value));
+
+    public void AddPlanPage()
+    {
+        var pages = Document.Root.Element("Grondplan")?.Element("Pages") ?? throw new InvalidDataException("No floor plan.");
+        Do(new AddNode(pages.Parent!, DraadDocument.NewPage(), "Pages"));
+    }
+
+    public void DeletePlanPage(PlanPage page)
+    {
+        if (FloorPlanReader.Read(Document).Pages.Count <= 1) throw new InvalidOperationException("Keep at least one page.");
+        Do(new RemoveNode(page.Source ?? throw new ArgumentException("No source.")));
+    }
+
+    public void Undo()
+    {
+        if (_undo.Count == 0) return;
+        var e = _undo.Pop(); e.Revert(); _redo.Push(e); Dirty = true; Changed?.Invoke();
+    }
+
+    public void Redo()
+    {
+        if (_redo.Count == 0) return;
+        var e = _redo.Pop(); e.Apply(); _undo.Push(e); Dirty = true; Changed?.Invoke();
+    }
+
+    public void Save(string path) { Document.Save(path); Dirty = false; }
+
+    void Do(IEdit e)
+    {
+        e.Apply(); _undo.Push(e); _redo.Clear(); Dirty = true; Changed?.Invoke();
+    }
+
+    sealed class SetAttr(XElement el, string name, string? value) : IEdit
+    {
+        string? _old;
+        public void Apply() { _old = el.Attribute(name)?.Value; el.SetAttributeValue(name, value); }
+        public void Revert() => el.SetAttributeValue(name, _old);
+    }
+
+    sealed class AddNode(XElement parent, XElement child, string container) : IEdit
+    {
+        bool _createdContainer;
+        public void Apply()
+        {
+            var c = parent.Element(container);
+            if (c == null)
+            {
+                c = new XElement(container);
+                // Children precede Satellites; both precede other bookkeeping elements.
+                if (container == "Satellites" && parent.Element("Children") is { } ch) ch.AddAfterSelf(c);
+                else parent.AddFirst(c);
+                _createdContainer = true;
+            }
+            c.Add(child);
+        }
+        public void Revert()
+        {
+            var c = child.Parent;
+            child.Remove();
+            if (_createdContainer && c != null && !c.HasElements) c.Remove();
+            _createdContainer = false;
+        }
+    }
+
+    sealed class RemoveNode(XElement el) : IEdit
+    {
+        XElement? _parent; XNode? _prev;
+        public void Apply() { _parent = el.Parent; _prev = el.PreviousNode; el.Remove(); }
+        public void Revert()
+        {
+            if (_parent == null) return;
+            if (_prev != null) _prev.AddAfterSelf(el); else _parent.AddFirst(el);
+        }
+    }
+
+    sealed class MovePos(XElement pos, double x, double y) : IEdit
+    {
+        string? _ox, _oy;
+        static string F(double v) => v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
+        public void Apply() { _ox = pos.Attribute("X")?.Value; _oy = pos.Attribute("Y")?.Value; pos.SetAttributeValue("X", F(x)); pos.SetAttributeValue("Y", F(y)); }
+        public void Revert() { pos.SetAttributeValue("X", _ox); pos.SetAttributeValue("Y", _oy); }
+    }
+
+    sealed class SetText(XElement el, string value) : IEdit
+    {
+        string _old = "";
+        public void Apply() { _old = el.Value; el.Value = value; }
+        public void Revert() => el.Value = _old;
+    }
+
+    sealed class SetPath(XElement root, string path, string value) : IEdit
+    {
+        string? _old; bool _had; XElement? _created; XElement? _createdParent;
+        public void Apply()
+        {
+            var parts = path.Split('/');
+            var cur = root; _created = null; _createdParent = null;
+            for (var i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].StartsWith('@'))
+                {
+                    var an = parts[i][1..];
+                    _had = cur.Attribute(an) != null; _old = cur.Attribute(an)?.Value;
+                    cur.SetAttributeValue(an, value);
+                    return;
+                }
+                var next = cur.Element(parts[i]);
+                if (next == null) { next = new XElement(parts[i]); cur.Add(next); _created ??= next; _createdParent ??= cur; }
+                cur = next;
+            }
+            _old = cur.Value; _had = true;
+            cur.Value = value;
+        }
+        public void Revert()
+        {
+            if (_created != null) { _created.Remove(); return; }
+            var el = DocumentInfo.ResolveElement(root, path, false, out var attr);
+            if (el == null) return;
+            if (attr != null) el.SetAttributeValue(attr, _had ? _old : null); else el.Value = _old ?? "";
+        }
+    }
+}

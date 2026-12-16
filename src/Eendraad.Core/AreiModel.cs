@@ -1,0 +1,223 @@
+namespace Eendraad.Core;
+
+/// <summary>One item on a circuit row, e.g. a switch, a socket or a light, with a label.</summary>
+public sealed record AreiItem(DiagramNode Node, string Label, double? NoteX = null, double? NoteY = null);
+
+/// <summary>A numbered point on a circuit: a chain of items drawn left to right. Number 0 = unnumbered.</summary>
+public sealed record AreiPoint(int Number, List<AreiItem> Items, string Label);
+
+public sealed class AreiCircuit
+{
+    public required string Letter { get; init; }
+    public required string Name { get; init; }
+    public required DiagramNode Breaker { get; init; }
+    public string BreakerText { get; init; } = "";
+    public string CableText { get; init; } = "";
+    public string ShortCircuit { get; init; } = "";
+
+    /// <summary>
+    /// True for circuits without a cable whose devices sit on the wire one above the other
+    /// (meter, inverter, solar panels). Each device is then one point, drawn as a vertical stack.
+    /// </summary>
+    public bool IsStack { get; init; }
+
+    public List<AreiPoint> Points { get; } = new();
+}
+
+public sealed class AreiBoard
+{
+    public DiagramNode? Differential { get; init; }
+
+    /// <summary>Cable text of the feeder (the cable above the differential), e.g. "XVB 3x10".</summary>
+    public string Feeder { get; init; } = "";
+
+    /// <summary>True when a meter (Teller) sits above this board in the diagram.</summary>
+    public bool MeterAbove { get; init; }
+
+    public List<AreiCircuit> Circuits { get; } = new();
+
+    public string DifferentialLine1
+    {
+        get
+        {
+            if (Differential == null) return "";
+            string A(string k) => Differential.Attributes.TryGetValue(k, out var v) ? v : "";
+            var ma = A("VerliesStroomsterkte");
+            return string.Join(" - ", new[] { A("VerliesstroomschakelaarType"), ma.Length > 0 ? $"Δ{ma}mA" : "" }.Where(s => s.Length > 0));
+        }
+    }
+
+    public string DifferentialLine2
+    {
+        get
+        {
+            if (Differential == null) return "";
+            string A(string k) => Differential.Attributes.TryGetValue(k, out var v) ? v : "";
+            return $"{AreiBuilder.Poles}P - {$"{A("Uitschakelcurve")} {A("NominaleStroomsterkte")}A".Trim()}";
+        }
+    }
+
+    public string DifferentialText => DifferentialLine1 + (DifferentialLine2.Length > 0 ? "  " + DifferentialLine2 : "");
+}
+
+/// <summary>Where a diagram node ended up in the AREI schema: circuit letter and point number.</summary>
+public sealed record AreiRef(string Letter, int Point, string Label);
+
+public sealed class AreiDocument
+{
+    public List<AreiBoard> Boards { get; } = new();
+    public IEnumerable<AreiCircuit> Circuits => Boards.SelectMany(b => b.Circuits);
+
+    /// <summary>All circuits ordered by letter (A, B, … Z, AA, …), as in the circuit list.</summary>
+    public List<AreiCircuit> CircuitsByLetter() =>
+        Circuits.OrderBy(c => c.Letter.Length).ThenBy(c => c.Letter, StringComparer.Ordinal).ToList();
+
+    public Dictionary<string, AreiRef> Refs { get; } = new();
+}
+
+public static class AreiBuilder
+{
+    /// <summary>Number of poles shown on breakers (2 for single-phase 230 V).</summary>
+    public const int Poles = 2;
+
+    /// <summary>Kinds that sit on the wire of a cable-less circuit, drawn one above the other.</summary>
+    static readonly HashSet<string> InlineKinds = ["Teller", "DomoticaModule", "Zonnepaneel", "Omvormer"];
+
+    public static string LetterFor(int index)
+    {
+        var s = "";
+        for (var i = index; i >= 0; i = i / 26 - 1) s = (char)('A' + i % 26) + s;
+        return s;
+    }
+
+    static string A(DiagramNode n, string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
+
+    public static AreiDocument Build(IEnumerable<DiagramNode> roots)
+    {
+        var doc = new AreiDocument();
+        var pending = new List<(AreiBoard Board, DiagramNode Breaker)>();
+        AreiBoard? current = null;
+
+        void Walk(DiagramNode n, DiagramNode? parent, bool meter)
+        {
+            if (n.Kind == "Teller") meter = true;
+            if (n.Kind == "AutomatischeSchakelaar" && A(n, "VerliesStroomsterkte").Length > 0)
+            {
+                current = new AreiBoard
+                {
+                    Differential = n,
+                    Feeder = parent?.Kind == "Leiding" ? CableText(parent) : "",
+                    MeterAbove = meter,
+                };
+                doc.Boards.Add(current);
+            }
+            else if (n.Kind == "AutomatischeSchakelaar" && A(n, "NaamKring").Length > 0)
+            {
+                if (current == null) { current = new AreiBoard(); doc.Boards.Add(current); }
+                pending.Add((current, n));
+                return;
+            }
+            foreach (var c in n.Children.Concat(n.Satellites)) Walk(c, n, meter);
+        }
+        foreach (var r in roots) Walk(r, null, false);
+
+        // Letters: a fixed letter (VasteLetter) is kept; every other circuit takes the first free letter.
+        var taken = new HashSet<string>(pending.Select(p => A(p.Breaker, "VasteLetter")).Where(l => l.Length > 0), StringComparer.OrdinalIgnoreCase);
+        var next = 0;
+        foreach (var (board, breaker) in pending)
+        {
+            var fixedLetter = A(breaker, "VasteLetter");
+            string letter;
+            if (fixedLetter.Length > 0) letter = fixedLetter.ToUpperInvariant();
+            else
+            {
+                while (taken.Contains(LetterFor(next))) next++;
+                letter = LetterFor(next);
+                taken.Add(letter);
+            }
+            board.Circuits.Add(BuildCircuit(breaker, letter, doc));
+        }
+        return doc;
+    }
+
+    static string NoteText(DiagramNode n)
+    {
+        var note = n.Satellites.Concat(n.Children).FirstOrDefault(x => x.Kind == "Nota");
+        var text = note != null ? A(note, "Tekst") : n.Kind != "Nota" ? A(n, "Tekst") : "";
+        return text.Replace("\\n", "\n");
+    }
+
+    static AreiCircuit BuildCircuit(DiagramNode breaker, string letter, AreiDocument doc)
+    {
+        var cable = breaker.Children.FirstOrDefault(c => c.Kind == "Leiding");
+        var stack = cable == null && breaker.Children.Any(c => InlineKinds.Contains(c.Kind));
+        var c = new AreiCircuit
+        {
+            Letter = letter,
+            Name = A(breaker, "NaamKring").Trim(),
+            Breaker = breaker,
+            BreakerText = string.Join(" - ", new[]
+            {
+                $"{Poles}P",
+                $"{A(breaker, "Uitschakelcurve")} {A(breaker, "NominaleStroomsterkte")}A".Trim(),
+            }),
+            CableText = cable == null ? "" : CableText(cable),
+            ShortCircuit = A(breaker, "Kortsluitstroom"),
+            IsStack = stack,
+        };
+
+        if (stack)
+        {
+            // Meter, inverter and panels sit on the wire: one numbered point each (panels are unnumbered).
+            var number = 0;
+            for (var n = breaker.Children.FirstOrDefault(x => x.Kind != "Nota"); n != null; n = n.Children.FirstOrDefault(x => x.Kind != "Nota"))
+            {
+                var label = NoteText(n);
+                var num = n.Kind == "Zonnepaneel" ? 0 : ++number;
+                c.Points.Add(new AreiPoint(num, [new AreiItem(n, label)], label));
+                if (n.Id.Length > 0) doc.Refs[n.Id] = new AreiRef(letter, num, label.Replace("\n", " "));
+            }
+            return c;
+        }
+
+        var rowsRoot = cable ?? breaker;
+        var pointNo = 0;
+        foreach (var row in rowsRoot.Children)
+        {
+            if (row.Kind == "Nota") continue; // a bare note under the cable is a label, not a point
+            var items = new List<AreiItem>();
+            var label = "";
+            for (var n = row; n != null; n = n.Children.FirstOrDefault(x => x.Kind != "Nota"))
+            {
+                var note = n.Satellites.Concat(n.Children).FirstOrDefault(x => x.Kind == "Nota");
+                var text = NoteText(n);
+                if (A(n, "HalfWaterdicht") == "Ja" && n.Kind is "Contactdoos" or "Lichtpunt" or "Toestel")
+                    text = text.Length > 0 ? text + ", h" : "h";
+                if (text.Length > 0) label = text;
+                items.Add(new AreiItem(n, text, note?.PosX, note?.PosY));
+            }
+            pointNo++;
+            c.Points.Add(new AreiPoint(pointNo, items, label));
+            foreach (var it in items) if (it.Node.Id.Length > 0) doc.Refs[it.Node.Id] = new AreiRef(letter, pointNo, it.Label.Replace("\n", " "));
+        }
+        // Notes directly under the cable (e.g. "Bord garage") label the whole circuit end.
+        foreach (var note in rowsRoot.Children.Where(x => x.Kind == "Nota"))
+        {
+            var text = A(note, "Tekst").Replace("\\n", " ");
+            c.Points.Add(new AreiPoint(++pointNo, [new AreiItem(note, text)], text));
+            if (note.Id.Length > 0) doc.Refs[note.Id] = new AreiRef(letter, pointNo, text);
+        }
+        return c;
+    }
+
+    /// <summary>"VOB 3G2,5": G when the cable carries a protective conductor, x when it does not.</summary>
+    public static string CableText(DiagramNode cable)
+    {
+        var type = A(cable, "GeleiderType");
+        var n = A(cable, "AantalGeleiders");
+        var s = A(cable, "GeleiderDoorsnede");
+        var earth = A(cable, "Beschermingsgeleider");
+        var sep = earth == "Nee" ? "x" : "G";
+        return string.Join(" ", new[] { type, n.Length > 0 && s.Length > 0 ? $"{n}{sep}{s}" : "" }.Where(t => t.Length > 0));
+    }
+}

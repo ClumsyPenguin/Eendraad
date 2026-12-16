@@ -1,0 +1,97 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Eendraad.Core;
+
+namespace Eendraad.App;
+
+public sealed class DiagramView : Control
+{
+    IReadOnlyList<PlacedNode> _nodes = [];
+    double _scale = 1;
+    public string? SelectedId { get; set; }
+    public event Action<PlacedNode?>? NodeClicked;
+    static readonly Pen SelPen = new(new SolidColorBrush(Color.Parse("#e07000")), 2.5);
+    static readonly Dictionary<string, Geometry[]> GeoCache = new();
+    static readonly Pen LinePen = new(new SolidColorBrush(Color.Parse("#444")), 1);
+    static readonly Pen DashPen = new(new SolidColorBrush(Color.Parse("#444")), 1, new DashStyle([4, 3], 0));
+    static readonly Pen BoxPen = new(new SolidColorBrush(Color.Parse("#335")), 1);
+    static readonly Pen SymPen = new(new SolidColorBrush(Color.Parse("#223")), 1.3);
+    static readonly IBrush Fill = new SolidColorBrush(Color.Parse("#f4f6fa"));
+
+    /// <summary>Centre of a node in this control's coordinates, or null if it is not laid out.</summary>
+    public Point? PointOfNode(string id)
+    {
+        var n = _nodes.FirstOrDefault(p => p.Node.Id == id);
+        return n == null ? null : new Point((10 + n.X + n.W / 2) * _scale, (10 + n.Y + n.H / 2) * _scale);
+    }
+
+    public void SetNodes(IReadOnlyList<PlacedNode> nodes)
+    {
+        _nodes = nodes;
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        _nodes.Count == 0 ? new Size(10, 10)
+            : new Size((_nodes.Max(n => n.X + n.W) + 20) * _scale, (_nodes.Max(n => n.Y + n.H) + 20) * _scale);
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        var pt = e.GetPosition(this);
+        double x = pt.X / _scale - 10, y = pt.Y / _scale - 10;
+        var hit = _nodes.LastOrDefault(n => x >= n.X && x <= n.X + n.W && y >= n.Y && y <= n.Y + n.H);
+        SelectedId = hit?.Node.Id;
+        InvalidateVisual();
+        NodeClicked?.Invoke(hit);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta)) return;
+        _scale = Math.Clamp(_scale * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1), 0.1, 4);
+        InvalidateMeasure();
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        using var _ = ctx.PushTransform(Matrix.CreateScale(_scale, _scale));
+        var face = new Typeface("Inter");
+        foreach (var n in _nodes.Where(n => n.Parent != null))
+        {
+            var p = n.Parent!;
+            double x1 = 10 + p.X + p.W, y1 = 10 + p.Y + p.H / 2, x2 = 10 + n.X, y2 = 10 + n.Y + n.H / 2, mx = (x1 + x2) / 2;
+            var pen = n.IsSatellite ? DashPen : LinePen;
+            ctx.DrawLine(pen, new Point(x1, y1), new Point(mx, y1));
+            ctx.DrawLine(pen, new Point(mx, y1), new Point(mx, y2));
+            ctx.DrawLine(pen, new Point(mx, y2), new Point(x2, y2));
+        }
+        foreach (var n in _nodes)
+        {
+            var rect = new Rect(10 + n.X, 10 + n.Y, n.W, n.H);
+            ctx.DrawRectangle(Fill, n.Node.Id == SelectedId && SelectedId != null ? SelPen : BoxPen, rect, 4, 4);
+            using (ctx.PushTransform(Matrix.CreateTranslation(rect.X + 4, rect.Y + 6)))
+                foreach (var g in Geometries(n.Node.Kind)) ctx.DrawGeometry(null, SymPen, g);
+            Text(ctx, n.Node.DisplayName, face, FontWeight.Bold, rect.X + 32, rect.Y + 3);
+            if (n.Node.Label.Length > 0) Text(ctx, n.Node.Label, face, FontWeight.Normal, rect.X + 32, rect.Y + 18);
+        }
+    }
+
+    static void Text(DrawingContext ctx, string s, Typeface f, FontWeight w, double x, double y)
+    {
+        var t = new FormattedText(s.Length > 18 ? s[..17] + "…" : s, System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, new Typeface(f.FontFamily, FontStyle.Normal, w), 10, Brushes.Black);
+        ctx.DrawText(t, new Point(x, y));
+    }
+
+    static Geometry[] Geometries(string kind)
+    {
+        if (!GeoCache.TryGetValue(kind, out var g))
+            GeoCache[kind] = g = SymbolLibrary.Get(kind).Select(Geometry.Parse).ToArray();
+        return g;
+    }
+}

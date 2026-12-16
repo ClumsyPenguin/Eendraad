@@ -1,0 +1,103 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:Eendraad.App"
+        x:Class="Eendraad.App.MainWindow"
+        Title="Eendraad" Icon="/Assets/icon.png" Width="1300" Height="800">
+  <DockPanel x:Name="Root" Focusable="True">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8">
+      <Button Name="NewButton">New</Button>
+      <Button Name="OpenButton">Open…</Button>
+      <ComboBox Name="RecentBox" Width="150" PlaceholderText="Recent…"/>
+      <Button Name="SaveButton" IsEnabled="False">Save</Button>
+      <Button Name="UndoButton" IsEnabled="False">Undo</Button>
+      <Button Name="RedoButton" IsEnabled="False">Redo</Button>
+      <Button Name="SvgButton" IsEnabled="False">Export SVG…</Button>
+      <Button Name="PdfButton" IsEnabled="False">Export PDF…</Button>
+      <Button Name="XlsxButton" IsEnabled="False">Export Excel…</Button>
+      <TextBlock Name="Status" VerticalAlignment="Center" Text="Ctrl+scroll to zoom, click a node to edit"/>
+    </StackPanel>
+    <Border DockPanel.Dock="Right" Width="350" Padding="10" BorderThickness="1,0,0,0" BorderBrush="Gray">
+      <StackPanel Spacing="8">
+        <TextBlock Name="SelTitle" FontWeight="Bold" Text="No selection"/>
+        <StackPanel Name="Props" Spacing="4"/>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ComboBox Name="KindBox" Width="150"/>
+          <Button Name="AddButton" IsEnabled="False">Add child</Button>
+        </StackPanel>
+        <Button Name="DeleteButton" IsEnabled="False">Delete node</Button>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Name="CopyButton" IsEnabled="False">Copy</Button>
+          <Button Name="PasteButton" IsEnabled="False">Paste into selected</Button>
+        </StackPanel>
+        <TextBlock Text="Favorites" FontWeight="Bold" Margin="0,12,0,0"/>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBox Name="FavName" Width="150" PlaceholderText="Name"/>
+          <Button Name="FavSaveButton" IsEnabled="False">Save selected</Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ComboBox Name="FavBox" Width="150"/>
+          <Button Name="FavInsertButton" IsEnabled="False">Insert</Button>
+          <Button Name="FavDeleteButton" IsEnabled="False">Remove</Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <TabControl>
+      <TabItem Header="Schema">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="4">
+            <TextBlock VerticalAlignment="Center" Text="Page"/>
+            <ComboBox Name="SchemaPageBox" Width="220"/>
+            <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Preview of the printed AREI document."/>
+          </StackPanel>
+          <Image Name="SchemaImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Diagram">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <app:DiagramView x:Name="View"/>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Floor plan">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="4">
+            <TextBlock VerticalAlignment="Center" Text="Page"/>
+            <ComboBox Name="PageBox" Width="90"/>
+            <ComboBox Name="ToolBox" Width="110"/>
+            <Button Name="AddPageButton">+ Page</Button>
+            <Button Name="DelPageButton">− Page</Button>
+            <Button Name="FigureButton">Add figure…</Button>
+            <Button Name="PlaceButton">Place diagram node</Button>
+            <Button Name="RotateButton">Rotate 90°</Button>
+            <Button Name="PlanDeleteButton">Delete on plan</Button>
+            <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Drag to move or draw"/>
+          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <app:FloorPlanView x:Name="Plan"/>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Checks">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Margin="8" TextWrapping="Wrap" Opacity="0.7"
+                     Text="Drafting hints only. They do not replace the installer's and the inspection body's judgement of AREI compliance."/>
+          <TextBlock DockPanel.Dock="Top" Margin="8,0" Name="ChecksSummary" FontWeight="Bold"/>
+          <ListBox Name="ChecksList" Margin="8"/>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Document">
+        <ScrollViewer>
+          <StackPanel Margin="12" Spacing="6" Width="420" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock VerticalAlignment="Center" Text="Paper"/>
+              <ComboBox Name="PaperBox" Width="80"/>
+              <TextBlock VerticalAlignment="Center" Text="Circuit list"/>
+              <ComboBox Name="SortBox" Width="150"/>
+            </StackPanel>
+            <CheckBox Name="PartsCheck" Content="Include the parts list in the PDF and the preview"/>
+            <StackPanel Name="DocFieldsPanel" Spacing="4"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>
