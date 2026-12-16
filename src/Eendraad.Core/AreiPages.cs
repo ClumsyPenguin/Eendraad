@@ -125,9 +125,9 @@ public static class AreiPages
         string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
         return n.Kind switch
         {
-            "Contactdoos" => 21 + (A("Aantal") switch { "Twee" => 1, "Drie" => 2, "Vier" => 3, _ => 0 }) * 5.5f,
+            "Contactdoos" => 15 + (A("Aantal") switch { "Twee" => 1, "Drie" => 2, "Vier" => 3, _ => 0 }) * 5.5f,
             "Schakelaar" => 24,
-            "Lichtpunt" => A("Type") == "TL" ? 32 : 26,
+            "Lichtpunt" => A("Type") == "TL" ? 38 : 26,
             "Toestel" => KnownAppliance(n) ? 40 : 32,
             "Nota" => 0,
             _ => 24,
@@ -337,17 +337,21 @@ public static class AreiPages
         {
             case "Contactdoos":
             {
-                // Arc bulging toward the supply wire, flat bar with end ticks on the far side.
+                // Geometry after Stein Heselmans' openscad-AREI (MIT): wire -> earthing bar, half-ring opening away
+                // from the wire, short child-protection ticks at the open ends. Several sockets repeat the unit.
                 var count = A("Aantal") switch { "Twee" => 2, "Drie" => 3, "Vier" => 4, _ => 1 };
-                c.DrawLine(x, y, x + 4, y, s);
+                const float r = 5.5f, bar = 5.8f, tickFrom = 5.2f, tickTo = 7.1f, pitch = 5.5f;
+                c.DrawLine(x, y, x + 3, y, s);
                 for (var i = 0; i < count; i++)
                 {
-                    float cx0 = x + 4 + 5.5f + i * 5.5f;
-                    using var arc = new SKPath(); arc.AddArc(new SKRect(cx0 - 5.5f, y - 5.5f, cx0 + 5.5f, y + 5.5f), 90, 180);
+                    float bx = x + 3 + i * pitch, ccx = bx + r;
+                    c.DrawLine(bx, y - bar, bx, y + bar, s);
+                    using var arc = new SKPath(); arc.AddArc(new SKRect(ccx - r, y - r, ccx + r, y + r), 90, 180);
                     c.DrawPath(arc, s);
-                    c.DrawLine(cx0, y - 8f, cx0, y + 8f, s);
+                    c.DrawLine(ccx, y - tickFrom, ccx, y - tickTo, s);
+                    c.DrawLine(ccx, y + tickFrom, ccx, y + tickTo, s);
                 }
-                return x + 4 + 11 + (count - 1) * 5.5f + 6;
+                return x + 3 + (count - 1) * pitch + r + 6;
             }
             case "Schakelaar":
             {
@@ -381,11 +385,11 @@ public static class AreiPages
                 float cx0 = x + 16;
                 if (type == "TL")
                 {
-                    c.DrawLine(x + 8, y, x + 30, y, s);
-                    c.DrawLine(x + 17, y - 5, x + 17, y + 5, s);
-                    c.DrawLine(x + 24, y - 5, x + 24, y + 5, s);
-                    if (amount > 1) c.DrawText($"x{amount}", x + 17, y - 8, cx.Font(6.5f), f);
-                    return x + 32;
+                    c.DrawLine(x + 8, y, x + 36, y, s);
+                    c.DrawLine(x + 36, y - 4, x + 36, y + 4, s);
+                    c.DrawLine(x + 8, y - 4, x + 8, y + 4, s);
+                    if (amount > 1) c.DrawText($"x{amount}", x + 18, y - 6, cx.Font(6.5f), f);
+                    return x + 38;
                 }
                 if (type == "LED")
                 {

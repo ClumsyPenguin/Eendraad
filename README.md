@@ -62,7 +62,8 @@ Run via `dotnet run --project src/Eendraad.Cli -- <command> ...`.
 - `docs/FORMAT.md` documents the parts of the format this project understands.
 
 ## Third-party components (all MIT)
-Avalonia, SkiaSharp, ClosedXML (and their dependencies).
+Avalonia, SkiaSharp, ClosedXML (and their dependencies). Some symbol geometry follows
+openscad-AREI (MIT); see `THIRD_PARTY_NOTICES.md`.
 
 ## Licence
 MIT, see `LICENSE`.

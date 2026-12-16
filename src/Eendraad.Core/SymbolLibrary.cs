@@ -4,6 +4,8 @@ namespace Eendraad.Core;
 /// Original single-line symbols drawn for this project, loosely following common
 /// AREI/IEC conventions. Each symbol is stroke-only path data in a 24x24 box.
 /// </summary>
+// Socket, boiler and the fluorescent-tube convention follow the geometry of Stein Heselmans'
+// openscad-AREI library (MIT, https://github.com/SteinHeselmans/openscad-AREI); see THIRD_PARTY_NOTICES.md.
 public static class SymbolLibrary
 {
     public const double Size = 24;
@@ -15,7 +17,7 @@ public static class SymbolLibrary
         Symbols["AutomatischeSchakelaar"] = ["M12,2 V8", "M12,8 L18,16", "M9,16 H15", "M12,16 V22"];
         Symbols["Verdeelbord"] = ["M3,3 H21 V21 H3 Z", "M3,12 H21", "M8,6 V9", "M12,6 V9", "M16,6 V9"];
         Symbols["Teller"] = ["M3,3 H21 V21 H3 Z", "M8,16 V8 L12,13 L16,8 V16"];
-        Symbols["Contactdoos"] = ["M2,12 H7", "M13,6 A6,6 0 0 0 13,18 Z", "M13,3 V6", "M13,18 V21"];
+        Symbols["Contactdoos"] = ["M2,12 H5", "M5,6 V18", "M11.5,5.5 A6.5,6.5 0 0 0 11.5,18.5", "M11.5,4.5 V6", "M11.5,18 V19.5"];
         Symbols["Schakelaar"] = ["M2,16 H8", "M11,16 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0", "M13,14 L19,5 H22", "M14,16 H22"];
         Symbols["Lichtpunt"] = ["M5,5 L19,19", "M19,5 L5,19"];
         Symbols["Motor"] = ["M12,12 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0", "M7,16 V8 L12,13 L17,8 V16"];
@@ -58,7 +60,7 @@ public static class SymbolLibrary
         Symbols["Kiezer"] = [Circle, "M7,17 L12,12 L17,7"];
         Symbols["Beveiligingscontact"] = ["M3,3 H21 V21 H3 Z", "M5,16 H10 L16,8", "M16,16 H19"];
         Symbols["Trillingsdetector"] = ["M3,12 H7 L9,6 L12,18 L15,6 L17,12 H21"];
-        Symbols["Boiler"] = ["M5,3 H19 V21 H5 Z", "M5,10 H19", "M9,16 Q12,12 15,16"];
+        Symbols["Boiler"] = ["M12,12 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0", "M7,7 V17", "M12,3 V21", "M17,7 V17"];
         Symbols["Slot"] = ["M4,10 H20 V20 H4 Z", "M8,10 V7 A4,4 0 0 1 16,7 V10"];
     }
 
