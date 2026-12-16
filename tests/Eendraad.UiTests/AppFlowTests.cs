@@ -395,4 +395,130 @@ public class AppFlowTests
         Ui.Settle();
         Assert.Equal("2 x 230V ~ 50Hz", box.SelectedItem);
     }
+
+    static MainWindow DirtyApp(out string path, out Func<int> asked, UnsavedChoice answer)
+    {
+        path = Ui.WriteSample();
+        var w = Ui.OpenApp(path);
+        var count = 0;
+        w.AskUnsaved = () => { count++; return Task.FromResult(answer); };
+        asked = () => count;
+        w.Editor!.SetAttribute("b1", "NominaleStroomsterkte", "25");   // an unsaved edit
+        Ui.Settle();
+        Assert.True(w.Editor.Dirty);
+        return w;
+    }
+
+    [AvaloniaFact]
+    public void NewWithUnsavedChanges_CancelKeepsTheDocument()
+    {
+        var w = DirtyApp(out _, out var asked, UnsavedChoice.Cancel);
+        var editor = w.Editor;
+        w.Click(w.Find<Button>("NewButton"));
+        Assert.Equal(1, asked());
+        Assert.Same(editor, w.Editor);                   // nothing was replaced
+        Assert.True(w.Editor!.Dirty);
+    }
+
+    [AvaloniaFact]
+    public void NewWithUnsavedChanges_DiscardReplacesIt()
+    {
+        var w = DirtyApp(out var path, out var asked, UnsavedChoice.Discard);
+        var editor = w.Editor;
+        w.Click(w.Find<Button>("NewButton"));
+        Assert.Equal(1, asked());
+        Assert.NotSame(editor, w.Editor);
+        Assert.False(w.Editor!.Dirty);
+        Assert.Contains("untitled", w.Find<TextBlock>("Status").Text);
+        Assert.DoesNotContain("NominaleStroomsterkte=\"25\"", File.ReadAllText(path));   // the file was not touched
+    }
+
+    [AvaloniaFact]
+    public void NewWithUnsavedChanges_SaveWritesTheFileFirst()
+    {
+        var w = DirtyApp(out var path, out var asked, UnsavedChoice.Save);
+        w.Click(w.Find<Button>("NewButton"));
+        Assert.Equal(1, asked());
+        Assert.Contains("NominaleStroomsterkte=\"25\"", File.ReadAllText(path));
+        Assert.Contains("untitled", w.Find<TextBlock>("Status").Text);
+    }
+
+    [AvaloniaFact]
+    public void NoQuestionWhenNothingChanged()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var asked = 0;
+        w.AskUnsaved = () => { asked++; return Task.FromResult(UnsavedChoice.Cancel); };
+        w.Click(w.Find<Button>("NewButton"));
+        Assert.Equal(0, asked);
+        Assert.Contains("untitled", w.Find<TextBlock>("Status").Text);
+    }
+
+    [AvaloniaFact]
+    public void OpeningFromRecentAsksAndCancelResetsTheBox()
+    {
+        var store = Path.Combine(Path.GetTempPath(), $"recent-{Guid.NewGuid():N}.txt");
+        var other = Ui.WriteSample();
+        var w = DirtyApp(out _, out var asked, UnsavedChoice.Cancel);
+        w.Recent = new RecentFiles(store);
+        new RecentFiles(store).Add(other);
+        w.Recent = new RecentFiles(store);
+        var editor = w.Editor;
+        var box = w.Find<ComboBox>("RecentBox");
+        box.SelectedItem = other;
+        Ui.Settle();
+        Assert.Equal(1, asked());
+        Assert.Same(editor, w.Editor);
+        Assert.Null(box.SelectedItem);
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheWindowAsksFirst()
+    {
+        var w = DirtyApp(out _, out var asked, UnsavedChoice.Cancel);
+        w.Close();
+        Ui.Settle();
+        Assert.Equal(1, asked());
+        Assert.True(w.IsVisible);                        // stays open on Cancel
+
+        w.AskUnsaved = () => Task.FromResult(UnsavedChoice.Discard);
+        w.Close();
+        Ui.Settle();
+        Assert.False(w.IsVisible);                       // closes once the user agrees
+    }
+
+    [AvaloniaFact]
+    public async Task SaveAsWritesANewFileAndKeepsTheOriginal()
+    {
+        var original = Ui.WriteSample();
+        var copy = Path.Combine(Path.GetTempPath(), $"copy-{Guid.NewGuid():N}.draad");
+        var w = Ui.OpenApp(original);
+        w.Recent = new RecentFiles(Path.Combine(Path.GetTempPath(), $"recent-{Guid.NewGuid():N}.txt"));
+        w.Editor!.SetAttribute("b1", "NominaleStroomsterkte", "25");
+
+        Assert.True(await w.SaveAsAsync(copy));
+        Ui.Settle();
+        Assert.Contains("NominaleStroomsterkte=\"25\"", File.ReadAllText(copy));
+        Assert.DoesNotContain("NominaleStroomsterkte=\"25\"", File.ReadAllText(original));
+        Assert.False(w.Editor.Dirty);
+        Assert.Contains(Path.GetFileName(copy), w.Find<TextBlock>("Status").Text);
+        Assert.Contains(Path.GetFileName(copy), w.Title);
+        Assert.Contains(copy, w.Find<ComboBox>("RecentBox").Items.Cast<string>());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Save", UnsavedChoice.Save)]
+    [InlineData("Don't save", UnsavedChoice.Discard)]
+    [InlineData("Cancel", UnsavedChoice.Cancel)]
+    public async Task TheRealDialogReturnsTheButtonThatWasClicked(string button, UnsavedChoice expected)
+    {
+        var owner = Ui.OpenApp();
+        var dlg = new UnsavedDialog("plan.draad");
+        var result = dlg.ShowDialog<UnsavedChoice?>(owner);
+        Ui.Settle();
+        Assert.Contains(dlg.Descendants<TextBlock>(), t => t.Text?.Contains("plan.draad") == true);
+
+        dlg.Click(dlg.Descendants<Button>().Single(b => (string?)b.Content == button));
+        Assert.Equal(expected, await result);
+    }
 }

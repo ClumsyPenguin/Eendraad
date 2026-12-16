@@ -9,6 +9,7 @@
       <Button Name="OpenButton">Open…</Button>
       <ComboBox Name="RecentBox" Width="150" PlaceholderText="Recent…"/>
       <Button Name="SaveButton" IsEnabled="False">Save</Button>
+      <Button Name="SaveAsButton" IsEnabled="False">Save as…</Button>
       <Button Name="UndoButton" IsEnabled="False">Undo</Button>
       <Button Name="RedoButton" IsEnabled="False">Redo</Button>
       <Button Name="SvgButton" IsEnabled="False">Export SVG…</Button>

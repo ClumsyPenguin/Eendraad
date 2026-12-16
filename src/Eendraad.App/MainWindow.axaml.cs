@@ -21,6 +21,31 @@ public partial class MainWindow : Window
     Action? _pendingCommit;
     string? _clipboardXml;
     bool _loadingRecent;
+    bool _forceClose;
+
+    /// <summary>Asks what to do with unsaved changes; tests replace this so no dialog is shown.</summary>
+    public Func<Task<UnsavedChoice>> AskUnsaved { get; set; }
+
+    string DocumentName => _path == null ? "untitled" : Path.GetFileName(_path);
+
+    async Task<UnsavedChoice> ShowUnsavedDialogAsync()
+    {
+        var dlg = new UnsavedDialog(DocumentName);
+        var choice = await dlg.ShowDialog<UnsavedChoice?>(this);
+        return choice ?? UnsavedChoice.Cancel;
+    }
+
+    /// <summary>True when it is fine to replace or close the document: nothing unsaved, or the user dealt with it.</summary>
+    async Task<bool> ConfirmCanLeaveAsync()
+    {
+        if (_editor is not { Dirty: true }) return true;
+        switch (await AskUnsaved())
+        {
+            case UnsavedChoice.Save: return await SaveAsync();
+            case UnsavedChoice.Discard: return true;
+            default: return false;
+        }
+    }
 
     // File name patterns the Open dialog lists as documents.
     static readonly string[] DocumentPatterns = ["*.draad", "*.trik"];
@@ -67,15 +92,23 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AskUnsaved = ShowUnsavedDialogAsync;
+        Closing += (_, e) =>
+        {
+            if (_forceClose || _editor is not { Dirty: true }) return;
+            e.Cancel = true;                       // must be decided now; the question is asked afterwards
+            _ = CloseAfterConfirmAsync();
+        };
         KindBox.ItemsSource = Kinds;
         KindBox.SelectedIndex = 0;
         RecentBox.SelectionChanged += (_, _) =>
         {
-            if (!_loadingRecent && RecentBox.SelectedItem is string f) Load(f);
+            if (_loadingRecent || RecentBox.SelectedItem is not string f) return;
+            _ = OpenRecentAsync(f);
         };
         RefreshRecent();
         WireZoom();
-        NewButton.Click += (_, _) => LoadDocument(DraadDocument.CreateNew(), null);
+        NewButton.Click += async (_, _) => { if (await ConfirmCanLeaveAsync()) LoadDocument(DraadDocument.CreateNew(), null); };
         AddPageButton.Click += (_, _) => _editor?.AddPlanPage();
         DelPageButton.Click += (_, _) =>
         {
@@ -86,6 +119,7 @@ public partial class MainWindow : Window
         };
         OpenButton.Click += async (_, _) => await OpenAsync();
         SaveButton.Click += async (_, _) => await SaveAsync();
+        SaveAsButton.Click += async (_, _) => await SaveAsAsync();
         UndoButton.Click += (_, _) => _editor?.Undo();
         RedoButton.Click += (_, _) => _editor?.Redo();
         SvgButton.Click += async (_, _) => await ExportSvgAsync();
@@ -196,13 +230,14 @@ public partial class MainWindow : Window
         if (cmd && e.Key is Key.D0 or Key.NumPad0) { ZoomActive(1, fit: true); e.Handled = true; return; }
         if (!cmd || _editor == null) return;
         if (e.Key == Key.Z) { if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) _editor.Redo(); else _editor.Undo(); e.Handled = true; }
-        else if (e.Key == Key.S) { _ = SaveAsync(); e.Handled = true; }
+        else if (e.Key == Key.S) { _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? SaveAsAsync() : SaveAsync(); e.Handled = true; }
         else if (e.Key == Key.C && FocusManager?.GetFocusedElement() is not TextBox) { CopySelected(); e.Handled = true; }
         else if (e.Key == Key.V && FocusManager?.GetFocusedElement() is not TextBox) { PasteIntoSelected(); e.Handled = true; }
     }
 
     async Task OpenAsync()
     {
+        if (!await ConfirmCanLeaveAsync()) return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open .draad",
@@ -246,7 +281,9 @@ public partial class MainWindow : Window
         UndoButton.IsEnabled = _editor.CanUndo;
         RedoButton.IsEnabled = _editor.CanRedo;
         SaveButton.IsEnabled = _editor.Dirty;
-        Status.Text = $"{(_path == null ? "untitled" : Path.GetFileName(_path))}{(_editor.Dirty ? " *" : "")} — {_placed.Count} nodes";
+        SaveAsButton.IsEnabled = true;
+        Status.Text = $"{DocumentName}{(_editor.Dirty ? " *" : "")} — {_placed.Count} nodes";
+        Title = $"{DocumentName}{(_editor.Dirty ? " *" : "")} — Eendraad";
         ShowProps();
         RefreshPlan();
         RefreshDocument();
@@ -597,15 +634,22 @@ public partial class MainWindow : Window
         _editor.Delete(node!.Node.Id);
     }
 
-    async Task SaveAsync()
+    async Task CloseAfterConfirmAsync()
     {
-        if (_editor == null) return;
-        if (_path == null)
-        {
-            var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { DefaultExtension = "draad", SuggestedFileName = "new.draad" });
-            if (f?.TryGetLocalPath() is not { } np) return;
-            _path = np;
-        }
+        if (await ConfirmCanLeaveAsync()) { _forceClose = true; Close(); }
+    }
+
+    async Task OpenRecentAsync(string file)
+    {
+        if (await ConfirmCanLeaveAsync()) Load(file);
+        else { _loadingRecent = true; RecentBox.SelectedItem = null; _loadingRecent = false; }
+    }
+
+    /// <summary>Saves to the current path (asking for one for a new document). False when the user backed out.</summary>
+    async Task<bool> SaveAsync()
+    {
+        if (_editor == null) return false;
+        if (_path == null) return await SaveAsAsync();
         // Keep a backup of the file as it was before the first overwrite.
         var bak = _path + ".bak";
         if (File.Exists(_path) && !File.Exists(bak)) File.Copy(_path, bak);
@@ -613,7 +657,29 @@ public partial class MainWindow : Window
         _recent.Add(_path);
         RefreshRecent();
         Refresh();
-        await Task.CompletedTask;
+        return true;
+    }
+
+    /// <summary>Saves under a new name. Pass a path to skip the file picker (used by tests).</summary>
+    public async Task<bool> SaveAsAsync(string? path = null)
+    {
+        if (_editor == null) return false;
+        if (path == null)
+        {
+            var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                DefaultExtension = "draad",
+                SuggestedFileName = _path == null ? "new.draad" : Path.GetFileNameWithoutExtension(_path) + ".draad",
+            });
+            if (f?.TryGetLocalPath() is not { } chosen) return false;
+            path = chosen;
+        }
+        _editor.Save(path);
+        _path = path;
+        _recent.Add(path);
+        RefreshRecent();
+        Refresh();
+        return true;
     }
 
     async Task ExportAsync(string ext, Action<string> write)
