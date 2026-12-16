@@ -74,6 +74,7 @@ public partial class MainWindow : Window
             if (!_loadingRecent && RecentBox.SelectedItem is string f) Load(f);
         };
         RefreshRecent();
+        WireZoom();
         NewButton.Click += (_, _) => LoadDocument(DraadDocument.CreateNew(), null);
         AddPageButton.Click += (_, _) => _editor?.AddPlanPage();
         DelPageButton.Click += (_, _) =>
@@ -172,6 +173,9 @@ public partial class MainWindow : Window
         {
             if (Plan.IsPointerOver || Plan.SelectedNode != null || Plan.SelectedElement != null) { DeleteOnPlan(); e.Handled = true; return; }
         }
+        if (cmd && e.Key is Key.OemPlus or Key.Add) { ZoomActive(1.25); e.Handled = true; return; }
+        if (cmd && e.Key is Key.OemMinus or Key.Subtract) { ZoomActive(1 / 1.25); e.Handled = true; return; }
+        if (cmd && e.Key is Key.D0 or Key.NumPad0) { ZoomActive(1, fit: true); e.Handled = true; return; }
         if (!cmd || _editor == null) return;
         if (e.Key == Key.Z) { if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) _editor.Redo(); else _editor.Undo(); e.Handled = true; }
         else if (e.Key == Key.S) { _ = SaveAsync(); e.Handled = true; }
@@ -243,6 +247,74 @@ public partial class MainWindow : Window
             .Select(f => $"{(f.Severity == Severity.Warning ? "Warning" : "Note")} — {f.Where}: {f.Message}").ToList();
     }
 
+    double _schemaZoom;          // 0 = fit to the window width
+
+    /// <summary>Effective zoom of the schema preview (1 = one device pixel per point of the page).</summary>
+    public double SchemaZoom
+    {
+        get
+        {
+            if (_schemaZoom > 0) return _schemaZoom;
+            var v = SchemaScroll.Viewport;
+            return v.Width > 50 && v.Height > 50 ? Math.Clamp(Math.Min(v.Width / AreiPages.W, v.Height / AreiPages.H), 0.3, 6) : 1.2;
+        }
+    }
+
+    void SchemaZoomBy(double factor) { _schemaZoom = Math.Clamp(SchemaZoom * factor, 0.3, 6); RenderSchema(); }
+    void SchemaFit() { _schemaZoom = 0; RenderSchema(); }
+
+    static Size ViewportOf(ScrollViewer sv) => sv.Viewport.Width > 50 && sv.Viewport.Height > 50 ? sv.Viewport : new Size(900, 600);
+
+    void UpdateZoomLabels()
+    {
+        SchemaZoomLabel.Text = $"{SchemaZoom * 100:0}%";
+        DiagramZoomLabel.Text = $"{View.Zoom * 100:0}%";
+        PlanZoomLabel.Text = $"{Plan.Zoom / 0.05 * 100:0}%";
+    }
+
+    /// <summary>Zooms whichever tab is showing: factor, or fit to window when <paramref name="fit"/> is set.</summary>
+    void ZoomActive(double factor, bool fit = false)
+    {
+        switch ((Tabs.SelectedItem as TabItem)?.Header as string)
+        {
+            case "Schema": if (fit) SchemaFit(); else SchemaZoomBy(factor); break;
+            case "Diagram": if (fit) View.Fit(ViewportOf(DiagramScroll)); else View.ZoomBy(factor); break;
+            case "Floor plan": if (fit) Plan.Fit(ViewportOf(PlanScroll)); else Plan.ZoomBy(factor); break;
+        }
+        UpdateZoomLabels();
+    }
+
+    void WireZoom()
+    {
+        const double step = 1.25;
+        SchemaZoomIn.Click += (_, _) => { SchemaZoomBy(step); UpdateZoomLabels(); };
+        SchemaZoomOut.Click += (_, _) => { SchemaZoomBy(1 / step); UpdateZoomLabels(); };
+        SchemaZoomFit.Click += (_, _) => { SchemaFit(); UpdateZoomLabels(); };
+        DiagramZoomIn.Click += (_, _) => { View.ZoomBy(step); UpdateZoomLabels(); };
+        DiagramZoomOut.Click += (_, _) => { View.ZoomBy(1 / step); UpdateZoomLabels(); };
+        DiagramZoomFit.Click += (_, _) => { View.Fit(ViewportOf(DiagramScroll)); UpdateZoomLabels(); };
+        PlanZoomIn.Click += (_, _) => { Plan.ZoomBy(step); UpdateZoomLabels(); };
+        PlanZoomOut.Click += (_, _) => { Plan.ZoomBy(1 / step); UpdateZoomLabels(); };
+        PlanZoomFit.Click += (_, _) => { Plan.Fit(ViewportOf(PlanScroll)); UpdateZoomLabels(); };
+
+        // Ctrl/Cmd + wheel anywhere over a scrolled view, and trackpad pinch.
+        foreach (var sv in new[] { SchemaScroll, DiagramScroll, PlanScroll })
+        {
+            var scroll = sv;
+            scroll.AddHandler(PointerWheelChangedEvent, (_, e) =>
+            {
+                if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta)) return;
+                ZoomActive(e.Delta.Y > 0 ? 1.1 : 1 / 1.1);
+                e.Handled = true;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            double pinch = 1;
+            scroll.GestureRecognizers.Add(new PinchGestureRecognizer());
+            scroll.AddHandler(PinchEvent, (_, e) => { ZoomActive(e.Scale / pinch); pinch = e.Scale; });
+            scroll.AddHandler(PinchEndedEvent, (_, _) => pinch = 1);
+        }
+        UpdateZoomLabels();
+    }
+
     List<PdfExport.PageSpec> _schemaPages = [];
     DocumentInfo? _schemaInfo;
 
@@ -265,8 +337,13 @@ public partial class MainWindow : Window
         if (_buildingDoc || i < 0 || i >= _schemaPages.Count) { SchemaImage.Source = null; return; }
         try
         {
-            var png = PdfExport.RenderPng(_schemaPages[i], i + 1, _schemaPages.Count, _schemaInfo, 2f);
+            var z = SchemaZoom;
+            // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
+            var png = PdfExport.RenderPng(_schemaPages[i], i + 1, _schemaPages.Count, _schemaInfo, (float)Math.Clamp(z * 1.5, 1.5, 6));
             SchemaImage.Source = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(png));
+            SchemaImage.Width = AreiPages.W * z;
+            SchemaImage.Height = AreiPages.H * z;
+            UpdateZoomLabels();
         }
         catch (Exception ex) { Status.Text = "Preview failed: " + ex.Message; }
     }
@@ -349,6 +426,7 @@ public partial class MainWindow : Window
             PageBox.SelectedIndex = count > 0 ? 0 : -1;
         }
         Plan.SetPlan(plan, Math.Max(0, PageBox.SelectedIndex));
+        UpdateZoomLabels();
     }
 
     void ShowPlanProps()

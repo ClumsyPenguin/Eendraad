@@ -48,12 +48,36 @@ public sealed class DiagramView : Control
         NodeClicked?.Invoke(hit);
     }
 
+    public double Zoom => _scale;
+
+    public void ZoomBy(double factor)
+    {
+        _scale = Math.Clamp(_scale * factor, 0.1, 4);
+        InvalidateMeasure(); InvalidateVisual();
+    }
+
+    /// <summary>Scales the whole diagram to fit the given viewport.</summary>
+    public void Fit(Size viewport)
+    {
+        if (_nodes.Count == 0 || viewport.Width < 10 || viewport.Height < 10) return;
+        double w = _nodes.Max(n => n.X + n.W) + 20, h = _nodes.Max(n => n.Y + n.H) + 20;
+        _scale = Math.Clamp(Math.Min(viewport.Width / w, viewport.Height / h), 0.1, 4);
+        InvalidateMeasure(); InvalidateVisual();
+    }
+
+    double _pinchBase = 1;
+
+    public DiagramView()
+    {
+        GestureRecognizers.Add(new PinchGestureRecognizer());
+        AddHandler(PinchEvent, (_, e) => { ZoomBy(e.Scale / _pinchBase); _pinchBase = e.Scale; });
+        AddHandler(PinchEndedEvent, (_, _) => _pinchBase = 1);
+    }
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta)) return;
-        _scale = Math.Clamp(_scale * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1), 0.1, 4);
-        InvalidateMeasure();
-        InvalidateVisual();
+        ZoomBy(e.Delta.Y > 0 ? 1.1 : 1 / 1.1);
         e.Handled = true;
     }
 

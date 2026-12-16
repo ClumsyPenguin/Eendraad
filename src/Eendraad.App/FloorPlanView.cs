@@ -37,12 +37,38 @@ public sealed class FloorPlanView : Control
     protected override Size MeasureOverride(Size availableSize) =>
         _plan == null ? new Size(10, 10) : new Size(_plan.Width * _scale, _plan.Height * _scale);
 
+    public double Zoom => _scale;
+
+    public void ZoomBy(double factor)
+    {
+        _userZoomed = true;
+        _scale = Math.Clamp(_scale * factor, 0.005, 0.5);
+        InvalidateMeasure(); InvalidateVisual();
+    }
+
+    /// <summary>Scales the plan page to fit the given viewport.</summary>
+    public void Fit(Size viewport)
+    {
+        if (_plan == null || viewport.Width < 10 || viewport.Height < 10) return;
+        _userZoomed = true;
+        _scale = Math.Clamp(Math.Min(viewport.Width / Math.Max(1, _plan.Width), viewport.Height / Math.Max(1, _plan.Height)), 0.005, 0.5);
+        InvalidateMeasure(); InvalidateVisual();
+    }
+
+    double _pinchBase = 1;
+
+    public FloorPlanView()
+    {
+        GestureRecognizers.Add(new PinchGestureRecognizer());
+        AddHandler(PinchEvent, (_, e) => { ZoomBy(e.Scale / _pinchBase); _pinchBase = e.Scale; });
+        AddHandler(PinchEndedEvent, (_, _) => _pinchBase = 1);
+    }
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta)) return;
-        _userZoomed = true;
-        _scale = Math.Clamp(_scale * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1), 0.01, 0.3);
-        InvalidateMeasure(); InvalidateVisual(); e.Handled = true;
+        ZoomBy(e.Delta.Y > 0 ? 1.1 : 1 / 1.1);
+        e.Handled = true;
     }
 
     /// <summary>Converts a plan position in millimetres to control coordinates.</summary>

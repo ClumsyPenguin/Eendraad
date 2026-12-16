@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -287,5 +288,93 @@ public class AppFlowTests
             w.SelectTab(tab);
             File.Copy(w.Screenshot("doc-" + name), Path.Combine(target, name + ".png"), overwrite: true);
         }
+    }
+
+    [AvaloniaFact]
+    public void DiagramZoomsWithButtonsWheelAndShortcutsAndStillSelectsNodes()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var view = w.Find<DiagramView>("View");
+        var z0 = view.Zoom;
+
+        w.Click(w.Find<Button>("DiagramZoomIn"));
+        Assert.True(view.Zoom > z0 * 1.2);
+        w.Click(w.Find<Button>("DiagramZoomOut")); w.Click(w.Find<Button>("DiagramZoomOut"));
+        Assert.True(view.Zoom < z0);
+        Assert.Equal($"{view.Zoom * 100:0}%", w.Find<TextBlock>("DiagramZoomLabel").Text);
+
+        var before = view.Zoom;
+        w.MouseWheel(view.CenterIn(w), new Vector(0, 1), RawInputModifiers.Control);
+        Ui.Settle();
+        Assert.True(view.Zoom > before);                 // Ctrl + wheel
+
+        before = view.Zoom;
+        w.KeyPress(Key.OemPlus, RawInputModifiers.Control, PhysicalKey.Equal, "=");
+        Ui.Settle();
+        Assert.True(view.Zoom > before);                 // Ctrl + "+"
+        w.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, "-");
+        Ui.Settle();
+        Assert.True(view.Zoom < before * 1.2);           // Ctrl + "-"
+
+        w.Click(w.Find<Button>("DiagramZoomFit"));
+        var fit = view.Zoom;
+        w.KeyPress(Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "0");
+        Ui.Settle();
+        Assert.Equal(fit, view.Zoom, 3);                 // Ctrl + 0 = fit
+
+        // Hit-testing follows the zoom: a node can still be clicked at the new scale.
+        w.Click(w.Find<Button>("DiagramZoomIn"));
+        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
+    }
+
+    [AvaloniaFact]
+    public void FloorPlanZoomsAndDraggingStillWorksAfterwards()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        var z0 = plan.Zoom;
+        w.Click(w.Find<Button>("PlanZoomIn"));
+        Assert.True(plan.Zoom > z0 * 1.2);
+        w.MouseWheel(plan.CenterIn(w), new Vector(0, 1), RawInputModifiers.Meta);
+        Ui.Settle();
+        Assert.True(plan.Zoom > z0 * 1.3);   // 1.25 (button) x 1.1 (wheel notch)
+        w.Click(w.Find<Button>("PlanZoomOut"));
+        w.Click(w.Find<Button>("PlanZoomFit"));
+        Assert.True(plan.Zoom > 0);
+
+        // Drag a symbol at the current zoom level: it must land where the pointer was released.
+        w.Click(w.Find<Button>("PlanZoomIn"));
+        w.Drag(plan.PointIn(plan.ToControl(3000, 2500), w), plan.PointIn(plan.ToControl(4000, 3500), w));
+        var pos = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0].Position;
+        Assert.InRange(pos.X, 3900, 4100);
+        Assert.InRange(pos.Y, 3400, 3600);
+    }
+
+    [AvaloniaFact]
+    public void SchemaPreviewZoomsAndFits()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var img = w.Find<Image>("SchemaImage");
+        var fitWidth = img.Width;
+        Assert.True(fitWidth > 100);
+
+        w.Click(w.Find<Button>("SchemaZoomIn"));
+        Assert.True(img.Width > fitWidth * 1.2);
+        var zoomed = img.Width;
+        w.Click(w.Find<Button>("SchemaZoomIn"));
+        Assert.True(img.Width > zoomed);
+        Assert.Equal($"{w.SchemaZoom * 100:0}%", w.Find<TextBlock>("SchemaZoomLabel").Text);
+
+        w.KeyPress(Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "0");
+        Ui.Settle();
+        Assert.Equal(fitWidth, img.Width, 1);            // back to fit
+
+        w.Click(w.Find<Button>("SchemaZoomOut"));
+        Assert.True(img.Width < fitWidth);
+        w.MouseWheel(w.Find<ScrollViewer>("SchemaScroll").CenterIn(w), new Vector(0, 1), RawInputModifiers.Control);
+        Ui.Settle();
+        Assert.True(w.SchemaZoom > 0);
+        Assert.NotNull(img.Source);
     }
 }
