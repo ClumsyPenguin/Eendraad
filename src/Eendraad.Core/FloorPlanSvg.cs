@@ -16,6 +16,11 @@ public static class FloorPlanSvg
         var sb = new StringBuilder();
         sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {N(plan.Width)} {N(plan.Height)}\" width=\"{N(plan.Width / 20)}\" height=\"{N(plan.Height / 20)}\">");
         sb.AppendLine("<rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
+        foreach (var e in page.Elements.Where(e => e.Kind == PlanElementKind.Area))
+        {
+            var rgb = (e.Color ?? unchecked((int)0xFF808080)) & 0xFFFFFF;
+            sb.AppendLine($"<rect x=\"{N(e.P1.X - e.Width / 2)}\" y=\"{N(e.P1.Y - e.Height / 2)}\" width=\"{N(e.Width)}\" height=\"{N(e.Height)}\" fill=\"#{rgb:X6}\" fill-opacity=\"{N(1 - e.Transparency / 100)}\" transform=\"rotate({N(e.AngleDeg)} {N(e.P1.X)} {N(e.P1.Y)})\"/>");
+        }
         foreach (var e in page.Elements.Where(e => e.Kind == PlanElementKind.Figure && e.Image != null))
         {
             var b64 = Convert.ToBase64String(e.Image!);
@@ -39,6 +44,10 @@ public static class FloorPlanSvg
                 case PlanElementKind.Stairs:
                     sb.AppendLine(Stairs(e));
                     break;
+                case PlanElementKind.GarageDoor:
+                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness + 60, "white"));
+                    sb.AppendLine(Line(e.P1, e.P2, 50, "#222"));
+                    break;
             }
         foreach (var n in page.Nodes)
         {
@@ -53,7 +62,23 @@ public static class FloorPlanSvg
     static string Line(Pt a, Pt b, double w, string color) =>
         $"<line x1=\"{N(a.X)}\" y1=\"{N(a.Y)}\" x2=\"{N(b.X)}\" y2=\"{N(b.Y)}\" stroke=\"{color}\" stroke-width=\"{N(w)}\"/>";
 
-    public readonly record struct DoorShape(Pt Hinge, Pt LeafEnd, Pt Free, double Radius, bool Clockwise);
+    public readonly record struct DoorShape(Pt Hinge, Pt LeafEnd, Pt Free, double Radius, bool Clockwise)
+    {
+        /// <summary>
+        /// Printed situation plans show a door as a thick leaf resting about 15 degrees off the opening: one end on
+        /// the opening's free edge, the other pulled into the room. This is that room-side end.
+        /// </summary>
+        public Pt OpenLeafStart
+        {
+            get
+            {
+                const double a = 15 * Math.PI / 180;
+                double ux = (Free.X - Hinge.X) / Radius, uy = (Free.Y - Hinge.Y) / Radius;
+                double nx = (LeafEnd.X - Hinge.X) / Radius, ny = (LeafEnd.Y - Hinge.Y) / Radius;
+                return new Pt(Free.X - Radius * Math.Cos(a) * ux + Radius * Math.Sin(a) * nx, Free.Y - Radius * Math.Cos(a) * uy + Radius * Math.Sin(a) * ny);
+            }
+        }
+    }
 
     /// <summary>Leaf hinged at one end, swinging a quarter circle to one side of the wall.</summary>
     public static DoorShape? DoorGeometry(PlanElement e)
@@ -73,9 +98,7 @@ public static class FloorPlanSvg
     static string Door(PlanElement e)
     {
         if (DoorGeometry(e) is not { } d) return "";
-        int sweep = d.Clockwise ? 1 : 0;
-        return $"<g fill=\"none\" stroke=\"#222\" stroke-width=\"25\"><line x1=\"{N(d.Hinge.X)}\" y1=\"{N(d.Hinge.Y)}\" x2=\"{N(d.LeafEnd.X)}\" y2=\"{N(d.LeafEnd.Y)}\"/>" +
-               $"<path d=\"M{N(d.LeafEnd.X)},{N(d.LeafEnd.Y)} A{N(d.Radius)},{N(d.Radius)} 0 0 {sweep} {N(d.Free.X)},{N(d.Free.Y)}\" stroke-width=\"10\" stroke-dasharray=\"60 40\"/></g>";
+        return $"<line x1=\"{N(d.OpenLeafStart.X)}\" y1=\"{N(d.OpenLeafStart.Y)}\" x2=\"{N(d.Free.X)}\" y2=\"{N(d.Free.Y)}\" stroke=\"#222\" stroke-width=\"45\" stroke-linecap=\"round\"/>";
     }
 
     static string Stairs(PlanElement e)

@@ -76,7 +76,7 @@ public static class AreiPages
     /// <summary>One schema page: one or more boards side by side.</summary>
     public sealed record SchemaPage(List<SchemaBlock> Blocks);
 
-    const float BlockLead = 20, BlockGap = 56, FeederMinWidth = 215;
+    const float BlockLead = 16, BlockGap = 56, FeederMinWidth = 215;
 
     public static List<SchemaPage> PlanSchemaPages(AreiDocument doc)
     {
@@ -144,7 +144,7 @@ public static class AreiPages
             var label = p.Label.Length == 0 ? 0 : Math.Min(p.Label.Length, 24) * 2.9f * 0.42f;
             need = Math.Max(need, chain + label);
         }
-        return Math.Max(46f, 14 + need);
+        return Math.Max(43f, 14 + need);
     }
 
     public static void DrawSchemaPage(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page)
@@ -329,7 +329,7 @@ public static class AreiPages
     static string Clip(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
 
     /// <summary>Draws one item at row y, starting at the wire end x; returns the x where the next item begins.</summary>
-    static float DrawItem(SKCanvas c, Ctx cx, DiagramNode n, float x, float y, string? inner = null)
+    static float DrawItem(SKCanvas c, Ctx cx, DiagramNode n, float x, float y, string? inner = null, bool plan = false)
     {
         using var s = cx.Stroke(1f); using var f = cx.Fill(); using var white = cx.White();
         string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
@@ -341,7 +341,7 @@ public static class AreiPages
                 // from the wire, short child-protection ticks at the open ends. Several sockets repeat the unit.
                 var count = A("Aantal") switch { "Twee" => 2, "Drie" => 3, "Vier" => 4, _ => 1 };
                 const float r = 5.5f, bar = 5.8f, tickFrom = 5.2f, tickTo = 7.1f, pitch = 5.5f;
-                c.DrawLine(x, y, x + 3, y, s);
+                if (!plan) c.DrawLine(x, y, x + 3, y, s);
                 for (var i = 0; i < count; i++)
                 {
                     float bx = x + 3 + i * pitch, ccx = bx + r;
@@ -356,7 +356,7 @@ public static class AreiPages
             case "Schakelaar":
             {
                 // Open circle on the wire with a diagonal and a small flag; two-way adds a leg downwards.
-                c.DrawLine(x, y, x + 6, y, s);
+                if (!plan) c.DrawLine(x, y, x + 6, y, s);
                 c.DrawCircle(x + 8.5f, y, 2.6f, white); c.DrawCircle(x + 8.5f, y, 2.6f, s);
                 c.DrawLine(x + 10.1f, y - 2f, x + 16, y - 11, s);
                 c.DrawLine(x + 16, y - 11, x + 21, y - 9.5f, s);
@@ -373,7 +373,7 @@ public static class AreiPages
                 if (A("Trekschakelaar") == "Ja") c.DrawLine(x + 16, y - 11, x + 14, y - 14.5f, s);
                 if (A("HalfWaterdicht") == "Ja") c.DrawText("h", x + 5, y - 9, cx.Font(6.5f), f);
                 if (A("Verklikkerlamp") == "Ja") c.DrawCircle(x + 4.5f, y - 6f, 1.6f, s);
-                c.DrawLine(x + 11.1f, y, x + 24, y, s);
+                if (!plan) c.DrawLine(x + 11.1f, y, x + 24, y, s);
                 return x + 24;
             }
             case "Lichtpunt":
@@ -381,14 +381,14 @@ public static class AreiPages
                 var type = A("Type");
                 var wall = A("Wandverlichting") == "Ja";
                 var amount = int.TryParse(A("Aantal"), out var q) ? q : 1;
-                c.DrawLine(x, y, x + 8, y, s);
+                if (!plan) c.DrawLine(x, y, x + 8, y, s);
                 float cx0 = x + 16;
                 if (type == "TL")
                 {
                     c.DrawLine(x + 8, y, x + 36, y, s);
                     c.DrawLine(x + 36, y - 4, x + 36, y + 4, s);
                     c.DrawLine(x + 8, y - 4, x + 8, y + 4, s);
-                    if (amount > 1) c.DrawText($"x{amount}", x + 18, y - 6, cx.Font(6.5f), f);
+                    if (amount > 1 && !plan) c.DrawText($"x{amount}", x + 18, y - 6, cx.Font(6.5f), f);
                     return x + 38;
                 }
                 if (type == "LED")
@@ -407,26 +407,26 @@ public static class AreiPages
                     using var arc = new SKPath(); arc.AddArc(new SKRect(cx0 - 9, y - 9, cx0 + 9, y + 9), 130, 100);
                     c.DrawPath(arc, s);
                     if (wall) c.DrawLine(cx0 - 6, y + 11, cx0 + 6, y + 11, s);
-                    if (amount > 1) c.DrawText($"x{amount}", cx0 - 4, y - 9.5f, cx.Font(6f), f);
+                    if (amount > 1 && !plan) c.DrawText($"x{amount}", cx0 - 4, y - 9.5f, cx.Font(6f), f);
                     return cx0 + 10;
                 }
                 // Plain light point: a cross, with a bar underneath when it is a wall light.
                 c.DrawLine(cx0 - 5.5f, y - 5.5f, cx0 + 5.5f, y + 5.5f, s);
                 c.DrawLine(cx0 - 5.5f, y + 5.5f, cx0 + 5.5f, y - 5.5f, s);
-                c.DrawLine(x + 8, y, cx0 - 5.5f, y, s);
+                if (!plan) c.DrawLine(x + 8, y, cx0 - 5.5f, y, s);
                 if (wall) c.DrawLine(cx0 - 6.5f, y + 9, cx0 + 6.5f, y + 9, s);
-                if (amount > 1) c.DrawText($"x{amount}", cx0 - 4, y - 9, cx.Font(6.5f), f);
+                if (amount > 1 && !plan) c.DrawText($"x{amount}", cx0 - 4, y - 9, cx.Font(6.5f), f);
                 return cx0 + 8;
             }
             case "Motor":
-                c.DrawLine(x, y, x + 8, y, s);
+                if (!plan) c.DrawLine(x, y, x + 8, y, s);
                 c.DrawCircle(x + 14, y, 6.5f, white); c.DrawCircle(x + 14, y, 6.5f, s);
                 c.DrawText("M", x + 14 - 3.2f, y + 2.8f, cx.Font(7.5f, true), f);
                 return x + 24;
             case "Toestel":
             {
                 var lead = inner != null ? 6f : 14f;     // a longer wire leaves room for a label above the device
-                c.DrawLine(x, y, x + lead, y, s);
+                if (!plan) c.DrawLine(x, y, x + lead, y, s);
                 var r = new SKRect(x + lead, y - 11, x + lead + 24, y + 11);
                 c.DrawRect(r, white); c.DrawRect(r, s);
                 var type = A("Type");
@@ -464,7 +464,7 @@ public static class AreiPages
             default:
             {
                 // Generic symbol from the library, scaled to fit the row.
-                c.DrawLine(x, y, x + 6, y, s);
+                if (!plan) c.DrawLine(x, y, x + 6, y, s);
                 c.Save(); c.Translate(x + 6, y - 7); c.Scale(0.58f);
                 foreach (var d in SymbolLibrary.Get(n.Kind)) using (var p = SKPath.ParseSvgPathData(d)) c.DrawPath(p, s);
                 c.Restore();
@@ -612,6 +612,16 @@ public static class AreiPages
         using var white = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Stroke };
         void Line(SKPaint p, double w, Pt a, Pt b) { p.StrokeWidth = (float)w; c.DrawLine((float)a.X, (float)a.Y, (float)b.X, (float)b.Y, p); }
 
+        foreach (var area in page.Elements.Where(e => e.Kind == PlanElementKind.Area))
+        {
+            var argb = (uint)(area.Color ?? unchecked((int)0xFF808080));
+            var col = new SKColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, (byte)Math.Clamp(255 * (1 - area.Transparency / 100), 0, 255));
+            using var fill = new SKPaint { Color = col, Style = SKPaintStyle.Fill, IsAntialias = true };
+            c.Save();
+            c.RotateDegrees((float)area.AngleDeg, (float)area.P1.X, (float)area.P1.Y);
+            c.DrawRect((float)(area.P1.X - area.Width / 2), (float)(area.P1.Y - area.Height / 2), (float)area.Width, (float)area.Height, fill);
+            c.Restore();
+        }
         foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null))
         {
             using var bmp = SKBitmap.Decode(f.Image!);
@@ -630,15 +640,11 @@ public static class AreiPages
                     Line(dark, e.Thickness + 40, e.P1, e.P2); Line(white, e.Thickness - 30, e.P1, e.P2); Line(dark, 20, e.P1, e.P2); break;
                 case PlanElementKind.Door:
                     Line(white, e.Thickness + 60, e.P1, e.P2);
-                    if (FloorPlanSvg.DoorGeometry(e) is { } d)
-                    {
-                        Line(dark, 50, d.Hinge, d.LeafEnd);
-                        using var path = new SKPath();
-                        var start = (float)(Math.Atan2(d.LeafEnd.Y - d.Hinge.Y, d.LeafEnd.X - d.Hinge.X) * 180 / Math.PI);
-                        path.AddArc(new SKRect((float)(d.Hinge.X - d.Radius), (float)(d.Hinge.Y - d.Radius), (float)(d.Hinge.X + d.Radius), (float)(d.Hinge.Y + d.Radius)), start, d.Clockwise ? 90 : -90);
-                        using var dash = new SKPaint { Color = SKColors.Black, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 12, PathEffect = SKPathEffect.CreateDash([60, 40], 0) };
-                        c.DrawPath(path, dash);
-                    }
+                    if (FloorPlanSvg.DoorGeometry(e) is { } d) { dark.StrokeCap = SKStrokeCap.Round; Line(dark, 45, d.OpenLeafStart, d.Free); dark.StrokeCap = SKStrokeCap.Butt; }
+                    break;
+                case PlanElementKind.GarageDoor:
+                    Line(white, e.Thickness + 60, e.P1, e.P2);
+                    Line(dark, 50, e.P1, e.P2);
                     break;
                 case PlanElementKind.Stairs:
                 {
@@ -674,13 +680,55 @@ public static class AreiPages
             c.Save();
             c.Translate(at.X, at.Y);
             c.RotateRadians((float)n.RotationRad);
-            c.Translate(-9, 0);
-            if (node != null) DrawItem(c, cx, node, 0, 0);
+            if (node != null) DrawPlanSymbol(c, cx, node);
             c.Restore();
             if (arei.Refs.TryGetValue(n.NodeId, out var r))
             {
                 c.DrawText($"{r.Letter}{r.Point}", at.X + 7, at.Y + 15, small, f1);
                 if (r.Label.Length > 0) VText(c, Clip(r.Label, 14), at.X - 8, at.Y - 8, cx.Font(4.8f), f1);
+            }
+        }
+    }
+
+    /// <summary>A symbol for the situation plan: no wire stubs, centred on the node's position.</summary>
+    static void DrawPlanSymbol(SKCanvas c, Ctx cx, DiagramNode n)
+    {
+        using var s = cx.Stroke(1f); using var heavy = cx.Stroke(1.4f); using var white = cx.White();
+        string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
+        switch (n.Kind)
+        {
+            case "Zonnepaneel":
+            {
+                using var panel = new SKPath();
+                panel.MoveTo(-10, 4); panel.LineTo(-5, -4); panel.LineTo(11, -4); panel.LineTo(6, 4); panel.Close();
+                c.DrawPath(panel, s);
+                for (var k = 1; k <= 3; k++) c.DrawLine(-10 + k * 4.2f, 4 - 0 * k, -5 + k * 4.2f, -4, s);
+                float sx = 1, sy = -11;
+                c.DrawCircle(sx, sy, 3.2f, s);
+                for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; c.DrawLine(sx + (float)Math.Cos(a) * 4.6f, sy + (float)Math.Sin(a) * 4.6f, sx + (float)Math.Cos(a) * 7f, sy + (float)Math.Sin(a) * 7f, s); }
+                break;
+            }
+            case "DomoticaModule": case "Omvormer":
+            {
+                var r = new SKRect(-6, -10, 6, 10);
+                c.DrawRect(r, white); c.DrawRect(r, heavy);
+                c.DrawLine(r.Left, r.Bottom, r.Right, r.Top, s);
+                ElectricalKind(c, cx, A("SymboolUitgangen"), r.Left + 3.5f, r.Top + 4);
+                ElectricalKind(c, cx, A("SymboolIngang"), r.Right - 3.5f, r.Bottom - 4);
+                break;
+            }
+            case "Teller":
+            {
+                var r = new SKRect(-5, -8, 5, 8);
+                c.DrawRect(r, white); c.DrawRect(r, heavy);
+                using var f = cx.Fill(); c.DrawText("kWh", -6, 3, cx.Font(5), f);
+                break;
+            }
+            default:
+            {
+                c.Translate(-(ItemWidth(n) - 6) / 2, 0);
+                DrawItem(c, cx, n, 0, 0, plan: true);
+                break;
             }
         }
     }

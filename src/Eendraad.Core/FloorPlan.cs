@@ -5,10 +5,11 @@ namespace Eendraad.Core;
 
 public readonly record struct Pt(double X, double Y);
 
-public enum PlanElementKind { Wall, Window, Door, Stairs, Figure, Other }
+public enum PlanElementKind { Wall, Window, Door, Stairs, Figure, Area, GarageDoor, Other }
 
 public sealed record PlanElement(PlanElementKind Kind, string Tag, Pt P1, Pt P2, double Thickness,
-    string? DoorType, bool Mirrored, byte[]? Image, double Width, double Height, double AngleDeg, XElement? Source = null);
+    string? DoorType, bool Mirrored, byte[]? Image, double Width, double Height, double AngleDeg, XElement? Source = null,
+    int? Color = null, double Transparency = 0);
 
 public sealed record PlanNode(string NodeId, Pt Position, double RotationRad, string Kind, XElement? Source = null, string? Text = null);
 
@@ -41,7 +42,8 @@ public static class FloorPlanReader
                 var kind = e.Name.LocalName switch
                 {
                     "Muur" => PlanElementKind.Wall, "Raam" => PlanElementKind.Window, "Deur" => PlanElementKind.Door,
-                    "Trap" => PlanElementKind.Stairs, "Figuur" => PlanElementKind.Figure, _ => PlanElementKind.Other,
+                    "Trap" => PlanElementKind.Stairs, "Figuur" => PlanElementKind.Figure,
+                    "Vlak" => PlanElementKind.Area, "Garagepoort" => PlanElementKind.GarageDoor, _ => PlanElementKind.Other,
                 };
                 byte[]? img = null;
                 if (e.Attribute("ImageAsBase64") is { } b)
@@ -51,7 +53,8 @@ public static class FloorPlanReader
                     e.Element("P1") != null ? P(e.Element("P1")) : c, P(e.Element("P2")),
                     e.Attribute("Breedte") is { } t ? D(t.Value) : DefaultWallThickness,
                     e.Attribute("Type")?.Value, e.Attribute("Gespiegeld")?.Value == "Ja", img,
-                    D(e.Attribute("Breedte")?.Value), D(e.Attribute("Hoogte")?.Value), D(e.Attribute("Hoek")?.Value), e));
+                    D(e.Attribute("Breedte")?.Value), D(e.Attribute("Hoogte")?.Value), D(e.Attribute("Hoek")?.Value), e,
+                    int.TryParse(e.Element("KleurAsInt")?.Value, out var argb) ? argb : null, D(e.Attribute("Transparantie")?.Value)));
             }
             var nodes = (pg.Element("GrondplanNodes")?.Elements("GrondplanNode") ?? Enumerable.Empty<XElement>())
                 .Select(n =>

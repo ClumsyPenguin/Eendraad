@@ -175,7 +175,8 @@ public static class AreiBuilder
                 var label = NoteText(n);
                 var num = n.Kind == "Zonnepaneel" ? 0 : ++number;
                 c.Points.Add(new AreiPoint(num, [new AreiItem(n, label)], label));
-                if (n.Id.Length > 0) doc.Refs[n.Id] = new AreiRef(letter, num, label.Replace("\n", " "));
+                // On situation plans the meter is not drawn and the remaining devices are numbered 1, 2, ...
+                if (n.Id.Length > 0 && n.Kind != "Teller") doc.Refs[n.Id] = new AreiRef(letter, c.Points.Count - c.Points.Count(p => p.Items[0].Node.Kind == "Teller"), label.Replace("\n", " "));
             }
             return c;
         }

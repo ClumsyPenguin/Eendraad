@@ -103,7 +103,7 @@ public sealed class FloorPlanView : Control
         var elements = _plan.Pages[_page].Elements;
         var wall = elements.LastOrDefault(e =>
         {
-            if (e.Kind == PlanElementKind.Figure) return false;
+            if (e.Kind is PlanElementKind.Figure or PlanElementKind.Area) return false;
             double dx = e.P2.X - e.P1.X, dy = e.P2.Y - e.P1.Y, l2 = dx * dx + dy * dy;
             double t = l2 < 1 ? 0 : Math.Clamp(((x - e.P1.X) * dx + (y - e.P1.Y) * dy) / l2, 0, 1);
             double px = e.P1.X + t * dx - x, py = e.P1.Y + t * dy - y;
@@ -208,6 +208,13 @@ public sealed class FloorPlanView : Control
         var page = _plan.Pages[_page];
         var dark = new SolidColorBrush(Color.Parse("#222"));
 
+        foreach (var area in page.Elements.Where(a => a.Kind == PlanElementKind.Area))
+        {
+            var argb = (uint)(area.Color ?? unchecked((int)0xFF808080));
+            var col = Color.FromArgb((byte)Math.Clamp(255 * (1 - area.Transparency / 100), 0, 255), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+            using var __a = ctx.PushTransform(Matrix.CreateTranslation(-area.P1.X, -area.P1.Y) * Matrix.CreateRotation(area.AngleDeg * Math.PI / 180) * Matrix.CreateTranslation(area.P1.X, area.P1.Y));
+            ctx.DrawRectangle(new SolidColorBrush(col), null, new Rect(area.P1.X - area.Width / 2, area.P1.Y - area.Height / 2, area.Width, area.Height));
+        }
         foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null))
         {
             var bmp = Bitmap(f.Image!);
@@ -236,16 +243,11 @@ public sealed class FloorPlanView : Control
                     break;
                 case PlanElementKind.Door when FloorPlanSvg.DoorGeometry(e) is { } d:
                     ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
-                    ctx.DrawLine(new Pen(dark, 25), new Point(d.Hinge.X, d.Hinge.Y), new Point(d.LeafEnd.X, d.LeafEnd.Y));
-                    var g = new StreamGeometry();
-                    using (var c = g.Open())
-                    {
-                        c.BeginFigure(new Point(d.LeafEnd.X, d.LeafEnd.Y), false);
-                        c.ArcTo(new Point(d.Free.X, d.Free.Y), new Size(d.Radius, d.Radius), 0, false,
-                            d.Clockwise ? SweepDirection.Clockwise : SweepDirection.CounterClockwise);
-                        c.EndFigure(false);
-                    }
-                    ctx.DrawGeometry(null, new Pen(dark, 10, new DashStyle([6, 4], 0)), g);
+                    ctx.DrawLine(new Pen(dark, 45, lineCap: PenLineCap.Round), new Point(d.OpenLeafStart.X, d.OpenLeafStart.Y), new Point(d.Free.X, d.Free.Y));
+                    break;
+                case PlanElementKind.GarageDoor:
+                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
+                    ctx.DrawLine(new Pen(dark, 50), a, b);
                     break;
                 case PlanElementKind.Stairs: DrawStairs(ctx, e, dark); break;
             }

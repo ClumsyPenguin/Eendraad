@@ -73,9 +73,16 @@ if (args.Length == 2 && args[0] == "icon")
     File.WriteAllBytes(args[1], img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray());
     return 0;
 }
+if (args.Length == 2 && args[0] == "pages")
+{
+    var d = DraadDocument.Load(args[1]);
+    var pages = PdfExport.BuildPages(DiagramReader.Read(d), DocumentInfo.Read(d), FloorPlanReader.Read(d));
+    for (var i = 0; i < pages.Count; i++) Console.WriteLine($"{i + 1,2}. {pages[i].Type}");
+    return 0;
+}
 if (args.Length != 2 || args[0] != "info")
 {
-    Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg>");
+    Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | pages <file.draad> | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg>");
     return 1;
 }
 
