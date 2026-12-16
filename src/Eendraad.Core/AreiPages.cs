@@ -53,7 +53,7 @@ public static class AreiPages
         var rows = new[]
         {
             "Datum: " + FormatDate(info?.Date),
-            "2 x 230V ~ 50Hz",
+            (info?.Current ?? DocFields.DefaultCurrent) + (info is { PrintNetSystem: true } ? " " + info.NetSystem : ""),
             info?.Version ?? "",
         };
         y = y0 + 27;

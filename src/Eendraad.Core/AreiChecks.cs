@@ -18,6 +18,16 @@ public static class AreiChecks
         [1.5] = 16, [2.5] = 20, [4] = 25, [6] = 32, [10] = 40, [16] = 63,
     };
 
+    /// <summary>Number of conductors in a cable text such as "XVB 5G6", or null when not stated.</summary>
+    static int? ConductorCount(AreiCircuit c)
+    {
+        var t = c.CableText;
+        var i = t.LastIndexOf(' ');
+        var tail = i >= 0 ? t[(i + 1)..] : t;
+        var k = tail.IndexOfAny(['G', 'x', 'X']);
+        return k > 0 && int.TryParse(tail[..k], out var n) ? n : null;
+    }
+
     static double? Section(string cableText)
     {
         // "VOB 3G2,5" -> 2.5 ; "XVB 3x10" -> 10
@@ -26,7 +36,7 @@ public static class AreiChecks
         return double.TryParse(cableText[(i + 1)..].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 
-    public static List<Finding> Run(AreiDocument doc, DocumentInfo? info)
+    public static List<Finding> Run(AreiDocument doc, DocumentInfo? info, FloorPlan? plan = null)
     {
         var list = new List<Finding>();
 
@@ -49,6 +59,13 @@ public static class AreiChecks
                     list.Add(new(Severity.Warning, where,
                         $"Breaker {rating} A is above the usual maximum of {max} A for {s.ToString(CultureInfo.InvariantCulture).Replace('.', ',')} mm² (depends on the installation method)."));
 
+                if (ConductorCount(c) is { } cores)
+                {
+                    var expected = board.Poles switch { 2 => 3, 3 => 4, _ => 5 };
+                    if (cores > expected)
+                        list.Add(new(Severity.Info, where, $"Cable has {cores} conductors but the installation is set to {board.Poles}P: check the supply type on the Document tab."));
+                }
+
                 if (c.Name.Length == 0)
                     list.Add(new(Severity.Warning, where, "Circuit has no name."));
 
@@ -62,6 +79,13 @@ public static class AreiChecks
             foreach (var g in names)
                 list.Add(new(Severity.Info, "Board", $"{g.Count()} circuits are named '{g.Key}' ({string.Join(", ", g.Select(c => c.Letter))}); distinct names make the list easier to read."));
         }
+
+        // Floor plan elements this program cannot draw stay in the file but are missing from the printout.
+        if (plan != null)
+            for (var i = 0; i < plan.Pages.Count; i++)
+                foreach (var g in plan.Pages[i].Elements.Where(e => e.Kind == PlanElementKind.Other).GroupBy(e => e.Tag))
+                    list.Add(new(Severity.Warning, $"Floor plan page {i + 1}",
+                        $"{g.Count()} element(s) of type '{g.Key}' are kept in the file but cannot be drawn here, so they will be missing from the printout."));
 
         if (info != null)
         {

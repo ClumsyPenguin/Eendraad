@@ -119,6 +119,13 @@
               <TextBlock VerticalAlignment="Center" Text="Circuit list"/>
               <ComboBox Name="SortBox" Width="150"/>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock VerticalAlignment="Center" Text="Supply"/>
+              <ComboBox Name="CurrentBox" Width="170"/>
+              <TextBlock VerticalAlignment="Center" Text="Network"/>
+              <ComboBox Name="NetBox" Width="70"/>
+              <CheckBox Name="NetPrintCheck" Content="Print"/>
+            </StackPanel>
             <CheckBox Name="PartsCheck" Content="Include the parts list in the PDF and the preview"/>
             <StackPanel Name="DocFieldsPanel" Spacing="4"/>
           </StackPanel>

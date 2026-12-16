@@ -49,7 +49,7 @@ if (args.Length == 2 && args[0] == "verify")
 if (args.Length == 2 && args[0] == "checks")
 {
     var d = DraadDocument.Load(args[1]);
-    var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(d)), DocumentInfo.Read(d));
+    var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(d), DocumentInfo.Read(d).Poles), DocumentInfo.Read(d), FloorPlanReader.Read(d));
     foreach (var f in findings) Console.WriteLine($"{f.Severity,-7} {f.Where}: {f.Message}");
     Console.WriteLine($"{findings.Count} finding(s)");
     return 0;

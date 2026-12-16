@@ -26,6 +26,8 @@ public sealed class AreiCircuit
 
 public sealed class AreiBoard
 {
+    public int Poles { get; init; } = AreiBuilder.Poles;
+
     public DiagramNode? Differential { get; init; }
 
     /// <summary>Cable text of the feeder (the cable above the differential), e.g. "XVB 3x10".</summary>
@@ -53,7 +55,7 @@ public sealed class AreiBoard
         {
             if (Differential == null) return "";
             string A(string k) => Differential.Attributes.TryGetValue(k, out var v) ? v : "";
-            return $"{AreiBuilder.Poles}P - {$"{A("Uitschakelcurve")} {A("NominaleStroomsterkte")}A".Trim()}";
+            return $"{Poles}P - {$"{A("Uitschakelcurve")} {A("NominaleStroomsterkte")}A".Trim()}";
         }
     }
 
@@ -78,7 +80,7 @@ public sealed class AreiDocument
 public static class AreiBuilder
 {
     /// <summary>Number of poles shown on breakers (2 for single-phase 230 V).</summary>
-    public const int Poles = 2;
+    public const int Poles = 2;   // default when the document says nothing else
 
     /// <summary>Kinds that sit on the wire of a cable-less circuit, drawn one above the other.</summary>
     static readonly HashSet<string> InlineKinds = ["Teller", "DomoticaModule", "Zonnepaneel", "Omvormer"];
@@ -92,7 +94,7 @@ public static class AreiBuilder
 
     static string A(DiagramNode n, string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
 
-    public static AreiDocument Build(IEnumerable<DiagramNode> roots)
+    public static AreiDocument Build(IEnumerable<DiagramNode> roots, int poles = Poles)
     {
         var doc = new AreiDocument();
         var pending = new List<(AreiBoard Board, DiagramNode Breaker)>();
@@ -108,12 +110,13 @@ public static class AreiBuilder
                     Differential = n,
                     Feeder = parent?.Kind == "Leiding" ? CableText(parent) : "",
                     MeterAbove = meter,
+                    Poles = poles,
                 };
                 doc.Boards.Add(current);
             }
             else if (n.Kind == "AutomatischeSchakelaar" && A(n, "NaamKring").Length > 0)
             {
-                if (current == null) { current = new AreiBoard(); doc.Boards.Add(current); }
+                if (current == null) { current = new AreiBoard { Poles = poles }; doc.Boards.Add(current); }
                 pending.Add((current, n));
                 return;
             }
@@ -135,7 +138,7 @@ public static class AreiBuilder
                 letter = LetterFor(next);
                 taken.Add(letter);
             }
-            board.Circuits.Add(BuildCircuit(breaker, letter, doc));
+            board.Circuits.Add(BuildCircuit(breaker, letter, doc, board.Poles));
         }
         return doc;
     }
@@ -147,7 +150,7 @@ public static class AreiBuilder
         return text.Replace("\\n", "\n");
     }
 
-    static AreiCircuit BuildCircuit(DiagramNode breaker, string letter, AreiDocument doc)
+    static AreiCircuit BuildCircuit(DiagramNode breaker, string letter, AreiDocument doc, int poles)
     {
         var cable = breaker.Children.FirstOrDefault(c => c.Kind == "Leiding");
         var stack = cable == null && breaker.Children.Any(c => InlineKinds.Contains(c.Kind));
@@ -158,7 +161,7 @@ public static class AreiBuilder
             Breaker = breaker,
             BreakerText = string.Join(" - ", new[]
             {
-                $"{Poles}P",
+                $"{poles}P",
                 $"{A(breaker, "Uitschakelcurve")} {A(breaker, "NominaleStroomsterkte")}A".Trim(),
             }),
             CableText = cable == null ? "" : CableText(cable),

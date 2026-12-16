@@ -94,6 +94,24 @@ public partial class MainWindow : Window
         XlsxButton.Click += async (_, _) => await ExportAsync("xlsx", p =>
             Reports.WriteXlsx(p, DiagramReader.Read(_editor!.Document), DocumentInfo.Read(_editor.Document).SortAlphabetically));
         PartsCheck.IsCheckedChanged += (_, _) => RefreshSchema();
+        CurrentBox.ItemsSource = DocFields.CurrentTypes;
+        NetBox.ItemsSource = DocFields.NetSystems;
+        CurrentBox.SelectionChanged += (_, _) =>
+        {
+            if (!_buildingDoc && _editor != null && CurrentBox.SelectedItem is string v && DocumentInfo.Read(_editor.Document).Current != v)
+                _editor.SetRootAttribute("Stroomtype", v);
+        };
+        NetBox.SelectionChanged += (_, _) =>
+        {
+            if (!_buildingDoc && _editor != null && NetBox.SelectedItem is string v && DocumentInfo.Read(_editor.Document).NetSystem != v)
+                _editor.SetRootAttribute("NetSysteem", v);
+        };
+        NetPrintCheck.IsCheckedChanged += (_, _) =>
+        {
+            if (_buildingDoc || _editor == null) return;
+            var want = NetPrintCheck.IsChecked == true;
+            if (DocumentInfo.Read(_editor.Document).PrintNetSystem != want) _editor.SetRootAttribute("PrintNetSysteem", want ? "true" : null);
+        };
         PaperBox.ItemsSource = DocFields.PaperSizes;
         SortBox.ItemsSource = new[] { "Alphabetical", "Diagram order" };
         PaperBox.SelectionChanged += (_, _) =>
@@ -239,7 +257,7 @@ public partial class MainWindow : Window
     void RefreshChecks()
     {
         if (_editor == null) return;
-        var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(_editor.Document)), DocumentInfo.Read(_editor.Document));
+        var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(_editor.Document), DocumentInfo.Read(_editor.Document).Poles), DocumentInfo.Read(_editor.Document), FloorPlanReader.Read(_editor.Document));
         var warnings = findings.Count(f => f.Severity == Severity.Warning);
         ChecksSummary.Text = findings.Count == 0 ? "No findings." : $"{warnings} warning(s), {findings.Count - warnings} note(s)";
         ChecksList.ItemsSource = findings
@@ -355,6 +373,9 @@ public partial class MainWindow : Window
         var info = DocumentInfo.Read(_editor.Document);
         PaperBox.SelectedItem = info.Paper;
         SortBox.SelectedIndex = info.SortAlphabetically ? 0 : 1;
+        CurrentBox.SelectedItem = DocFields.CurrentTypes.Contains(info.Current) ? info.Current : null;
+        NetBox.SelectedItem = info.NetSystem;
+        NetPrintCheck.IsChecked = info.PrintNetSystem;
         _buildingDoc = false;
         // Rebuild the field list only when nothing inside it has focus (avoids fighting the user's typing).
         if (DocFieldsPanel.Children.Count > 0 && DocFieldsPanel.GetVisualDescendants().OfType<TextBox>().Any(t => t.IsFocused)) return;

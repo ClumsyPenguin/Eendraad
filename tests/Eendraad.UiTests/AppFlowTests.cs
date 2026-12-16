@@ -377,4 +377,22 @@ public class AppFlowTests
         Assert.True(w.SchemaZoom > 0);
         Assert.NotNull(img.Source);
     }
+
+    [AvaloniaFact]
+    public void SupplyTypeSelectorChangesPolesInDocumentAndPreview()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Document");
+        var box = w.Find<ComboBox>("CurrentBox");
+        Assert.Equal("2 x 230V ~ 50Hz", box.SelectedItem);
+
+        box.SelectedItem = "3N x 400V ~ 50Hz";
+        Ui.Settle();
+        Assert.Equal("3N x 400V ~ 50Hz", w.Editor!.Document.Root.Attribute("Stroomtype")!.Value);
+        Assert.Equal(4, DocumentInfo.Read(w.Editor.Document).Poles);
+
+        // undo restores the single-phase default and the selector follows
+        w.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Ui.Settle();
+        Assert.Equal("2 x 230V ~ 50Hz", box.SelectedItem);
+    }
 }

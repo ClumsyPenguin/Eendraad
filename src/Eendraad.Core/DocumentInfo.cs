@@ -7,6 +7,22 @@ public sealed record DocField(string Group, string Label, string Path);
 
 public static class DocFields
 {
+    public const string DefaultCurrent = "2 x 230V ~ 50Hz";
+
+    /// <summary>Supported supply types; the number of breaker poles follows from the type.</summary>
+    public static readonly string[] CurrentTypes = ["2 x 230V ~ 50Hz", "3 x 230V ~ 50Hz", "3 x 400V ~ 50Hz", "3N x 400V ~ 50Hz"];
+
+    public static readonly string[] NetSystems = ["TN", "TT", "IT"];
+
+    /// <summary>2 for single phase, 3 for three phases without neutral, 4 for three phases with neutral.</summary>
+    public static int PolesFor(string current)
+    {
+        var c = (current ?? "").Trim();
+        if (c.StartsWith("3N", StringComparison.OrdinalIgnoreCase) || c.StartsWith("4", StringComparison.Ordinal)) return 4;
+        if (c.StartsWith("3", StringComparison.Ordinal)) return 3;
+        return 2;
+    }
+
     public static readonly IReadOnlyList<DocField> All =
     [
         new("Installer", "Name", "Installateur/Naam"),
@@ -33,8 +49,12 @@ public static class DocFields
 }
 
 public sealed record DocumentInfo(string Paper, bool PrintDate, string Date, string Version, bool SortAlphabetically,
-    string Installer, string Client, string ClientAddress, string SiteAddress, string User, bool SymbolsInParts = true, string InstallerAddress = "")
+    string Installer, string Client, string ClientAddress, string SiteAddress, string User, bool SymbolsInParts = true, string InstallerAddress = "",
+    string Current = DocFields.DefaultCurrent, string NetSystem = "TN", bool PrintNetSystem = false)
 {
+    /// <summary>Number of poles drawn on breakers, from the supply type.</summary>
+    public int Poles => DocFields.PolesFor(Current);
+
     public static string Get(DraadDocument doc, string path)
     {
         var el = ResolveElement(doc.Root, path, create: false, out var attr);
@@ -87,6 +107,9 @@ public sealed record DocumentInfo(string Paper, bool PrintDate, string Date, str
             A("LijstKringenSorteerMethode") == "Alfabetisch",
             Get(d, "Installateur/Naam"), Get(d, "Klant/Naam"),
             Address(d, "Klant/Adres"), Address(d, "Klant/Werfadres"), Get(d, "Gebruiker/@Naam"),
-            A("SymbolenInMateriaallijst") != "false", Address(d, "Installateur/Adres"));
+            A("SymbolenInMateriaallijst") != "false", Address(d, "Installateur/Adres"),
+            A("Stroomtype") is { Length: > 0 } st ? st : Get(d, "Stroomtype") is { Length: > 0 } st2 ? st2 : DocFields.DefaultCurrent,
+            A("NetSysteem") is { Length: > 0 } ns ? ns : "TN",
+            A("PrintNetSysteem") == "true");
     }
 }

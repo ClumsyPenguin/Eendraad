@@ -15,7 +15,7 @@ public static class PdfExport
     public static List<PageSpec> BuildPages(IReadOnlyList<DiagramNode> roots, DocumentInfo? info, FloorPlan? plan, bool includePartsList = false)
     {
         var (regular, bold) = Fonts();
-        var arei = AreiBuilder.Build(roots);
+        var arei = AreiBuilder.Build(roots, info?.Poles ?? AreiBuilder.Poles);
         var byId = AreiPages.IndexById(roots);
         var pages = new List<PageSpec>();
         foreach (var sp in AreiPages.PlanSchemaPages(arei))
