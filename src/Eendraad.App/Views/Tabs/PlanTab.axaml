@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Eendraad.App.Controls"
+             x:Class="Eendraad.App.Views.Tabs.PlanTab">
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
+      <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,4"/></Style></WrapPanel.Styles>
+      <TextBlock VerticalAlignment="Center" Text="Page"/>
+      <ComboBox Name="PageBox" Width="90"/>
+      <ComboBox Name="ToolBox" Width="110"/>
+      <Button Name="AddPageButton">+ Page</Button>
+      <Button Name="DelPageButton">− Page</Button>
+      <Button Name="FigureButton">Add figure…</Button>
+      <Button Name="PlaceButton">Place diagram node</Button>
+      <Button Name="RotateButton">Rotate 90°</Button>
+      <Button Name="PlanDeleteButton">Delete on plan</Button>
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Name="PlanZoomOut" ToolTip.Tip="Zoom out (Ctrl/Cmd −)">−</Button>
+        <Button Name="PlanZoomFit" ToolTip.Tip="Fit to window (Ctrl/Cmd 0)">Fit</Button>
+        <Button Name="PlanZoomIn" ToolTip.Tip="Zoom in (Ctrl/Cmd +)">+</Button>
+        <TextBlock Name="PlanZoomLabel" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" Opacity="0.7"/>
+      </StackPanel>
+      <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Drag to move or draw"/>
+    </WrapPanel>
+    <ScrollViewer Name="PlanScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+      <controls:FloorPlanView x:Name="Plan"/>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

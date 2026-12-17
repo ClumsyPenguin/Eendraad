@@ -1,0 +1,154 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using SkiaSharp;
+
+namespace Eendraad.App.Views.Tabs;
+
+/// <summary>
+/// Preview of the printed document (schema, situation plans, lists) with zoom, and dragging of labels.
+/// A dragged label's position is stored in the document; double-click puts it back to automatic placement.
+/// </summary>
+public partial class SchemaTab : UserControl, IZoomTab
+{
+    DocumentSession _session = null!;
+    Func<bool> _includeParts = () => false;
+
+    double _zoom;                       // 0 = fit to the window
+    bool _building;
+    List<PdfExport.PageSpec> _pages = [];
+    DocumentInfo? _info;
+
+    List<LabelBox> _labels = [];
+    LabelBox? _drag;
+    Point _dragFrom;
+    readonly Border _ghost = new()
+    {
+        BorderBrush = new SolidColorBrush(Color.Parse("#e07000")),
+        BorderThickness = new Thickness(1.5),
+        Background = new SolidColorBrush(Color.FromArgb(40, 224, 112, 0)),
+        IsVisible = false,
+    };
+
+    public SchemaTab() => InitializeComponent();
+
+    /// <summary>Labels of the page being shown, in page points (for tests and dragging).</summary>
+    public IReadOnlyList<LabelBox> Labels => _labels;
+
+    /// <summary>Effective zoom (1 = one device pixel per point of the page).</summary>
+    public double Zoom
+    {
+        get
+        {
+            if (_zoom > 0) return _zoom;
+            var v = SchemaScroll.Viewport;
+            return v.Width > 50 && v.Height > 50 ? Math.Clamp(Math.Min(v.Width / PageGeometry.W, v.Height / PageGeometry.H), 0.3, 6) : 1.2;
+        }
+    }
+
+    public void Bind(DocumentSession session, Func<bool> includeParts)
+    {
+        _session = session; _includeParts = includeParts;
+        SchemaOverlay.Children.Add(_ghost);
+        SchemaPageBox.SelectionChanged += (_, _) => Render();
+        SchemaZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
+        SchemaZoomOut.Click += (_, _) => ZoomBy(1 / ZoomSupport.Step);
+        SchemaZoomFit.Click += (_, _) => Fit();
+        ZoomSupport.WireWheelAndPinch(SchemaScroll, ZoomBy);
+        WireLabelDragging();
+        UpdateLabel();
+    }
+
+    public void ZoomBy(double factor) { _zoom = Math.Clamp(Zoom * factor, 0.3, 6); Render(); }
+    public void Fit() { _zoom = 0; Render(); }
+
+    void UpdateLabel() => SchemaZoomLabel.Text = $"{Zoom * 100:0}%";
+
+    /// <summary>Rebuilds the pages from the document and redraws the current one.</summary>
+    public void Refresh()
+    {
+        if (_session.Editor is not { } editor) return;
+        _info = DocumentInfo.Read(editor.Document);
+        _pages = PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts());
+        var keep = SchemaPageBox.SelectedIndex;
+        _building = true;
+        SchemaPageBox.ItemsSource = _pages.Select((p, i) => $"{i + 1}. {p.Type}").ToList();
+        SchemaPageBox.SelectedIndex = _pages.Count == 0 ? -1 : Math.Clamp(keep, 0, _pages.Count - 1);
+        _building = false;
+        Render();
+    }
+
+    void Render()
+    {
+        var i = SchemaPageBox.SelectedIndex;
+        if (_building || i < 0 || i >= _pages.Count) { SchemaImage.Source = null; _labels = []; return; }
+        try
+        {
+            var z = Zoom;
+            // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
+            var png = PdfExport.RenderPng(_pages[i], i + 1, _pages.Count, _info, (float)Math.Clamp(z * 1.5, 1.5, 6));
+            SchemaImage.Source = new Bitmap(new MemoryStream(png));
+            SchemaImage.Width = PageGeometry.W * z;
+            SchemaImage.Height = PageGeometry.H * z;
+            _labels = PdfExport.LabelBoxes(_pages[i]);
+            _ghost.IsVisible = false;
+            UpdateLabel();
+        }
+        catch (Exception ex) { _session.Say("Preview failed: " + ex.Message); }
+    }
+
+    // ---------------------------------------------------------------- label dragging
+
+    LabelBox? LabelAt(Point pagePoint) =>
+        _labels.LastOrDefault(l => new Rect(l.Rect.Left - 2, l.Rect.Top - 2, l.Rect.Width + 4, l.Rect.Height + 4).Contains(pagePoint));
+
+    void ShowGhost(SKRect rect, double dx = 0, double dy = 0)
+    {
+        var z = Zoom;
+        _ghost.Width = rect.Width * z; _ghost.Height = rect.Height * z;
+        Canvas.SetLeft(_ghost, (rect.Left + dx) * z); Canvas.SetTop(_ghost, (rect.Top + dy) * z);
+        _ghost.IsVisible = true;
+    }
+
+    void WireLabelDragging()
+    {
+        SchemaImage.PointerMoved += (_, e) =>
+        {
+            var p = e.GetPosition(SchemaImage) / Zoom;
+            if (_drag is { } drag) { var d = p - _dragFrom; ShowGhost(drag.Rect, d.X, d.Y); return; }
+            var hit = LabelAt(p);
+            SchemaImage.Cursor = hit != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+            if (hit != null) ShowGhost(hit.Rect); else _ghost.IsVisible = false;
+        };
+        SchemaImage.PointerPressed += (_, e) =>
+        {
+            if (_session.Editor is not { } editor) return;
+            var hit = LabelAt(e.GetPosition(SchemaImage) / Zoom);
+            if (hit == null) return;
+            if (e.ClickCount >= 2)
+            {
+                if (hit.Manual) editor.ClearLabelOffset(hit.NodeId, hit.NoteId);   // back to automatic placement
+                e.Handled = true;
+                return;
+            }
+            _drag = hit;
+            _dragFrom = e.GetPosition(SchemaImage) / Zoom;
+            e.Pointer.Capture(SchemaImage);
+            e.Handled = true;
+        };
+        SchemaImage.PointerReleased += (_, e) =>
+        {
+            if (_drag is not { } drag) return;
+            _drag = null;
+            e.Pointer.Capture(null);
+            _ghost.IsVisible = false;
+            var d = e.GetPosition(SchemaImage) / Zoom - _dragFrom;
+            if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) return;                       // a click, not a drag
+            var moved = new SKRect(drag.Rect.Left + (float)d.X, drag.Rect.Top + (float)d.Y, drag.Rect.Right + (float)d.X, drag.Rect.Bottom + (float)d.Y);
+            var (nx, ny) = drag.ToOffset(moved);
+            _session.Editor?.SetLabelOffset(drag.NodeId, drag.NoteId, nx, ny);
+        };
+    }
+}

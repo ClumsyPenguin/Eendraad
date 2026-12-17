@@ -4,7 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Eendraad.Core;
 
-namespace Eendraad.App;
+namespace Eendraad.App.Controls;
 
 public sealed class DiagramView : Control
 {

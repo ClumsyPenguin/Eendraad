@@ -5,7 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Eendraad.Core;
 
-namespace Eendraad.App;
+namespace Eendraad.App.Controls;
 
 public sealed class FloorPlanView : Control
 {

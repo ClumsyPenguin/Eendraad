@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Eendraad.App.Views.Tabs.ChecksTab">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Margin="8" TextWrapping="Wrap" Opacity="0.7"
+               Text="Drafting hints only. They do not replace the installer's and the inspection body's judgement of AREI compliance."/>
+    <TextBlock DockPanel.Dock="Top" Margin="8,0" Name="ChecksSummary" FontWeight="Bold"/>
+    <ListBox Name="ChecksList" Margin="8"/>
+  </DockPanel>
+</UserControl>

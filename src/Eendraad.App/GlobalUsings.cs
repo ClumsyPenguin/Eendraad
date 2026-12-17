@@ -4,3 +4,6 @@ global using Eendraad.Core.Rendering;
 global using Eendraad.Core.Output;
 global using Eendraad.Core.Checks;
 global using Eendraad.Core.Services;
+global using Eendraad.App.Session;
+global using Eendraad.App.Controls;
+global using Eendraad.App.Dialogs;

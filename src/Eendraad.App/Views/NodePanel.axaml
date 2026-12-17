@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Eendraad.App.Views.NodePanel">
+  <Border Width="350" Padding="10" BorderThickness="1,0,0,0" BorderBrush="Gray">
+    <StackPanel Spacing="8">
+      <TextBlock Name="SelTitle" FontWeight="Bold" Text="No selection"/>
+      <StackPanel Name="Props" Spacing="4"/>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <ComboBox Name="KindBox" Width="150"/>
+        <Button Name="AddButton" IsEnabled="False">Add child</Button>
+      </StackPanel>
+      <Button Name="DeleteButton" IsEnabled="False">Delete node</Button>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Name="CopyButton" IsEnabled="False">Copy</Button>
+        <Button Name="PasteButton" IsEnabled="False">Paste into selected</Button>
+      </StackPanel>
+      <TextBlock Text="Favorites" FontWeight="Bold" Margin="0,12,0,0"/>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBox Name="FavName" Width="150" PlaceholderText="Name"/>
+        <Button Name="FavSaveButton" IsEnabled="False">Save selected</Button>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <ComboBox Name="FavBox" Width="150"/>
+        <Button Name="FavInsertButton" IsEnabled="False">Insert</Button>
+        <Button Name="FavDeleteButton" IsEnabled="False">Remove</Button>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

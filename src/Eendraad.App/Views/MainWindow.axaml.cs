@@ -1,0 +1,210 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Eendraad.App.Dialogs;
+using Eendraad.App.Views.Tabs;
+
+namespace Eendraad.App.Views;
+
+/// <summary>
+/// The shell: toolbar, tabs and the side panel. It owns no document logic (that is the <see cref="DocumentSession"/>)
+/// and no drawing (that is in the tabs); it connects them and refreshes everything in a fixed order.
+/// </summary>
+public partial class MainWindow : Window
+{
+    readonly DocumentSession _session = new();
+    readonly EditCommits _commits = new();
+    bool _loadingRecent;
+    bool _forceClose;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _session.Prompts = new WindowPrompts(this);
+
+        SchemaTabView.Bind(_session, () => DocumentTabView.IncludePartsList);
+        DiagramTabView.Bind(_session);
+        PlanTabView.Bind(_session);
+        DocumentTabView.Bind(_session, _commits);
+        SidePanel.Bind(_session, _commits, DiagramTabView, PlanTabView);
+
+        _session.Changed += RefreshAll;
+        _session.SelectionChanged += () => { DiagramTabView.ShowSelection(); SidePanel.Refresh(); };
+        _session.RecentChanged += RefreshRecent;
+        _session.FavoritesChanged += SidePanel.RefreshFavorites;
+        _session.Notice += message => Status.Text = message;
+        DocumentTabView.PartsListToggled += SchemaTabView.Refresh;
+
+        WireToolbar();
+        WireWindowBehaviour();
+        RefreshRecent();
+
+        var arg = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(File.Exists);
+        if (arg != null) _session.Load(arg);
+    }
+
+    // ------------------------------------------------------------------ members used by tests and the command line
+
+    /// <summary>Opens a document; used by the command line and by UI tests.</summary>
+    public void OpenFile(string path) => _session.Load(path);
+
+    /// <summary>The editor behind the open document (null when nothing is open).</summary>
+    public DraadEditor? Editor => _session.Editor;
+
+    /// <summary>Asks what to do with unsaved changes; tests replace this so no dialog is shown.</summary>
+    public Func<Task<UnsavedChoice>>? AskUnsaved { get => _session.AskUnsavedOverride; set => _session.AskUnsavedOverride = value; }
+
+    public RecentFiles Recent { get => _session.Recent; set => _session.Recent = value; }
+    public FavoritesStore Favorites { get => _session.Favorites; set => _session.Favorites = value; }
+
+    public Task<bool> SaveAsAsync(string? path = null) => _session.SaveAsAsync(path);
+
+    public double SchemaZoom => SchemaTabView.Zoom;
+    public IReadOnlyList<LabelBox> SchemaLabels => SchemaTabView.Labels;
+
+    // ------------------------------------------------------------------ toolbar
+
+    void WireToolbar()
+    {
+        NewButton.Click += async (_, _) => { if (await _session.ConfirmCanLeaveAsync()) _session.New(); };
+        OpenButton.Click += async (_, _) => await OpenAsync();
+        SaveButton.Click += async (_, _) => await _session.SaveAsync();
+        SaveAsButton.Click += async (_, _) => await _session.SaveAsAsync();
+        UndoButton.Click += (_, _) => _session.Editor?.Undo();
+        RedoButton.Click += (_, _) => _session.Editor?.Redo();
+        RecentBox.SelectionChanged += (_, _) =>
+        {
+            if (_loadingRecent || RecentBox.SelectedItem is not string file) return;
+            _ = OpenRecentAsync(file);
+        };
+        SvgButton.Click += async (_, _) => await ExportAsync("svg", "diagram", path => File.WriteAllText(path, SvgExport.Render(DiagramTabView.Placed)));
+        PdfButton.Click += async (_, _) => await ExportAsync("pdf", null, path =>
+        {
+            var editor = _session.Editor!;
+            PdfExport.Write(path, DiagramReader.Read(editor.Document), BaseName(), DocumentInfo.Read(editor.Document),
+                FloorPlanReader.Read(editor.Document), DocumentTabView.IncludePartsList);
+        });
+        XlsxButton.Click += async (_, _) => await ExportAsync("xlsx", null, path =>
+        {
+            var editor = _session.Editor!;
+            Reports.WriteXlsx(path, DiagramReader.Read(editor.Document), DocumentInfo.Read(editor.Document).SortAlphabetically);
+        });
+    }
+
+    string BaseName() => _session.Path == null ? "untitled" : Path.GetFileNameWithoutExtension(_session.Path);
+
+    async Task OpenAsync()
+    {
+        if (!await _session.ConfirmCanLeaveAsync()) return;
+        if (await _session.Prompts.PickOpenPathAsync() is { } path) _session.Load(path);
+    }
+
+    async Task OpenRecentAsync(string file)
+    {
+        if (await _session.ConfirmCanLeaveAsync()) _session.Load(file);
+        else { _loadingRecent = true; RecentBox.SelectedItem = null; _loadingRecent = false; }
+    }
+
+    async Task ExportAsync(string extension, string? fixedName, Action<string> write)
+    {
+        if (_session.Editor == null) return;
+        var path = await _session.Prompts.PickSavePathAsync((fixedName ?? BaseName()) + "." + extension, extension);
+        if (path == null) return;
+        try { write(path); _session.Say("Exported " + Path.GetFileName(path)); }
+        catch (Exception ex) { _session.Say("Export failed: " + ex.Message); }
+    }
+
+    void RefreshRecent()
+    {
+        _loadingRecent = true;
+        RecentBox.ItemsSource = _session.Recent.Load();
+        RecentBox.SelectedItem = null;
+        _loadingRecent = false;
+    }
+
+    // ------------------------------------------------------------------ refreshing
+
+    /// <summary>One place that redraws everything after the document changed, in a fixed order.</summary>
+    void RefreshAll()
+    {
+        if (_session.Editor is not { } editor) return;
+        DiagramTabView.Refresh();
+        SidePanel.Refresh();
+        PlanTabView.Refresh();
+        DocumentTabView.Refresh();
+        SchemaTabView.Refresh();
+        ChecksTabView.Refresh(_session);
+
+        UndoButton.IsEnabled = editor.CanUndo;
+        RedoButton.IsEnabled = editor.CanRedo;
+        SaveButton.IsEnabled = editor.Dirty;
+        SaveAsButton.IsEnabled = SvgButton.IsEnabled = PdfButton.IsEnabled = XlsxButton.IsEnabled = true;
+        var star = editor.Dirty ? " *" : "";
+        Status.Text = $"{_session.Name}{star} — {DiagramTabView.Placed.Count} nodes";
+        Title = $"{_session.Name}{star} — Eendraad";
+    }
+
+    // ------------------------------------------------------------------ keyboard, focus and closing
+
+    void WireWindowBehaviour()
+    {
+        Closing += (_, e) =>
+        {
+            if (_forceClose || !_session.IsDirty) return;
+            e.Cancel = true;                       // must be decided now; the question is asked afterwards
+            _ = CloseAfterConfirmAsync();
+        };
+        KeyDown += OnKeyDown;
+
+        // Clicking anywhere that is not a text box ends the edit, so a pending value is committed
+        // before the click changes the selection.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            var inBox = e.Source is Visual v && (v is TextBox || v.FindAncestorOfType<TextBox>() != null);
+            if (!inBox) _commits.CommitPending();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
+        Opened += (_, _) => Root.Focus();
+        // Clicking a non-focusable area clears focus; keep it on the root so shortcuts (undo, save, delete) keep working.
+        AddHandler(PointerReleasedEvent, (_, _) =>
+        {
+            if (FocusManager?.GetFocusedElement() is null) Root.Focus();
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    async Task CloseAfterConfirmAsync()
+    {
+        if (await _session.ConfirmCanLeaveAsync()) { _forceClose = true; Close(); }
+    }
+
+    IZoomTab? ActiveZoomTab => (Tabs.SelectedItem as TabItem)?.Content as IZoomTab;
+
+    void ZoomActive(double factor, bool fit = false)
+    {
+        if (ActiveZoomTab is not { } tab) return;
+        if (fit) tab.Fit(); else tab.ZoomBy(factor);
+    }
+
+    void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        var cmd = e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var typing = FocusManager?.GetFocusedElement() is TextBox;
+        if (_session.Editor != null && !cmd && e.Key is Key.Delete or Key.Back && !typing)
+        {
+            if (PlanTabView.PointerIsOver || PlanTabView.SelectedNode != null || PlanTabView.SelectedElement != null)
+            {
+                PlanTabView.DeleteSelected(); e.Handled = true; return;
+            }
+        }
+        if (cmd && e.Key is Key.OemPlus or Key.Add) { ZoomActive(ZoomSupport.Step); e.Handled = true; return; }
+        if (cmd && e.Key is Key.OemMinus or Key.Subtract) { ZoomActive(1 / ZoomSupport.Step); e.Handled = true; return; }
+        if (cmd && e.Key is Key.D0 or Key.NumPad0) { ZoomActive(1, fit: true); e.Handled = true; return; }
+        if (!cmd || _session.Editor is not { } editor) return;
+
+        if (e.Key == Key.Z) { if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) editor.Redo(); else editor.Undo(); e.Handled = true; }
+        else if (e.Key == Key.S) { _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? _session.SaveAsAsync() : _session.SaveAsync(); e.Handled = true; }
+        else if (e.Key == Key.C && !typing) { _session.CopySelected(); e.Handled = true; }
+        else if (e.Key == Key.V && !typing) { _session.PasteIntoSelected(); e.Handled = true; }
+    }
+}

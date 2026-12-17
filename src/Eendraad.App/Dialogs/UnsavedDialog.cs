@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 
-namespace Eendraad.App;
+namespace Eendraad.App.Dialogs;
 
 public enum UnsavedChoice { Save, Discard, Cancel }
 

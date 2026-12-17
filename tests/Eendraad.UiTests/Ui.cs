@@ -4,7 +4,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Eendraad.App;
 
 namespace Eendraad.UiTests;
 
@@ -91,8 +90,10 @@ public static class Ui
 
     public static void Settle() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); }
 
+    /// <summary>Finds a control by name anywhere in the window, including inside the tab controls (each has its own name scope).</summary>
     public static T Find<T>(this Window w, string name) where T : Control =>
-        w.FindControl<T>(name) ?? throw new InvalidOperationException($"No {typeof(T).Name} named '{name}'");
+        w.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
+        ?? throw new InvalidOperationException($"No {typeof(T).Name} named '{name}'");
 
     public static Point CenterIn(this Control c, Window w)
     {
