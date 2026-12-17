@@ -73,6 +73,11 @@ if (args.Length == 2 && args[0] == "icon")
     File.WriteAllBytes(args[1], img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray());
     return 0;
 }
+if (args.Length == 1 && args[0] is "version" or "--version")
+{
+    Console.WriteLine("eendraad " + (typeof(DraadDocument).Assembly.GetName().Version?.ToString(3) ?? "?"));
+    return 0;
+}
 if (args.Length == 2 && args[0] == "pages")
 {
     var d = DraadDocument.Load(args[1]);

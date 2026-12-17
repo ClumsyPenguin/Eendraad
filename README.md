@@ -37,6 +37,17 @@ clicks nodes, types into fields, draws on the floor plan, presses shortcuts and 
 (saved under `tests/Eendraad.UiTests/bin/.../artifacts/`). Use the helpers in `Ui.cs`
 (`Click`, `Drag`, `TypeInto`, `SelectTab`, `Screenshot`) to script new flows.
 
+## Download and install
+Releases are built by GitHub Actions when a tag such as `v0.1.0` is pushed (`.github/workflows/release.yml`).
+They are self-contained: no .NET installation is needed.
+
+- **macOS (Apple Silicon):** unzip `Eendraad-<version>-osx-arm64.zip` and move `Eendraad.app` to Applications.
+  The app carries an ad-hoc signature, not a notarised developer one, so the first launch needs
+  right-click → Open (or `xattr -dr com.apple.quarantine Eendraad.app`).
+- **Windows / Linux:** unpack the archive and run `Eendraad` (the `cli` folder holds the command-line tool).
+
+To build a macOS bundle yourself: `build/package-macos.sh`.
+
 ## Build and run
 Requires the .NET SDK (the projects target `net11.0`; change `TargetFramework` for an older SDK).
 

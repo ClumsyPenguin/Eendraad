@@ -1,0 +1,66 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build all platforms and publish a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest,   rid: osx-arm64 }
+          - { os: ubuntu-latest,  rid: linux-x64 }
+          - { os: windows-latest, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Test
+        run: dotnet test --configuration Release
+
+      - name: Package (macOS app bundle)
+        if: matrix.rid == 'osx-arm64'
+        run: build/package-macos.sh osx-arm64
+
+      - name: Package (Linux / Windows single file)
+        if: matrix.rid != 'osx-arm64'
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)"
+          NAME="Eendraad-$VERSION-${{ matrix.rid }}"
+          dotnet publish src/Eendraad.App -c Release -r ${{ matrix.rid }} --self-contained \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "artifacts/$NAME"
+          dotnet publish src/Eendraad.Cli -c Release -r ${{ matrix.rid }} --self-contained \
+            -p:PublishSingleFile=true -o "artifacts/$NAME/cli"
+          cp LICENSE THIRD_PARTY_NOTICES.md README.md "artifacts/$NAME/"
+          cd artifacts
+          if [ "${{ matrix.rid }}" = "win-x64" ]; then 7z a "$NAME.zip" "$NAME"; else tar -czf "$NAME.tar.gz" "$NAME"; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.rid }}
+          path: |
+            artifacts/*.zip
+            artifacts/*.tar.gz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --title "Eendraad ${GITHUB_REF_NAME}" --generate-notes
