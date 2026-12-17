@@ -305,8 +305,8 @@ public partial class MainWindow : Window
 
     double _schemaZoom;          // 0 = fit to the window width
 
-    List<AreiPages.LabelBox> _schemaLabels = [];
-    AreiPages.LabelBox? _dragLabel;
+    List<LabelBox> _schemaLabels = [];
+    LabelBox? _dragLabel;
     Point _dragFrom;
     readonly Border _ghost = new()
     {
@@ -317,9 +317,9 @@ public partial class MainWindow : Window
     };
 
     /// <summary>Labels of the schema page being shown, in page points (for tests and dragging).</summary>
-    public IReadOnlyList<AreiPages.LabelBox> SchemaLabels => _schemaLabels;
+    public IReadOnlyList<LabelBox> SchemaLabels => _schemaLabels;
 
-    AreiPages.LabelBox? LabelAt(Point pagePoint) =>
+    LabelBox? LabelAt(Point pagePoint) =>
         _schemaLabels.LastOrDefault(l => new Avalonia.Rect(l.Rect.Left - 2, l.Rect.Top - 2, l.Rect.Width + 4, l.Rect.Height + 4).Contains(pagePoint));
 
     void ShowGhost(SkiaSharp.SKRect rect, double dx = 0, double dy = 0)
@@ -383,7 +383,7 @@ public partial class MainWindow : Window
         {
             if (_schemaZoom > 0) return _schemaZoom;
             var v = SchemaScroll.Viewport;
-            return v.Width > 50 && v.Height > 50 ? Math.Clamp(Math.Min(v.Width / AreiPages.W, v.Height / AreiPages.H), 0.3, 6) : 1.2;
+            return v.Width > 50 && v.Height > 50 ? Math.Clamp(Math.Min(v.Width / PageGeometry.W, v.Height / PageGeometry.H), 0.3, 6) : 1.2;
         }
     }
 
@@ -468,8 +468,8 @@ public partial class MainWindow : Window
             // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
             var png = PdfExport.RenderPng(_schemaPages[i], i + 1, _schemaPages.Count, _schemaInfo, (float)Math.Clamp(z * 1.5, 1.5, 6));
             SchemaImage.Source = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(png));
-            SchemaImage.Width = AreiPages.W * z;
-            SchemaImage.Height = AreiPages.H * z;
+            SchemaImage.Width = PageGeometry.W * z;
+            SchemaImage.Height = PageGeometry.H * z;
             _schemaLabels = PdfExport.LabelBoxes(_schemaPages[i]);
             _ghost.IsVisible = false;
             UpdateZoomLabels();

@@ -5,7 +5,7 @@ namespace Eendraad.Core.Output;
 public static class PdfExport
 {
     /// <summary>One page of the document: its type (for the title block) and how to draw its content.</summary>
-    public sealed record PageSpec(string Type, Action<SKCanvas> Draw, AreiPages.SchemaPage? Schema = null);
+    public sealed record PageSpec(string Type, Action<SKCanvas> Draw, SchemaPage? Schema = null);
 
     static (SKTypeface Regular, SKTypeface Bold) Fonts() =>
         (SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default,
@@ -16,39 +16,39 @@ public static class PdfExport
     {
         var (regular, bold) = Fonts();
         var arei = AreiBuilder.Build(roots, info?.Poles ?? AreiBuilder.Poles);
-        var byId = AreiPages.IndexById(roots);
+        var byId = PlanRenderer.IndexById(roots);
         var pages = new List<PageSpec>();
-        foreach (var sp in AreiPages.PlanSchemaPages(arei))
-            pages.Add(new("Eendraadschema", c => AreiPages.DrawSchemaPage(c, regular, bold, sp), sp));
+        foreach (var sp in SchemaLayout.PlanSchemaPages(arei))
+            pages.Add(new("Eendraadschema", c => SchemaRenderer.Draw(c, regular, bold, sp), sp));
         if (plan != null)
-            foreach (var pg in plan.Pages.Where(AreiPages.PlanHasContent))
+            foreach (var pg in plan.Pages.Where(PlanRenderer.HasContent))
             {
                 var page = pg;
-                pages.Add(new("Situatieschema", c => AreiPages.DrawPlanPage(c, regular, bold, page, arei, byId)));
+                pages.Add(new("Situatieschema", c => PlanRenderer.Draw(c, regular, bold, page, arei, byId)));
             }
-        for (var i = 0; i < AreiPages.CircuitListPageCount(arei); i++)
+        for (var i = 0; i < CircuitListPage.PageCount(arei); i++)
         {
             var idx = i;
-            pages.Add(new("Lijst Kringen", c => AreiPages.DrawCircuitList(c, regular, bold, arei, idx)));
+            pages.Add(new("Lijst Kringen", c => CircuitListPage.Draw(c, regular, bold, arei, idx)));
         }
         var parts = Reports.Parts(roots);
-        for (var i = 0; includePartsList && parts.Count > 0 && i < AreiPages.PartsPageCount(parts.Count); i++)
+        for (var i = 0; includePartsList && parts.Count > 0 && i < PartsListPage.PageCount(parts.Count); i++)
         {
             var idx = i;
-            pages.Add(new("Materiaallijst", c => AreiPages.DrawParts(c, regular, bold, parts, idx, info?.SymbolsInParts ?? true)));
+            pages.Add(new("Materiaallijst", c => PartsListPage.Draw(c, regular, bold, parts, idx, info?.SymbolsInParts ?? true)));
         }
         return pages;
     }
 
     /// <summary>Where the labels of a schema page end up (empty for other page types); used for hit testing and dragging.</summary>
-    public static List<AreiPages.LabelBox> LabelBoxes(PageSpec page)
+    public static List<LabelBox> LabelBoxes(PageSpec page)
     {
-        var boxes = new List<AreiPages.LabelBox>();
+        var boxes = new List<LabelBox>();
         if (page.Schema == null) return boxes;
         var (regular, bold) = Fonts();
         using var bmp = new SKBitmap(8, 8);
         using var canvas = new SKCanvas(bmp);
-        AreiPages.DrawSchemaPage(canvas, regular, bold, page.Schema, boxes);
+        SchemaRenderer.Draw(canvas, regular, bold, page.Schema, boxes);
         return boxes;
     }
 
@@ -57,13 +57,13 @@ public static class PdfExport
     {
         var (regular, bold) = Fonts();
         page.Draw(canvas);
-        AreiPages.Frame(canvas, regular, bold, info, page.Type, number, total);
+        PageFrame.Draw(canvas, regular, bold, info, page.Type, number, total);
     }
 
     /// <summary>Renders one page to PNG bytes; <paramref name="pixelsPerPoint"/> 2 gives roughly 1700x1200.</summary>
     public static byte[] RenderPng(PageSpec page, int number, int total, DocumentInfo? info, float pixelsPerPoint = 2f)
     {
-        var w = (int)(AreiPages.W * pixelsPerPoint); var h = (int)(AreiPages.H * pixelsPerPoint);
+        var w = (int)(PageGeometry.W * pixelsPerPoint); var h = (int)(PageGeometry.H * pixelsPerPoint);
         using var bmp = new SKBitmap(w, h);
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.White);
@@ -85,7 +85,7 @@ public static class PdfExport
         using var doc = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = title });
         for (var i = 0; i < pages.Count; i++)
         {
-            using var canvas = doc.BeginPage(AreiPages.W * scale, AreiPages.H * scale);
+            using var canvas = doc.BeginPage(PageGeometry.W * scale, PageGeometry.H * scale);
             canvas.Scale(scale);
             DrawPage(canvas, pages[i], i + 1, pages.Count, info);
             doc.EndPage();

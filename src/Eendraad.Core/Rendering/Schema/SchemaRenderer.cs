@@ -1,0 +1,245 @@
+using SkiaSharp;
+using static Eendraad.Core.Rendering.PageGeometry;
+using static Eendraad.Core.Rendering.DrawHelpers;
+using static Eendraad.Core.Rendering.ItemSymbols;
+using static Eendraad.Core.Rendering.SchemaLayout;
+using static Eendraad.Core.Rendering.LabelPlacement;
+
+namespace Eendraad.Core.Rendering;
+
+/// <summary>Draws the AREI schema page: busbars, circuits, differentials and feeders.</summary>
+public static class SchemaRenderer
+{
+    public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page, List<LabelBox>? labelBoxes = null)
+    {
+        var cx = new Ctx(regular, bold);
+        using var bus = cx.Stroke(1.6f);
+        Occ = BuildOccupancy(cx, page);
+        LabelsOut = labelBoxes;
+        try
+        {
+            foreach (var block in page.Blocks)
+            {
+                var (xs, end) = LayoutBlock(block);
+                for (var i = 0; i < block.Circuits.Count; i++) DrawCircuit(c, cx, block.Circuits[i], xs[i]);
+                c.DrawLine(block.X + 6, BusY, end, BusY, bus);
+                if (!block.First || block.Board.Differential == null) continue;
+                if (block.Board.Feeder.Length > 0)
+                {
+                    // Drop the feeder in under a circuit far enough from the left for the horizontal feeder to fit.
+                    var drop = xs.FirstOrDefault(v => v >= block.X + 160);
+                    if (drop == 0) drop = xs.Count > 0 ? xs[^1] : block.X + 160;
+                    DrawFeeder(c, cx, block.Board, drop, block.X + 6);
+                }
+                else DrawDifferential(c, cx, block.Board, xs.Count > 0 ? xs[0] : block.X + BlockLead, block.DrawMeter, block.X + 6, end);
+            }
+        }
+        finally { Occ = null; LabelsOut = null; }
+    }
+
+    /// <summary>Feeder below the busbar: supply symbol, cable, and the differential drawn horizontally.</summary>
+    internal static void DrawFeeder(SKCanvas c, Ctx cx, AreiBoard board, float dx, float busLeft)
+    {
+        using var s = cx.Stroke(1.1f); using var thick = cx.Stroke(1.6f); using var f = cx.Fill();
+        using var font = cx.Font(7.5f);
+        float y = BusY + 30, left = Math.Max(busLeft + 6, dx - 150);
+        c.DrawLine(dx, BusY, dx, y, s);
+        c.DrawLine(left, y, dx, y, s);
+        // supply symbol at the far end: three bars above the line
+        for (var i = 0; i < 3; i++) c.DrawLine(left + 2 + i * 2f, y - 9 + i * 3.2f, left + 14 - i * 2f, y - 9 + i * 3.2f, s);
+        c.DrawLine(left + 8, y - 9, left + 8, y, s);
+        // differential contact, slanted across the line
+        var bx = dx - 55;
+        using var white = cx.White();
+        c.DrawRect(bx - 5, y - 4, 22, 8, white);
+        c.DrawLine(bx, y, bx + 13, y - 8.5f, s);
+        c.DrawCircle(bx - 0.5f, y, 1.5f, f);
+        c.DrawText(board.Feeder, left + 2, y + 14, font, f);
+        c.DrawText(board.DifferentialLine1, bx - 8, y + 14, font, f);
+        if (board.DifferentialLine2.Length > 0) c.DrawText(board.DifferentialLine2, bx + 4, y + 25, font, f);
+        // earth at the busbar's left end
+        c.DrawLine(busLeft + 2, BusY, busLeft + 2, BusY + 10, s);
+        c.DrawLine(busLeft - 4, BusY + 10, busLeft + 8, BusY + 10, s);
+        c.DrawLine(busLeft - 1.5f, BusY + 13.5f, busLeft + 5.5f, BusY + 13.5f, s);
+        c.DrawLine(busLeft + 0.2f, BusY + 17, busLeft + 3.8f, BusY + 17, s);
+    }
+
+    internal static void DrawDifferential(SKCanvas c, Ctx cx, AreiBoard board, float x, bool meter, float busLeft, float busRight)
+    {
+        using var s = cx.Stroke(1.1f); using var thick = cx.Stroke(1.6f); using var f = cx.Fill();
+        using var font = cx.Font(7);
+        float top = BusY, bottom = BusY + 90;
+        c.DrawLine(x, top, x, bottom, s);
+        Breaker(c, s, x, top + 30);
+        VText(c, board.DifferentialLine1, x + 9, top + 78, font, f);
+        if (board.DifferentialLine2.Length > 0) VText(c, board.DifferentialLine2, x + 17, top + 78, font, f);
+        // supply line: the full width on the page that shows the meter, a short stub elsewhere
+        c.DrawLine(busLeft, bottom, meter ? Right : Math.Min(busLeft + 70, busRight), bottom, thick);
+        c.DrawLine(x - 12, bottom, x - 12, bottom + 14, s);
+        c.DrawLine(x - 18, bottom + 14, x - 6, bottom + 14, s);
+        c.DrawLine(x - 15, bottom + 17.5f, x - 9, bottom + 17.5f, s);
+        c.DrawLine(x - 13.5f, bottom + 21, x - 10.5f, bottom + 21, s);
+        if (!meter) return;
+        c.DrawLine(x + 84, bottom, x + 84, bottom + 14, s);
+        using var white = cx.White();
+        var r = new SKRect(x + 66, bottom + 14, x + 102, bottom + 36);
+        c.DrawRect(r, white); c.DrawRect(r, s);
+        using var kwh = cx.Font(7);
+        c.DrawText("kWh", r.Left + 10, r.Bottom - 7, kwh, f);
+    }
+
+    internal static void DrawCircuit(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
+    {
+        using var s = cx.Stroke(1.1f); using var f = cx.Fill();
+        using var font = cx.Font(7); using var bold = cx.Font(7.5f, true); using var letter = cx.Font(11, true);
+        if (circ.IsStack) { DrawStack(c, cx, circ, x); return; }
+        const float firstY = 93, step = 24;
+        var n = Math.Max(1, circ.Points.Count);
+        var topY = BusY - firstY - (n - 1) * step;
+        // wire from busbar to the top point
+        c.DrawLine(x, BusY, x, topY, s);
+        // breaker just above the busbar, circuit letter beside it, ratings alongside
+        using var white = cx.White();
+        c.DrawRect(x - 3, BusY - 34, 6, 22, white);
+        Breaker(c, s, x, BusY - 21);
+        c.DrawText(circ.Letter, x - 4 - letter.MeasureText(circ.Letter) / 2 - 8, BusY - 8, letter, f);
+        VText(c, circ.BreakerText, x + 10, BusY - 6, font, f);
+        VText(c, circ.CableText, x + 10, BusY - 44, font, f);
+        if (circ.ShortCircuit.Length > 0)
+        {
+            using var box = cx.Stroke(0.8f);
+            c.DrawRect(x - 14, BusY - 42, 8, 22, box);
+            VText(c, circ.ShortCircuit, x - 6.5f, BusY - 22, cx.Font(5.5f), f);
+        }
+        // points
+        foreach (var p in circ.Points)
+        {
+            var y = BusY - firstY - (p.Number - 1) * step;
+            c.DrawText(p.Number.ToString(), x - 7 - font.MeasureText(p.Number.ToString()), y + 2.5f, font, f);
+            float ix = x;
+            using var dot = cx.Fill();
+            c.DrawCircle(x, y, 1.6f, dot);
+            // Each item is drawn, then its own label. A stored note offset is honoured as given; otherwise the label
+            // takes the first free position among a few candidates (above a socket, right of anything else, ...).
+            var lastReal = p.Items.LastOrDefault(i => i.Node.Kind != "Nota");
+            using var lab = cx.Font(6.5f);
+            foreach (var item in p.Items)
+            {
+                var start = ix;
+                // An appliance without a known icon carries its name inside the box.
+                var inside = item.Node.Kind == "Toestel" && !KnownAppliance(item.Node) && item.Label.Length > 0;
+                ix = DrawItem(c, cx, item.Node, ix, y, inside ? item.Label : null);
+                if (inside || item.Label.Length == 0 || item.Node.Kind == "Nota") continue;
+                var isOwner = ReferenceEquals(item, lastReal) || item == lastReal;
+                var manual = item.NoteX is not null && item.NoteY is not null;
+                if (!manual && !isOwner) continue;
+
+                // Labels may span several lines (e.g. make, serial and type of a charger).
+                var labelLines = item.Label.Replace("\r", "").Split('\n').Select(l => Clip(l.Trim(), 28)).Where(l => l.Length > 0).ToArray();
+                float tx, baseY; bool down = false, center = false;
+                if (manual)
+                {
+                    center = true; tx = (start + ix) / 2 + (float)item.NoteX!.Value * XUnit; baseY = y + (float)item.NoteY!.Value * YUnit + 2.3f;
+                    float w = labelLines.Max(l => lab.MeasureText(l));
+                    var r = new SKRect(tx - w / 2 - 0.5f, baseY - (labelLines.Length - 1) * 8 - 7, tx + w / 2 + 0.5f, baseY + 2);
+                    Occ?.Add(r);
+                    LabelsOut?.Add(new LabelBox(item.Node.Id, item.NoteId, item.Label, r, true, (start + ix) / 2, y));
+                }
+                else
+                {
+                    // Last resorts sit left of the wire, to the left of the point number.
+                    float lw = labelLines.Max(l => lab.MeasureText(l)), leftX = x - 20 - lw;
+                    var cands = item.Node.Kind switch
+                    {
+                        "Contactdoos" => new (float, float, bool)[] { (start + 6, y - 11, false), (start + 6, y + 19, true), (ix + 2, y - 4, false), (ix + 2, y - 15, false), (start - 4, y + 19, true), (leftX, y + 2, false), (leftX, y - 9, false) },
+                        "Toestel" => new (float, float, bool)[] { (start + 14, y - 14, false), (start + 14, y + 21, true), (ix + 2, y - 4, false), (leftX, y + 2, false) },
+                        _ => new (float, float, bool)[] { (ix + 2, y - 8, false), (ix + 2, y + 14, true), (start, y - 16, false), (start, y + 22, true), (ix + 2, y + 2, false), (leftX, y + 2, false), (leftX, y - 9, false) },
+                    };
+                    var (idx, rect) = PlaceLabel(labelLines, lab, cands, x);
+                    (tx, baseY, down) = cands[idx];
+                    LabelsOut?.Add(new LabelBox(item.Node.Id, item.NoteId, item.Label, rect, false, (start + ix) / 2, y));
+                }
+                for (var li = 0; li < labelLines.Length; li++)
+                {
+                    var ty = down ? baseY + li * 8f : baseY - (labelLines.Length - 1 - li) * 8f;
+                    c.DrawText(labelLines[li], center ? tx - lab.MeasureText(labelLines[li]) / 2 : tx, ty, lab, f);
+                }
+            }
+            // A bare note directly under the cable has no symbol: print its text beside the point.
+            if (p.Items.All(i => i.Node.Kind == "Nota") && p.Label.Length > 0)
+                c.DrawText(Clip(p.Label, 24), x + 6, y - 4, lab, f);
+        }
+        // circuit name, wrapped and set vertically above the wire
+        var lines = Wrap(circ.Name, 15).Take(5).ToList();
+        for (var i = 0; i < lines.Count; i++)
+            VText(c, lines[i], x - 6 + (i - lines.Count + 1) * 9.5f + 9.5f * (lines.Count - 1) / 2 + 4, topY - 10, bold, f);
+    }
+
+    internal static void DrawStack(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
+    {
+        using var s = cx.Stroke(1.1f); using var heavy = cx.Stroke(1.5f); using var f = cx.Fill(); using var white = cx.White();
+        using var font = cx.Font(7); using var bold = cx.Font(7.5f, true); using var letter = cx.Font(11, true); using var lab = cx.Font(7);
+        // breaker, letter and ratings exactly as on a normal circuit
+        c.DrawRect(x - 3, BusY - 34, 6, 22, white);
+        Breaker(c, s, x, BusY - 21);
+        c.DrawText(circ.Letter, x - 4 - letter.MeasureText(circ.Letter) / 2 - 8, BusY - 8, letter, f);
+        VText(c, circ.BreakerText, x + 10, BusY - 6, font, f);
+
+        // devices from the bottom up
+        var heights = circ.Points.Select(p => p.Items[0].Node.Kind switch { "Teller" => 34f, "DomoticaModule" or "Omvormer" => 26f, "Zonnepaneel" => 52f, _ => 24f }).ToList();
+        float yBottom = BusY - 60;
+        var tops = new List<float>();
+        foreach (var h in heights) { tops.Add(yBottom - h); yBottom -= h + 12; }
+        var topY = tops.Count == 0 ? BusY - 60 : tops[^1];
+        c.DrawLine(x, BusY, x, topY, s);
+        for (var i = 0; i < circ.Points.Count; i++)
+        {
+            var p = circ.Points[i]; var n = p.Items[0].Node; var t = tops[i]; var h = heights[i];
+            string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
+            switch (n.Kind)
+            {
+                case "Teller":
+                {
+                    var r = new SKRect(x - 11, t, x + 11, t + h);
+                    c.DrawRect(r, white); c.DrawRect(r, heavy);
+                    c.DrawLine(x - 5, t, x - 5, t + h, s);
+                    c.Save(); c.Translate(x + 5, t + h - 5); c.RotateDegrees(-90); c.DrawText("kWh", 0, 0, cx.Font(7), f); c.Restore();
+                    break;
+                }
+                case "DomoticaModule": case "Omvormer":
+                {
+                    var r = new SKRect(x - 26, t, x + 26, t + h);
+                    c.DrawRect(r, white); c.DrawRect(r, heavy);
+                    c.DrawLine(r.Left, r.Bottom, r.Right, r.Top, s);
+                    ElectricalKind(c, cx, A("SymboolUitgangen"), r.Left + 8, r.Top + 7);
+                    ElectricalKind(c, cx, A("SymboolIngang"), r.Right - 9, r.Bottom - 7);
+                    break;
+                }
+                case "Zonnepaneel":
+                {
+                    using var poly = new SKPath();
+                    poly.MoveTo(x - 7, t + 8); poly.LineTo(x + 7, t); poly.LineTo(x + 7, t + h - 8); poly.LineTo(x - 7, t + h); poly.Close();
+                    c.DrawPath(poly, white); c.DrawPath(poly, heavy);
+                    for (var k = 1; k <= 4; k++) { var yy = t + k * (h - 8) / 5f; c.DrawLine(x - 7, yy + 8 - 2, x + 7, yy - 2, s); }
+                    // sun
+                    float sx = x - 28, sy = t + h / 2;
+                    c.DrawCircle(sx, sy, 4.5f, white); c.DrawCircle(sx, sy, 4.5f, s);
+                    for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; c.DrawLine(sx + (float)Math.Cos(a) * 6.5f, sy + (float)Math.Sin(a) * 6.5f, sx + (float)Math.Cos(a) * 9.5f, sy + (float)Math.Sin(a) * 9.5f, s); }
+                    if (p.Label.Length > 0) c.DrawText(p.Label, x + 14, t + h / 2 + 3, lab, f);
+                    break;
+                }
+                default:
+                    DrawItem(c, cx, n, x, t + h / 2);
+                    break;
+            }
+            if (p.Number > 0)
+            {
+                var half = n.Kind switch { "Teller" => 11f, "DomoticaModule" or "Omvormer" => 26f, _ => 0f };
+                c.DrawText(p.Number.ToString(), x - half - 5 - font.MeasureText(p.Number.ToString()), t + 8, font, f);
+            }
+        }
+        var lines = Wrap(circ.Name, 15).Take(5).ToList();
+        for (var i = 0; i < lines.Count; i++)
+            VText(c, lines[i], x - 6 + (i - lines.Count + 1) * 9.5f + 9.5f * (lines.Count - 1) / 2 + 4, topY - 10, bold, f);
+    }
+}

@@ -590,7 +590,7 @@ public class ReferenceLayoutTests
     public void TwoBoardsShareOnePageAndAllRenderWithoutErrors()
     {
         var d = Doc();
-        var pages = AreiPages.PlanSchemaPages(d);
+        var pages = SchemaLayout.PlanSchemaPages(d);
         Assert.Single(pages);
         Assert.Equal(2, pages[0].Blocks.Count);
         var path = Path.GetTempFileName() + ".pdf";
@@ -705,10 +705,10 @@ public class LabelPlacementTests
     public void AutomaticLabelsDoNotOverlapEachOther()
     {
         var arei = AreiBuilder.Build(DiagramReader.Read(DraadDocument.Parse(Xml)));
-        var page = AreiPages.PlanSchemaPages(arei).Single();
-        var boxes = new List<AreiPages.LabelBox>();
+        var page = SchemaLayout.PlanSchemaPages(arei).Single();
+        var boxes = new List<LabelBox>();
         using var bmp = new SkiaSharp.SKBitmap(10, 10); using var canvas = new SkiaSharp.SKCanvas(bmp);
-        AreiPages.DrawSchemaPage(canvas, SkiaSharp.SKTypeface.Default, SkiaSharp.SKTypeface.Default, page, boxes);
+        SchemaRenderer.Draw(canvas, SkiaSharp.SKTypeface.Default, SkiaSharp.SKTypeface.Default, page, boxes);
 
         Assert.Equal(6, boxes.Count);
         for (var i = 0; i < boxes.Count; i++)
@@ -724,9 +724,9 @@ public class LabelPlacementTests
     {
         var xml = Xml.Replace("<Contactdoos Id=\"a1\" Tekst=\"Keuken\"/>", "<Contactdoos Id=\"a1\"><Satellites><Nota Id=\"na\" Tekst=\"Keuken\"><Position X=\"4\" Y=\"-6\"/></Nota></Satellites></Contactdoos>");
         var arei = AreiBuilder.Build(DiagramReader.Read(DraadDocument.Parse(xml)));
-        var boxes = new List<AreiPages.LabelBox>();
+        var boxes = new List<LabelBox>();
         using var bmp = new SkiaSharp.SKBitmap(10, 10); using var canvas = new SkiaSharp.SKCanvas(bmp);
-        AreiPages.DrawSchemaPage(canvas, SkiaSharp.SKTypeface.Default, SkiaSharp.SKTypeface.Default, AreiPages.PlanSchemaPages(arei).Single(), boxes);
+        SchemaRenderer.Draw(canvas, SkiaSharp.SKTypeface.Default, SkiaSharp.SKTypeface.Default, SchemaLayout.PlanSchemaPages(arei).Single(), boxes);
         var manual = Assert.Single(boxes, b => b.Manual);
         Assert.Equal("a1", manual.NodeId);
     }
@@ -795,11 +795,11 @@ public class LabelOffsetEditingTests
     [Fact]
     public void OffsetFromARectangleRoundTripsThroughTheLayoutUnits()
     {
-        var box = new AreiPages.LabelBox("n", "", "x", new SkiaSharp.SKRect(100, 40, 130, 49), true, AnchorX: 110, AnchorY: 60);
+        var box = new LabelBox("n", "", "x", new SkiaSharp.SKRect(100, 40, 130, 49), true, AnchorX: 110, AnchorY: 60);
         var (nx, ny) = box.ToOffset(box.Rect);
         // centre of the rectangle = anchor + offset * unit
-        Assert.Equal(box.Rect.MidX, 110 + nx * AreiPages.XUnit, 3);
-        Assert.Equal(box.Rect.Bottom - 2, 60 + ny * AreiPages.YUnit + 2.3, 3);
+        Assert.Equal(box.Rect.MidX, 110 + nx * LabelPlacement.XUnit, 3);
+        Assert.Equal(box.Rect.Bottom - 2, 60 + ny * LabelPlacement.YUnit + 2.3, 3);
     }
 }
 
@@ -820,13 +820,13 @@ public class LabelStaysOnPageTests
             </Children></AutomatischeSchakelaar></Children></StartNode></RootNodes></Document>
             """;
         var arei = AreiBuilder.Build(DiagramReader.Read(DraadDocument.Parse(xml)));
-        var boxes = new List<AreiPages.LabelBox>();
+        var boxes = new List<LabelBox>();
         using var bmp = new SkiaSharp.SKBitmap(10, 10); using var canvas = new SkiaSharp.SKCanvas(bmp);
-        AreiPages.DrawSchemaPage(canvas, SkiaSharp.SKTypeface.Default, SkiaSharp.SKTypeface.Default, AreiPages.PlanSchemaPages(arei).Single(), boxes);
+        SchemaRenderer.Draw(canvas, SkiaSharp.SKTypeface.Default, SkiaSharp.SKTypeface.Default, SchemaLayout.PlanSchemaPages(arei).Single(), boxes);
         Assert.NotEmpty(boxes);
         Assert.All(boxes.Where(b => !b.Manual), b =>
         {
-            Assert.True(b.Rect.Left >= 14 && b.Rect.Right <= AreiPages.W - 14 && b.Rect.Top >= 14, $"'{b.Text}' sticks out: {b.Rect}");
+            Assert.True(b.Rect.Left >= 14 && b.Rect.Right <= PageGeometry.W - 14 && b.Rect.Top >= 14, $"'{b.Text}' sticks out: {b.Rect}");
         });
     }
 }
