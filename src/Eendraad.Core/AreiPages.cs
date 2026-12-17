@@ -147,30 +147,150 @@ public static class AreiPages
         return Math.Max(43f, 14 + need);
     }
 
-    public static void DrawSchemaPage(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page)
+    /// <summary>A label as placed on the page, for hit testing and dragging.</summary>
+    public sealed record LabelBox(string NodeId, string Text, SKRect Rect, bool Manual);
+
+    /// <summary>Rectangles already taken on the page (symbols, wires, names, earlier labels).</summary>
+    sealed class Occupancy
+    {
+        readonly List<SKRect> _rects = [];
+        public void Add(SKRect r) => _rects.Add(r);
+        public float Overlap(SKRect r)
+        {
+            float total = 0;
+            foreach (var o in _rects)
+            {
+                var i = SKRect.Intersect(o, r);
+                if (i.Width > 0 && i.Height > 0) total += i.Width * i.Height;
+            }
+            return total;
+        }
+    }
+
+    [ThreadStatic] static Occupancy? _occ;
+    [ThreadStatic] static List<LabelBox>? _labelsOut;
+
+    /// <summary>X positions of the circuit wires of a block, and where its busbar ends.</summary>
+    static (List<float> Xs, float End) LayoutBlock(SchemaBlock block)
+    {
+        float x = block.X + BlockLead;
+        if (block.First && block.Board.Feeder.Length > 0)
+            x += Math.Max(0, FeederMinWidth - (BlockLead + block.Circuits.Sum(ColumnWidth)));   // room for the feeder
+        var xs = new List<float>();
+        foreach (var circuit in block.Circuits) { xs.Add(x); x += ColumnWidth(circuit); }
+        return (xs, Math.Max(x - 6, block.X + 120));
+    }
+
+    public static void DrawSchemaPage(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page, List<LabelBox>? labelBoxes = null)
     {
         var cx = new Ctx(regular, bold);
         using var bus = cx.Stroke(1.6f);
+        _occ = BuildOccupancy(cx, page);
+        _labelsOut = labelBoxes;
+        try
+        {
+            foreach (var block in page.Blocks)
+            {
+                var (xs, end) = LayoutBlock(block);
+                for (var i = 0; i < block.Circuits.Count; i++) DrawCircuit(c, cx, block.Circuits[i], xs[i]);
+                c.DrawLine(block.X + 6, BusY, end, BusY, bus);
+                if (!block.First || block.Board.Differential == null) continue;
+                if (block.Board.Feeder.Length > 0)
+                {
+                    // Drop the feeder in under a circuit far enough from the left for the horizontal feeder to fit.
+                    var drop = xs.FirstOrDefault(v => v >= block.X + 160);
+                    if (drop == 0) drop = xs.Count > 0 ? xs[^1] : block.X + 160;
+                    DrawFeeder(c, cx, block.Board, drop, block.X + 6);
+                }
+                else DrawDifferential(c, cx, block.Board, xs.Count > 0 ? xs[0] : block.X + BlockLead, block.DrawMeter, block.X + 6, end);
+            }
+        }
+        finally { _occ = null; _labelsOut = null; }
+    }
+
+    /// <summary>
+    /// Records where symbols, wires, ratings and circuit names sit, so labels can avoid them.
+    /// It mirrors the geometry used when drawing; item widths come from a throw-away recording.
+    /// </summary>
+    static Occupancy BuildOccupancy(Ctx cx, SchemaPage page)
+    {
+        var occ = new Occupancy();
+        using var font = cx.Font(7); using var bold = cx.Font(7.5f, true);
+        using var recorder = new SKPictureRecorder();
+        using var scratch = recorder.BeginRecording(new SKRect(0, 0, W * 3, H * 3));
         foreach (var block in page.Blocks)
         {
-            float x = block.X + BlockLead;
-            if (block.First && block.Board.Feeder.Length > 0)
-                x += Math.Max(0, FeederMinWidth - (BlockLead + block.Circuits.Sum(ColumnWidth)));   // room for the feeder
-            var xs = new List<float>();
-            foreach (var circuit in block.Circuits) { xs.Add(x); DrawCircuit(c, cx, circuit, x); x += ColumnWidth(circuit); }
-            var end = Math.Max(x - 6, block.X + 120);
-            var busStart = block.X + 6;
-            c.DrawLine(block.X + 6, BusY, end, BusY, bus);
-            if (!block.First || block.Board.Differential == null) continue;
-            if (block.Board.Feeder.Length > 0)
+            var (xs, end) = LayoutBlock(block);
+            occ.Add(new SKRect(block.X + 6, BusY - 1.5f, end, BusY + 1.5f));
+            for (var ci = 0; ci < block.Circuits.Count; ci++)
             {
-                // Drop the feeder in under a circuit far enough from the left for the horizontal feeder to fit.
-                var drop = xs.FirstOrDefault(v => v >= block.X + 160);
-                if (drop == 0) drop = xs.Count > 0 ? xs[^1] : block.X + 160;
-                DrawFeeder(c, cx, block.Board, drop, block.X + 6);
+                var circ = block.Circuits[ci]; var x = xs[ci];
+                const float firstY = 93, step = 24;
+                var n = Math.Max(1, circ.Points.Count);
+                var topY = circ.IsStack ? StackTop(circ) : BusY - firstY - (n - 1) * step;
+                occ.Add(new SKRect(x - 1, topY, x + 1, BusY));
+                occ.Add(new SKRect(x - 20, BusY - 34, x + 6, BusY - 8));                         // breaker contact and letter
+                occ.Add(new SKRect(x + 3, BusY - 6 - font.MeasureText(circ.BreakerText), x + 13, BusY - 6));
+                if (!circ.IsStack) occ.Add(new SKRect(x + 3, BusY - 44 - font.MeasureText(circ.CableText), x + 13, BusY - 44));
+                if (circ.ShortCircuit.Length > 0) occ.Add(new SKRect(x - 14, BusY - 42, x - 6, BusY - 20));
+                if (circ.IsStack) { occ.Add(new SKRect(x - 36, topY - 4, x + 30, BusY - 34)); }
+                else
+                {
+                    foreach (var p in circ.Points)
+                    {
+                        var y = BusY - firstY - (p.Number - 1) * step;
+                        occ.Add(new SKRect(x - 16, y - 4, x - 3, y + 4));                          // point number
+                        float ix = x;
+                        foreach (var item in p.Items)
+                        {
+                            var inside = item.Node.Kind == "Toestel" && !KnownAppliance(item.Node) && item.Label.Length > 0;
+                            var start = ix;
+                            ix = DrawItem(scratch, cx, item.Node, ix, y, inside ? item.Label : null);
+                            var half = item.Node.Kind == "Toestel" ? 12f : 10f;
+                            if (item.Node.Kind != "Nota") occ.Add(new SKRect(start, y - half, Math.Max(ix, start + 4), y + half));
+                        }
+                    }
+                }
+                var lines = Wrap(circ.Name, 15).Take(5).ToList();
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    var lx = x - 6 + (i - lines.Count + 1) * 9.5f + 9.5f * (lines.Count - 1) / 2 + 4;
+                    occ.Add(new SKRect(lx - 8, topY - 10 - bold.MeasureText(lines[i]), lx + 2, topY - 10));
+                }
             }
-            else DrawDifferential(c, cx, block.Board, xs.Count > 0 ? xs[0] : block.X + BlockLead, block.DrawMeter, block.X + 6, end);
         }
+        return occ;
+    }
+
+    static float StackTop(AreiCircuit circ)
+    {
+        var heights = circ.Points.Select(p => p.Items[0].Node.Kind switch { "Teller" => 34f, "DomoticaModule" or "Omvormer" => 26f, "Zonnepaneel" => 52f, _ => 24f });
+        float yBottom = BusY - 60, top = BusY - 60;
+        foreach (var h in heights) { top = yBottom - h; yBottom -= h + 12; }
+        return top;
+    }
+
+    /// <summary>
+    /// Chooses where a (possibly multi-line) label goes: the first candidate that is free, otherwise the least overlapping.
+    /// Candidates are (x, baseline, stackDown). Returns the chosen index, the rectangle, and registers it.
+    /// </summary>
+    static (int Index, SKRect Rect) PlaceLabel(string[] lines, SKFont font, IReadOnlyList<(float X, float BaseY, bool Down)> candidates)
+    {
+        float w = lines.Max(l => font.MeasureText(l));
+        SKRect RectOf((float X, float BaseY, bool Down) cnd) => cnd.Down
+            ? new SKRect(cnd.X - 0.5f, cnd.BaseY - 7, cnd.X + w + 0.5f, cnd.BaseY + (lines.Length - 1) * 8 + 2)
+            : new SKRect(cnd.X - 0.5f, cnd.BaseY - (lines.Length - 1) * 8 - 7, cnd.X + w + 0.5f, cnd.BaseY + 2);
+
+        var best = 0; var bestOverlap = float.MaxValue;
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            var overlap = _occ?.Overlap(RectOf(candidates[i])) ?? 0;
+            if (overlap < bestOverlap) { best = i; bestOverlap = overlap; }
+            if (overlap <= 0.01f) break;                         // first free spot wins: earlier candidates are preferred
+        }
+        var rect = RectOf(candidates[best]);
+        _occ?.Add(rect);
+        return (best, rect);
     }
 
     /// <summary>Feeder below the busbar: supply symbol, cable, and the differential drawn horizontally.</summary>
@@ -279,8 +399,8 @@ public static class AreiPages
             float ix = x;
             using var dot = cx.Fill();
             c.DrawCircle(x, y, 1.6f, dot);
-            // Each item is drawn, then its own label: at the note's stored offset when there is one,
-            // otherwise above a socket or to the right of anything else.
+            // Each item is drawn, then its own label. A stored note offset is honoured as given; otherwise the label
+            // takes the first free position among a few candidates (above a socket, right of anything else, ...).
             var lastReal = p.Items.LastOrDefault(i => i.Node.Kind != "Nota");
             using var lab = cx.Font(6.5f);
             foreach (var item in p.Items)
@@ -290,23 +410,39 @@ public static class AreiPages
                 var inside = item.Node.Kind == "Toestel" && !KnownAppliance(item.Node) && item.Label.Length > 0;
                 ix = DrawItem(c, cx, item.Node, ix, y, inside ? item.Label : null);
                 if (inside || item.Label.Length == 0 || item.Node.Kind == "Nota") continue;
-                // Labels may span several lines (e.g. make, serial and type of a charger); the last line sits on the base line.
+                var isOwner = ReferenceEquals(item, lastReal) || item == lastReal;
+                var manual = item.NoteX is not null && item.NoteY is not null;
+                if (!manual && !isOwner) continue;
+
+                // Labels may span several lines (e.g. make, serial and type of a charger).
                 var labelLines = item.Label.Replace("\r", "").Split('\n').Select(l => Clip(l.Trim(), 28)).Where(l => l.Length > 0).ToArray();
-                void Draw(float tx, float baseY, bool center)
+                float tx, baseY; bool down = false, center = false;
+                if (manual)
                 {
-                    for (var li = 0; li < labelLines.Length; li++)
-                    {
-                        var ty = baseY - (labelLines.Length - 1 - li) * 8f;
-                        c.DrawText(labelLines[li], center ? tx - lab.MeasureText(labelLines[li]) / 2 : tx, ty, lab, f);
-                    }
+                    center = true; tx = (start + ix) / 2 + (float)item.NoteX!.Value * 1.4f; baseY = y + (float)item.NoteY!.Value * 2.1f + 2.3f;
+                    float w = labelLines.Max(l => lab.MeasureText(l));
+                    var r = new SKRect(tx - w / 2 - 0.5f, baseY - (labelLines.Length - 1) * 8 - 7, tx + w / 2 + 0.5f, baseY + 2);
+                    _occ?.Add(r);
+                    _labelsOut?.Add(new LabelBox(item.Node.Id, item.Label, r, true));
                 }
-                if (item.NoteX is { } nx && item.NoteY is { } ny)
-                    Draw((start + ix) / 2 + (float)nx * 1.4f, y + (float)ny * 2.1f + 2.3f, center: true);
-                else if (ReferenceEquals(item, lastReal) || item == lastReal)
+                else
                 {
-                    if (item.Node.Kind == "Contactdoos") Draw(start + 6, y - 11, false);
-                    else if (item.Node.Kind == "Toestel") Draw(start + 14, y - 14, false);
-                    else Draw(ix + 2, y - 8, false);
+                    // Last resorts sit left of the wire, to the left of the point number.
+                    float lw = labelLines.Max(l => lab.MeasureText(l)), leftX = x - 20 - lw;
+                    var cands = item.Node.Kind switch
+                    {
+                        "Contactdoos" => new (float, float, bool)[] { (start + 6, y - 11, false), (start + 6, y + 19, true), (ix + 2, y - 4, false), (ix + 2, y - 15, false), (start - 4, y + 19, true), (leftX, y + 2, false), (leftX, y - 9, false) },
+                        "Toestel" => new (float, float, bool)[] { (start + 14, y - 14, false), (start + 14, y + 21, true), (ix + 2, y - 4, false), (leftX, y + 2, false) },
+                        _ => new (float, float, bool)[] { (ix + 2, y - 8, false), (ix + 2, y + 14, true), (start, y - 16, false), (start, y + 22, true), (ix + 2, y + 2, false), (leftX, y + 2, false), (leftX, y - 9, false) },
+                    };
+                    var (idx, rect) = PlaceLabel(labelLines, lab, cands);
+                    (tx, baseY, down) = cands[idx];
+                    _labelsOut?.Add(new LabelBox(item.Node.Id, item.Label, rect, false));
+                }
+                for (var li = 0; li < labelLines.Length; li++)
+                {
+                    var ty = down ? baseY + li * 8f : baseY - (labelLines.Length - 1 - li) * 8f;
+                    c.DrawText(labelLines[li], center ? tx - lab.MeasureText(labelLines[li]) / 2 : tx, ty, lab, f);
                 }
             }
             // A bare note directly under the cable has no symbol: print its text beside the point.
