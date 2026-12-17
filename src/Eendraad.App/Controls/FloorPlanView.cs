@@ -44,7 +44,7 @@ public sealed class FloorPlanView : Control
 
     PlanLabel? HitLabel(Point p)
     {
-        double x = p.X / _scale, y = p.Y / _scale, pad = 2 / _scale;
+        double x = p.X / _scale, y = p.Y / _scale, pad = 6 / _scale;
         return _labels.LastOrDefault(l => x >= l.RectMm.Left - pad && x <= l.RectMm.Right + pad && y >= l.RectMm.Top - pad && y <= l.RectMm.Bottom + pad);
     }
     public event Action<string>? NodeSelected;
