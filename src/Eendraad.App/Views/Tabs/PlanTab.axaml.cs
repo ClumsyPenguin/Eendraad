@@ -27,6 +27,7 @@ public partial class PlanTab : UserControl, IZoomTab
     {
         _session = session;
         Plan.SelectionChanged += () => SelectionChanged?.Invoke();
+        Plan.NodeSelected += id => { if (_session.SelectedNodeId != id) _session.Select(id); };
         PageBox.SelectionChanged += (_, _) => Refresh();
         ToolBox.ItemsSource = Enum.GetNames<FloorPlanView.PlanTool>();
         ToolBox.SelectedIndex = 0;

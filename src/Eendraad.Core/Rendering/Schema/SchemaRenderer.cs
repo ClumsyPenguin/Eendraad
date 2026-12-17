@@ -10,6 +10,11 @@ namespace Eendraad.Core.Rendering;
 /// <summary>Draws the AREI schema page: busbars, circuits, differentials and feeders.</summary>
 public static class SchemaRenderer
 {
+    /// <summary>Where each drawn component sits on the page (node id and rectangle); filled while drawing when set. Used to select by clicking.</summary>
+    [ThreadStatic] internal static List<(string NodeId, SKRect Rect)>? ItemsOut;
+
+    static void Record(DiagramNode n, float x0, float x1, float y) => ItemsOut?.Add((n.Id, new SKRect(x0 - 2, y - 14, x1 + 2, y + 14)));
+
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page, List<LabelBox>? labelBoxes = null)
     {
         var cx = new Ctx(regular, bold);
@@ -129,6 +134,7 @@ public static class SchemaRenderer
                 // An appliance without a known icon carries its name inside the box.
                 var inside = item.Node.Kind == "Toestel" && !KnownAppliance(item.Node) && item.Label.Length > 0;
                 ix = DrawItem(c, cx, item.Node, ix, y, inside ? item.Label : null);
+                Record(item.Node, start, ix, y);
                 if (inside || item.Label.Length == 0 || item.Node.Kind == "Nota") continue;
                 var isOwner = ReferenceEquals(item, lastReal) || item == lastReal;
                 var manual = item.NoteX is not null && item.NoteY is not null;
@@ -229,7 +235,7 @@ public static class SchemaRenderer
                     break;
                 }
                 default:
-                    DrawItem(c, cx, n, x, t + h / 2);
+                    { var end = DrawItem(c, cx, n, x, t + h / 2); Record(n, x, end, t + h / 2); }
                     break;
             }
             if (p.Number > 0)

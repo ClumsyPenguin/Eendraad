@@ -44,7 +44,7 @@ public sealed class FloorPlanView : Control
 
     PlanLabel? HitLabel(Point p)
     {
-        double x = p.X / _scale, y = p.Y / _scale, pad = 6 / _scale;
+        double x = p.X / _scale, y = p.Y / _scale, pad = 2 / _scale;
         return _labels.LastOrDefault(l => x >= l.RectMm.Left - pad && x <= l.RectMm.Right + pad && y >= l.RectMm.Top - pad && y <= l.RectMm.Bottom + pad);
     }
     public event Action<string>? NodeSelected;
@@ -158,6 +158,8 @@ public sealed class FloorPlanView : Control
         if (HitLabel(pt) is { } label)
         {
             if (e.ClickCount >= 2) { if (label.Manual) LabelReset?.Invoke(label); return; }
+            SelectedNodeId = label.Node.NodeId; SelectedElement = null;
+            NodeSelected?.Invoke(label.Node.NodeId); SelectionChanged?.Invoke();
             _dragLabel = label; _labelGrab = new Pt(pt.X / _scale, pt.Y / _scale); _labelDelta = default;
             e.Pointer.Capture(this);
             return;

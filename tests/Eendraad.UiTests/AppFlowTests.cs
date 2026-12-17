@@ -775,4 +775,32 @@ public class AppFlowTests
         w.Editor.ClearPlanLabelOffset(page.Nodes[0], PlanLabelKind.Reference);
         Assert.Null(FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes[0].RefOffset);
     }
+
+    // ---- selecting by clicking
+
+    [AvaloniaFact]
+    public void FloorPlan_ClickingASymbolSelectsIt_EvenNextToItsLabel()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        // slightly off-centre, towards where the label sits
+        w.Click(plan.PointIn(plan.ToControl(3050, 2450), w));
+        Assert.Equal("Stopcontact", w.Find<TextBlock>("SelTitle").Text);
+    }
+
+    [AvaloniaFact]
+    public void Schema_ClickingAComponentSelectsItAndShowsItsProperties()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var img = w.Find<Image>("SchemaImage");
+        var tab = w.Find<ComboBox>("SchemaPageBox");
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false)
+            .First(p => p.Schema != null);
+        var box = PdfExport.ItemBoxes(spec).First(i => i.NodeId == "c1");
+        var z = img.Width / Eendraad.Core.Rendering.PageGeometry.W;
+        w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
+        Assert.Equal("Stopcontact", w.Find<TextBlock>("SelTitle").Text);
+        Assert.NotNull(w.Find<ComboBox>("Prop_Aantal"));
+    }
 }

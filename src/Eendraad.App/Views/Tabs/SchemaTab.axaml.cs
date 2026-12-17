@@ -93,6 +93,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             SchemaImage.Width = PageGeometry.W * z;
             SchemaImage.Height = PageGeometry.H * z;
             _labels = PdfExport.LabelBoxes(_pages[i]);
+            _items = PdfExport.ItemBoxes(_pages[i]);
             _ghost.IsVisible = false;
             UpdateLabel();
         }
@@ -100,6 +101,12 @@ public partial class SchemaTab : UserControl, IZoomTab
     }
 
     // ---------------------------------------------------------------- label dragging
+
+    List<(string NodeId, SKRect Rect)> _items = [];
+
+    string? ItemAt(Point p) =>
+        _items.Where(i => new Rect(i.Rect.Left, i.Rect.Top, i.Rect.Width, i.Rect.Height).Contains(p))
+              .OrderBy(i => i.Rect.Width * i.Rect.Height).Select(i => i.NodeId).FirstOrDefault();
 
     LabelBox? LabelAt(Point pagePoint) =>
         _labels.LastOrDefault(l => new Rect(l.Rect.Left - 2, l.Rect.Top - 2, l.Rect.Width + 4, l.Rect.Height + 4).Contains(pagePoint));
@@ -126,7 +133,12 @@ public partial class SchemaTab : UserControl, IZoomTab
         {
             if (_session.Editor is not { } editor) return;
             var hit = LabelAt(e.GetPosition(SchemaImage) / Zoom);
-            if (hit == null) return;
+            if (hit == null)
+            {
+                // a click on a component selects it (the side panel then edits it)
+                if (ItemAt(e.GetPosition(SchemaImage) / Zoom) is { } id) _session.Select(id);
+                return;
+            }
             if (e.ClickCount >= 2)
             {
                 if (hit.Manual) editor.ClearLabelOffset(hit.NodeId, hit.NoteId);   // back to automatic placement
@@ -145,7 +157,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             e.Pointer.Capture(null);
             _ghost.IsVisible = false;
             var d = e.GetPosition(SchemaImage) / Zoom - _dragFrom;
-            if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) return;                       // a click, not a drag
+            if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) { _session.Select(drag.NodeId); return; }   // a click selects, a drag moves
             var moved = new SKRect(drag.Rect.Left + (float)d.X, drag.Rect.Top + (float)d.Y, drag.Rect.Right + (float)d.X, drag.Rect.Bottom + (float)d.Y);
             var (nx, ny) = drag.ToOffset(moved);
             _session.Editor?.SetLabelOffset(drag.NodeId, drag.NoteId, nx, ny);

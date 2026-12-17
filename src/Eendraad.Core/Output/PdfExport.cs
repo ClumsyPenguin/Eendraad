@@ -52,6 +52,20 @@ public static class PdfExport
         return boxes;
     }
 
+    /// <summary>Where each component of a schema page is drawn, for selecting by clicking.</summary>
+    public static List<(string NodeId, SKRect Rect)> ItemBoxes(PageSpec page)
+    {
+        var items = new List<(string, SKRect)>();
+        if (page.Schema == null) return items;
+        var (regular, bold) = Fonts();
+        using var bmp = new SKBitmap(8, 8);
+        using var canvas = new SKCanvas(bmp);
+        SchemaRenderer.ItemsOut = items;
+        try { SchemaRenderer.Draw(canvas, regular, bold, page.Schema); }
+        finally { SchemaRenderer.ItemsOut = null; }
+        return items;
+    }
+
     /// <summary>Draws a finished page (content, frame and title block) onto a canvas in A4-landscape points.</summary>
     public static void DrawPage(SKCanvas canvas, PageSpec page, int number, int total, DocumentInfo? info)
     {
