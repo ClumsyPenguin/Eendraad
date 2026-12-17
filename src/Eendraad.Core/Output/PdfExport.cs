@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Output;
 
 public static class PdfExport
 {

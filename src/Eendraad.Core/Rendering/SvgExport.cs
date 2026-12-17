@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Rendering;
 
 public static class SvgExport
 {

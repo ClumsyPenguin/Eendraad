@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Checks;
 
 public enum Severity { Info, Warning }
 

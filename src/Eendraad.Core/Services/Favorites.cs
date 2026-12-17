@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Xml.Linq;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Services;
 
 public sealed record Favorite(string Name, string Xml);
 

@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Rendering;
 
 /// <summary>Draws AREI-style document pages (schema, situation plan, circuit list) in A4-landscape points.</summary>
 public static class AreiPages

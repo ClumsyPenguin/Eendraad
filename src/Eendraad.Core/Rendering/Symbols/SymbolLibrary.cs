@@ -1,4 +1,4 @@
-namespace Eendraad.Core;
+namespace Eendraad.Core.Rendering;
 
 /// <summary>
 /// Original single-line symbols drawn for this project, loosely following common

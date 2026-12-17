@@ -1,4 +1,4 @@
-namespace Eendraad.Core;
+namespace Eendraad.Core.Model;
 
 /// <summary>One item on a circuit row, e.g. a switch, a socket or a light, with a label.</summary>
 /// <param name="NoteId">Id of the note carrying the label, or "" when the label is the node's own text.</param>

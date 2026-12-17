@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Model;
 
 public sealed class DiagramNode
 {

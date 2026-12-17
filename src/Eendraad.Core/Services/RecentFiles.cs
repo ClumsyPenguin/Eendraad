@@ -1,4 +1,4 @@
-namespace Eendraad.Core;
+namespace Eendraad.Core.Services;
 
 /// <summary>Most-recently-used file list, newest first, stored one path per line.</summary>
 public sealed class RecentFiles(string path, int max = 8)

@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Document;
 
 /// <summary>Undoable edits on a .draad document. Operates on the underlying XML so nothing unknown is lost.</summary>
 public sealed class DraadEditor

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Model;
 
 public readonly record struct Pt(double X, double Y);
 

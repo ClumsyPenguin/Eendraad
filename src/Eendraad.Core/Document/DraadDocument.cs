@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Document;
 
 /// <summary>Tolerant wrapper over a .draad XML document. Unknown content is preserved on save.</summary>
 public sealed class DraadDocument

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Rendering;
 
 /// <summary>Draws one floor plan page as SVG. Units are millimetres.</summary>
 public static class FloorPlanSvg

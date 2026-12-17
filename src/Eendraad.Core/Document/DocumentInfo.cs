@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Document;
 
 /// <summary>A user-editable document field addressed by path ("Klant/Adres/Straat" or "@Papierformaat" for a root attribute).</summary>
 public sealed record DocField(string Group, string Label, string Path);

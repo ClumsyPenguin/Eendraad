@@ -1,6 +1,6 @@
 using ClosedXML.Excel;
 
-namespace Eendraad.Core;
+namespace Eendraad.Core.Output;
 
 public sealed record CircuitRow(string Name, string Breaker, string Cable, string Points);
 public sealed record PartRow(string Kind, string Description, int Count);

@@ -1,4 +1,4 @@
-namespace Eendraad.Core;
+namespace Eendraad.Core.Rendering;
 
 public sealed record PlacedNode(DiagramNode Node, double X, double Y, double W, double H, PlacedNode? Parent, bool IsSatellite);
 
