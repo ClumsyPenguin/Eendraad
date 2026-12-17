@@ -11,7 +11,13 @@ public sealed record PlanElement(PlanElementKind Kind, string Tag, Pt P1, Pt P2,
     string? DoorType, bool Mirrored, byte[]? Image, double Width, double Height, double AngleDeg, XElement? Source = null,
     int? Color = null, double Transparency = 0);
 
-public sealed record PlanNode(string NodeId, Pt Position, double RotationRad, string Kind, XElement? Source = null, string? Text = null);
+/// <summary>Which of a plan symbol's two labels: its circuit reference ("T1") or its text (a note, e.g. "Slpk 1").</summary>
+public enum PlanLabelKind { Reference, Text }
+
+/// <param name="RefOffset">Where the reference label was dragged to, relative to the node, in millimetres (null = automatic).</param>
+/// <param name="TextOffset">The same for the text label.</param>
+public sealed record PlanNode(string NodeId, Pt Position, double RotationRad, string Kind, XElement? Source = null, string? Text = null,
+    Pt? RefOffset = null, Pt? TextOffset = null);
 
 public sealed record PlanPage(string Id, List<PlanElement> Elements, List<PlanNode> Nodes, XElement? Source = null);
 
@@ -23,6 +29,9 @@ public static class FloorPlanReader
 
     static double D(string? s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
     static Pt P(XElement? e) => e == null ? default : new Pt(D(e.Attribute("X")?.Value), D(e.Attribute("Y")?.Value));
+
+    static Pt? Offset(XElement n, string x, string y) =>
+        n.Attribute(x) is { } ax && n.Attribute(y) is { } ay ? new Pt(D(ax.Value), D(ay.Value)) : null;
 
     public static FloorPlan Read(DraadDocument doc)
     {
@@ -61,7 +70,8 @@ public static class FloorPlanReader
                 {
                     var id = n.Element("NodeId")?.Value ?? "";
                     return new PlanNode(id, P(n.Element("Position")), D(n.Element("Rotation")?.Value),
-                        kinds.TryGetValue(id, out var k) ? k : "Nota", n, texts.GetValueOrDefault(id));
+                        kinds.TryGetValue(id, out var k) ? k : "Nota", n, texts.GetValueOrDefault(id),
+                        Offset(n, "LabelRefX", "LabelRefY"), Offset(n, "LabelTextX", "LabelTextY"));
                 }).ToList();
             pages.Add(new PlanPage(pg.Attribute("Id")?.Value ?? "", elements, nodes, pg));
         }

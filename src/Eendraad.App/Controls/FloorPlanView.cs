@@ -21,6 +21,32 @@ public sealed class FloorPlanView : Control
 
     public string? SelectedNodeId { get; set; }
     public event Action<string, double, double>? NodeMoved;
+
+    // ---- symbol labels (reference "T1" and note text): drawn from the shared layout, draggable, double-click resets
+    IReadOnlyList<PlanLabel> _labels = [];
+    float _printScale = 0.05f;
+    PlanLabel? _dragLabel, _hoverLabel;
+    Pt _labelGrab, _labelDelta;
+
+    /// <summary>Labels of the page being shown (for tests and hit testing).</summary>
+    public IReadOnlyList<PlanLabel> Labels => _labels;
+
+    /// <summary>A label was dragged: the node, which label, and its new offset from the symbol in millimetres.</summary>
+    public event Action<PlanLabel, double, double>? LabelMoved;
+    public event Action<PlanLabel>? LabelReset;
+
+    public void SetLabels(IReadOnlyList<PlanLabel> labels, float printScale)
+    {
+        _labels = labels; _printScale = Math.Max(printScale, 0.001f);
+        _hoverLabel = null; _dragLabel = null;
+        InvalidateVisual();
+    }
+
+    PlanLabel? HitLabel(Point p)
+    {
+        double x = p.X / _scale, y = p.Y / _scale, pad = 2 / _scale;
+        return _labels.LastOrDefault(l => x >= l.RectMm.Left - pad && x <= l.RectMm.Right + pad && y >= l.RectMm.Top - pad && y <= l.RectMm.Bottom + pad);
+    }
     public event Action<string>? NodeSelected;
 
     public void SetPlan(FloorPlan? plan, int page)
@@ -129,6 +155,13 @@ public sealed class FloorPlanView : Control
             return;
         }
         var hit = HitNode(pt);
+        if (HitLabel(pt) is { } label)
+        {
+            if (e.ClickCount >= 2) { if (label.Manual) LabelReset?.Invoke(label); return; }
+            _dragLabel = label; _labelGrab = new Pt(pt.X / _scale, pt.Y / _scale); _labelDelta = default;
+            e.Pointer.Capture(this);
+            return;
+        }
         SelectedNodeId = hit?.NodeId;
         SelectedElement = hit == null ? HitElement(pt) : null;
         if (SelectedElement is { Kind: PlanElementKind.Figure } fg)
@@ -150,6 +183,22 @@ public sealed class FloorPlanView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         var p = e.GetPosition(this);
+        if (_dragLabel != null)
+        {
+            _labelDelta = new Pt(p.X / _scale - _labelGrab.X, p.Y / _scale - _labelGrab.Y);
+            InvalidateVisual();
+            return;
+        }
+        if (Tool == PlanTool.Select && _drag == null && _dragFig == null && _drawStart == null)
+        {
+            var over = HitLabel(p);
+            if (!ReferenceEquals(over, _hoverLabel))
+            {
+                _hoverLabel = over;
+                Cursor = over != null ? new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) : Avalonia.Input.Cursor.Default;
+                InvalidateVisual();
+            }
+        }
         if (_drawStart is { } s)
         {
             var end = Snap(p, _scale);
@@ -173,6 +222,15 @@ public sealed class FloorPlanView : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        if (_dragLabel is { } dragged)
+        {
+            var moved = _labelDelta; _dragLabel = null; _labelDelta = default;
+            e.Pointer.Capture(null);
+            InvalidateVisual();
+            if (Math.Abs(moved.X * _scale) >= 1 || Math.Abs(moved.Y * _scale) >= 1)                 // a click, not a drag
+                LabelMoved?.Invoke(dragged, dragged.DxMm + moved.X, dragged.DyMm + moved.Y);
+            return;
+        }
         if (_drawStart is { } s && _drawEnd is { } en)
         {
             _drawStart = _drawEnd = null;
@@ -276,6 +334,25 @@ public sealed class FloorPlanView : Control
             using var __ = ctx.PushTransform(m);
             ctx.DrawRectangle(Brushes.White, n.NodeId == SelectedNodeId ? sel : null, new Rect(0, 0, 24, 24));
             foreach (var geo in Geometries(n.Kind)) ctx.DrawGeometry(null, red, geo);
+        }
+
+        // labels, in millimetre space: their size is the printed size, so they grow and shrink with the plan
+        var orange = new Pen(new SolidColorBrush(Color.Parse("#e07000")), 2 / _scale);
+        foreach (var l in _labels)
+        {
+            var shift = ReferenceEquals(l, _dragLabel) ? _labelDelta : default;
+            double ox = l.Node.Position.X + l.DxMm + shift.X, oy = l.Node.Position.Y + l.DyMm + shift.Y;
+            var size = (l.Kind == PlanLabelKind.Reference ? PlanLabelLayout.RefPt : PlanLabelLayout.TextPt) / _printScale;
+            var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, size, Brushes.Black);
+            if (l.Kind == PlanLabelKind.Reference) ctx.DrawText(ft, new Point(ox, oy - ft.Baseline));
+            else
+            {
+                // vertical text reads upwards from its origin
+                using var rot = ctx.PushTransform(Matrix.CreateRotation(-Math.PI / 2) * Matrix.CreateTranslation(ox, oy));
+                ctx.DrawText(ft, new Point(0, -ft.Baseline));
+            }
+            if (ReferenceEquals(l, _hoverLabel) || ReferenceEquals(l, _dragLabel))
+                ctx.DrawRectangle(null, orange, new Rect(l.RectMm.Left + shift.X, l.RectMm.Top + shift.Y, l.RectMm.Width, l.RectMm.Height));
         }
     }
 

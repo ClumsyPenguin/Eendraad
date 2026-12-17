@@ -183,6 +183,23 @@ public sealed class DraadEditor
         }
     }
 
+    static (string X, string Y) LabelAttributes(PlanLabelKind kind) =>
+        kind == PlanLabelKind.Reference ? ("LabelRefX", "LabelRefY") : ("LabelTextX", "LabelTextY");
+
+    /// <summary>Stores where a plan label was dragged to (millimetres from its symbol).</summary>
+    public void SetPlanLabelOffset(PlanNode node, PlanLabelKind kind, double xMm, double yMm)
+    {
+        var (ax, ay) = LabelAttributes(kind);
+        Do(new SetOffsetAttributes(node.Source ?? throw new ArgumentException("No source."), F(xMm), F(yMm), ax, ay));
+    }
+
+    /// <summary>Puts a plan label back to automatic placement.</summary>
+    public void ClearPlanLabelOffset(PlanNode node, PlanLabelKind kind)
+    {
+        var (ax, ay) = LabelAttributes(kind);
+        Do(new SetOffsetAttributes(node.Source ?? throw new ArgumentException("No source."), null, null, ax, ay));
+    }
+
     public void Undo()
     {
         if (_undo.Count == 0) return;
@@ -314,10 +331,10 @@ public sealed class DraadEditor
         }
     }
 
-    sealed class SetOffsetAttributes(XElement node, string? x, string? y) : IEdit
+    sealed class SetOffsetAttributes(XElement node, string? x, string? y, string xName = "LabelX", string yName = "LabelY") : IEdit
     {
         string? _ox, _oy;
-        public void Apply() { _ox = node.Attribute("LabelX")?.Value; _oy = node.Attribute("LabelY")?.Value; node.SetAttributeValue("LabelX", x); node.SetAttributeValue("LabelY", y); }
-        public void Revert() { node.SetAttributeValue("LabelX", _ox); node.SetAttributeValue("LabelY", _oy); }
+        public void Apply() { _ox = node.Attribute(xName)?.Value; _oy = node.Attribute(yName)?.Value; node.SetAttributeValue(xName, x); node.SetAttributeValue(yName, y); }
+        public void Revert() { node.SetAttributeValue(xName, _ox); node.SetAttributeValue(yName, _oy); }
     }
 }

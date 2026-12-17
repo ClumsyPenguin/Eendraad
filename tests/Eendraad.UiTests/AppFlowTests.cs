@@ -729,4 +729,50 @@ public class AppFlowTests
         SelectNode(w, "s");                                                  // the start node has nothing to edit
         Assert.Empty(w.Find<StackPanel>("Props").Children);
     }
+
+    // ---- floor plan labels
+
+    [AvaloniaFact]
+    public void FloorPlan_LabelsAreDrawnAndCanBeDraggedAndUndone()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        var label = plan.Labels.First(l => l.Kind == PlanLabelKind.Reference);
+        Assert.False(label.Manual);
+
+        var from = new Avalonia.Point(plan.ToControl(label.RectMm.MidX, label.RectMm.MidY).X, plan.ToControl(label.RectMm.MidX, label.RectMm.MidY).Y);
+        var target = plan.ToControl(label.RectMm.MidX + 1500, label.RectMm.MidY + 800);
+        w.Drag(plan.PointIn(from, w), plan.PointIn(target, w));
+
+        var node = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0];
+        Assert.NotNull(node.RefOffset);
+        Assert.InRange(node.RefOffset!.Value.X, label.DxMm + 1300, label.DxMm + 1700);   // moved ~1500 mm right
+        Assert.Equal(node.Position, new Pt(3000, 2500));                                // the symbol stayed put
+        Assert.True(plan.Labels.First(l => l.Kind == PlanLabelKind.Reference).Manual);
+
+        w.Editor.Undo();
+        Assert.Null(FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes[0].RefOffset);
+    }
+
+    [AvaloniaFact]
+    public void FloorPlan_SavedLabelOffsetIsUsedByThePrintout()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var node = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0];
+        var auto = PlanLabelLayout.Compute(FloorPlanReader.Read(w.Editor.Document).Pages[0], AreiBuilder.Build(DiagramReader.Read(w.Editor.Document), 2), PlanRenderer.IndexById(DiagramReader.Read(w.Editor.Document)))
+            .First(l => l.Kind == PlanLabelKind.Reference);
+
+        w.Editor.SetPlanLabelOffset(node, PlanLabelKind.Reference, 900, -700);
+        var page = FloorPlanReader.Read(w.Editor.Document).Pages[0];
+        var manual = PlanLabelLayout.Compute(page, AreiBuilder.Build(DiagramReader.Read(w.Editor.Document), 2), PlanRenderer.IndexById(DiagramReader.Read(w.Editor.Document)))
+            .First(l => l.Kind == PlanLabelKind.Reference);
+        Assert.True(manual.Manual);
+        Assert.Equal(900, manual.DxMm, 3);
+        Assert.Equal(-700, manual.DyMm, 3);
+        Assert.NotEqual(auto.DxMm, manual.DxMm);
+
+        w.Editor.ClearPlanLabelOffset(page.Nodes[0], PlanLabelKind.Reference);
+        Assert.Null(FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes[0].RefOffset);
+    }
 }

@@ -15,17 +15,11 @@ public static class PlanRenderer
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, PlanPage page, AreiDocument arei, IReadOnlyDictionary<string, DiagramNode> byId)
     {
         var cx = new Ctx(regular, bold);
-        var pts = page.Elements.Where(e => e.Kind != PlanElementKind.Figure).SelectMany(e => new[] { e.P1, e.P2 })
-            .Concat(page.Elements.Where(e => e.Kind == PlanElementKind.Figure).SelectMany(e => new[]
-                { new Pt(e.P1.X - e.Width / 2, e.P1.Y - e.Height / 2), new Pt(e.P1.X + e.Width / 2, e.P1.Y + e.Height / 2) }))
-            .Concat(page.Nodes.SelectMany(n => new[] { new Pt(n.Position.X - 300, n.Position.Y - 300), new Pt(n.Position.X + 300, n.Position.Y + 300) })).ToList();
-        if (pts.Count == 0) return;
-        double x0 = pts.Min(p => p.X) - 300, y0 = pts.Min(p => p.Y) - 300, x1 = pts.Max(p => p.X) + 300, y1 = pts.Max(p => p.Y) + 300;
-        const float areaX = 30, areaY = 20, areaW = W - 60, areaH = 470;
-        var s = (float)Math.Min(areaW / (x1 - x0), areaH / (y1 - y0));
-        var offX = areaX + (areaW - (float)(x1 - x0) * s) / 2;
-        var offY = areaY + (areaH - (float)(y1 - y0) * s) / 2;
-        SKPoint P(Pt p) => new((float)((p.X - x0) * s + offX), (float)((p.Y - y0) * s + offY));
+        if (PlanGeometry.For(page) is not { } view) return;
+        double x0 = view.X0, y0 = view.Y0;
+        var s = view.Scale;
+        float offX = view.OffX, offY = view.OffY;
+        SKPoint P(Pt p) => view.ToPage(p);
 
         // --- walls, windows, doors, stairs, furniture: drawn in millimetre space
         c.Save();
@@ -106,11 +100,15 @@ public static class PlanRenderer
             c.RotateRadians((float)n.RotationRad);
             if (node != null) DrawPlanSymbol(c, cx, node);
             c.Restore();
-            if (arei.Refs.TryGetValue(n.NodeId, out var r))
-            {
-                c.DrawText($"{r.Letter}{r.Point}", at.X + 7, at.Y + 15, small, f1);
-                if (r.Label.Length > 0) VText(c, Clip(r.Label, 14), at.X - 8, at.Y - 8, cx.Font(4.8f), f1);
-            }
+        }
+
+        // labels: reference ("T1") and note text, placed by the shared layout (or where the user dragged them)
+        foreach (var l in PlanLabelLayout.Compute(page, arei, byId))
+        {
+            var at = P(l.Node.Position);
+            float x = at.X + (float)l.DxMm * s, y = at.Y + (float)l.DyMm * s;
+            if (l.Kind == PlanLabelKind.Reference) c.DrawText(l.Text, x, y, small, f1);
+            else VText(c, l.Text, x, y, cx.Font(PlanLabelLayout.TextPt), f1);
         }
     }
 

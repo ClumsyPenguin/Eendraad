@@ -33,6 +33,8 @@ public partial class PlanTab : UserControl, IZoomTab
         ToolBox.SelectionChanged += (_, _) => Plan.Tool = Enum.Parse<FloorPlanView.PlanTool>((string)ToolBox.SelectedItem!);
 
         Plan.NodeMoved += (id, x, y) => Editor?.MovePlanNode(id, x, y);
+        Plan.LabelMoved += (label, x, y) => Editor?.SetPlanLabelOffset(label.Node, label.Kind, x, y);
+        Plan.LabelReset += label => Editor?.ClearPlanLabelOffset(label.Node, label.Kind);
         Plan.FigureMoved += (f, x, y) => Editor?.MoveFigure(f, x, y);
         Plan.ElementDrawn += (kind, a, b) =>
         {
@@ -99,7 +101,15 @@ public partial class PlanTab : UserControl, IZoomTab
             PageBox.ItemsSource = Enumerable.Range(1, count).Select(i => $"Page {i}").ToList();
             PageBox.SelectedIndex = count > 0 ? 0 : -1;
         }
-        Plan.SetPlan(plan, Math.Max(0, PageBox.SelectedIndex));
+        var index = Math.Max(0, PageBox.SelectedIndex);
+        Plan.SetPlan(plan, index);
+
+        // labels come from the same layout the printout uses
+        var info = DocumentInfo.Read(editor.Document);
+        var roots = DiagramReader.Read(editor.Document);
+        if (plan.Pages.ElementAtOrDefault(index) is { } page && PlanGeometry.For(page) is { } view)
+            Plan.SetLabels(PlanLabelLayout.Compute(page, AreiBuilder.Build(roots, info.Poles), PlanRenderer.IndexById(roots)), view.Scale);
+        else Plan.SetLabels([], 0.05f);
         UpdateLabel();
     }
 
