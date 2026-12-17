@@ -10,7 +10,7 @@ public sealed class EditCommits
 {
     Action? _pending;
 
-    public void Hook(Avalonia.Controls.TextBox box, Action commit)
+    public void Hook(InputElement box, Action commit)
     {
         box.GotFocus += (_, _) => _pending = commit;
         box.LostFocus += (_, _) => { commit(); if (_pending == commit) _pending = null; };

@@ -1,0 +1,99 @@
+namespace Eendraad.Core.Model;
+
+public enum PropertyKind
+{
+    /// <summary>One of a fixed set of values defined by the file format; nothing else is offered.</summary>
+    Choice,
+    /// <summary>A suggestion list; other values may be typed.</summary>
+    Suggest,
+    /// <summary>"Ja" / "Nee".</summary>
+    Flag,
+    /// <summary>A number written as text.</summary>
+    Number,
+    /// <summary>Free text.</summary>
+    Text,
+}
+
+/// <summary>One editable property of a diagram node: which attribute, how to label it and what it can be.</summary>
+public sealed record PropertyDef(string Attribute, string Label, PropertyKind Kind, IReadOnlyList<string>? Choices = null);
+
+/// <summary>
+/// What can be edited on each kind of node, with the allowed values taken from the file format.
+/// The side panel builds its controls from this, so adding a property here is all that is needed.
+/// </summary>
+public static class PropertyCatalog
+{
+    static PropertyDef Choice(string attr, string label, params string[] values) => new(attr, label, PropertyKind.Choice, values);
+    static PropertyDef Suggest(string attr, string label, params string[] values) => new(attr, label, PropertyKind.Suggest, values);
+    static PropertyDef Flag(string attr, string label) => new(attr, label, PropertyKind.Flag);
+    static PropertyDef Text(string attr, string label) => new(attr, label, PropertyKind.Text);
+    static PropertyDef Number(string attr, string label) => new(attr, label, PropertyKind.Number);
+
+    static readonly PropertyDef Placement = Choice("PlaatsingOpLeiding", "Placement on the cable", "Haaks", "Evenwijdig");
+    static readonly PropertyDef Label = Text("Tekst", "Label");
+    static readonly PropertyDef Splash = Flag("HalfWaterdicht", "Half waterproof (adds an h)");
+
+    static readonly Dictionary<string, PropertyDef[]> ByKind = new()
+    {
+        ["Contactdoos"] =
+        [
+            Choice("Aantal", "Number of sockets", "Een", "Twee", "Drie", "Vier", "Vijf", "Zes", "Zeven", "Acht", "Negen", "Tien"),
+            Splash, Placement, Label,
+        ],
+        ["Schakelaar"] =
+        [
+            Choice("Type", "Type", "Gewoon", "Wissel", "Kruis", "DubbeleAansteking", "DubbeleWissel"),
+            Choice("AantalPolen", "Poles", "Enkelpolig", "Dubbelpolig", "Driepolig", "Vierpolig"),
+            Flag("Dimmer", "Dimmer"), Flag("Trekschakelaar", "Pull switch"), Flag("Verklikkerlamp", "Indicator lamp"),
+            Splash, Placement, Label,
+        ],
+        ["Lichtpunt"] =
+        [
+            Choice("Type", "Type", "TL", "Spot", "LED", "LEDStrip", "Signalisatielamp"),
+            Number("Aantal", "Number of lights"),
+            Flag("Wandverlichting", "Wall light"), Splash,
+            Choice("IngebouwdeSensor", "Built-in sensor", "Geen", "Infrarood"),
+            Label,
+        ],
+        ["Toestel"] =
+        [
+            Choice("Type", "Appliance", "Kookfornuis", "Microgolfoven", "ElektrischeOven", "Wasmachine", "Droogkast", "Vaatwasmachine",
+                "Koelkast", "Diepvriezer", "Ventilator", "Stoomoven", "LaadpuntAuto", "LaadpuntAuto2"),
+            Placement, Label,
+        ],
+        ["Leiding"] =
+        [
+            Suggest("GeleiderType", "Cable type", "VOB", "XVB"),
+            Suggest("AantalGeleiders", "Conductors", "2", "3", "4", "5"),
+            Suggest("GeleiderDoorsnede", "Cross-section (mm²)", "1,5", "2,5", "4", "6", "10", "16", "25", "35"),
+            Choice("Plaatsing", "Installation", "Ondergronds", "Luchtleiding", "InWand", "OpWand"),
+            Flag("InBuis", "In conduit"), Flag("Beschermingsgeleider", "Protective conductor"), Flag("Nulgeleider", "Neutral conductor"),
+        ],
+        ["AutomatischeSchakelaar"] =
+        [
+            Text("NaamKring", "Circuit name"),
+            Suggest("NominaleStroomsterkte", "Rating (A)", "6", "10", "16", "20", "25", "32", "40", "50", "63"),
+            Suggest("Uitschakelcurve", "Curve", "B", "C", "D"),
+            Suggest("Kortsluitstroom", "Breaking capacity (A)", "3000", "4500", "6000", "10000"),
+            Suggest("VerliesStroomsterkte", "Differential (mA)", "10", "30", "100", "300", "500"),
+            Suggest("VerliesstroomschakelaarType", "Differential type", "Type A", "Type AC", "Type B", "Type F"),
+            Text("VasteLetter", "Fixed letter"),
+            Flag("StartNieuwePagina", "Start a new page"),
+        ],
+        ["DomoticaModule"] =
+        [
+            Choice("SymboolIngang", "Input symbol", "Geen", "AC", "DC"),
+            Choice("SymboolUitgangen", "Output symbol", "Geen", "AC", "DC"),
+            Label,
+        ],
+        ["StartNode"] = [],
+        ["Nota"] = [Text("Tekst", "Text"), Suggest("TekstGrootte", "Text size", "3", "4", "5", "6")],
+    };
+
+    /// <summary>Attributes that are layout bookkeeping and not worth showing.</summary>
+    public static readonly IReadOnlySet<string> Hidden = new HashSet<string> { "Id", "Width", "Height", "LabelX", "LabelY" };
+
+    /// <summary>The editable properties of a kind (a plain label for kinds without a specific list).</summary>
+    public static IReadOnlyList<PropertyDef> For(string kind) =>
+        ByKind.TryGetValue(kind, out var defs) ? defs : [Label];
+}

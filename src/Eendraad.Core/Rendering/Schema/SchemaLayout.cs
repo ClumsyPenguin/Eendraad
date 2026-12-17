@@ -63,7 +63,7 @@ public static class SchemaLayout
         string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
         return n.Kind switch
         {
-            "Contactdoos" => 15 + (A("Aantal") switch { "Twee" => 1, "Drie" => 2, "Vier" => 3, _ => 0 }) * 5.5f,
+            "Contactdoos" => 15 + (SocketCount(n) - 1) * 5.5f,
             "Schakelaar" => 24,
             "Lichtpunt" => A("Type") == "TL" ? 38 : 26,
             "Toestel" => KnownAppliance(n) ? 40 : 32,

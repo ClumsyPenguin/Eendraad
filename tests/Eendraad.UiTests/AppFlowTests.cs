@@ -293,6 +293,11 @@ public class AppFlowTests
             w.SelectTab(tab);
             File.Copy(w.Screenshot("doc-" + name), Path.Combine(target, name + ".png"), overwrite: true);
         }
+
+        // the property panel with a socket selected
+        w.SelectTab("Diagram");
+        SelectNode(w, "c1");
+        File.Copy(w.Screenshot("doc-properties"), Path.Combine(target, "properties.png"), overwrite: true);
     }
 
     [AvaloniaFact]
@@ -631,5 +636,97 @@ public class AppFlowTests
         w.Drag(from, new Point(from.X + 20 * z, from.Y));                 // 20 page points, whatever the zoom
         var after = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
         Assert.Equal(label.Rect.MidX + 20, after.Rect.MidX, 1);
+    }
+
+    // ---- property editors built from the catalog
+
+    static void SelectNode(MainWindow w, string id)
+    {
+        var view = w.Find<DiagramView>("View");
+        w.Click(view.PointIn(view.PointOfNode(id)!.Value, w));
+    }
+
+    static void Choose(ComboBox box, string display)
+    {
+        box.SelectedItem = box.Items.Cast<object>().First(i => i.ToString() == display);
+        Ui.Settle();
+    }
+
+    [AvaloniaFact]
+    public void SocketCountIsADropdownThatShowsTheCurrentValueAndEditsIt()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        SelectNode(w, "c1");
+        var box = w.Find<ComboBox>("Prop_Aantal");
+        Assert.Equal("Twee", box.SelectedItem!.ToString());                  // the document says Twee
+        Assert.Contains("Tien", box.Items.Cast<object>().Select(i => i.ToString()));
+        Assert.Contains("(default)", box.Items.Cast<object>().Select(i => i.ToString()));
+
+        Choose(box, "Drie");
+        Assert.Equal("Drie", w.Editor!.Find("c1")!.Attribute("Aantal")!.Value);
+
+        Choose(w.Find<ComboBox>("Prop_Aantal"), "(default)");                // "(default)" removes the attribute
+        Assert.Null(w.Editor.Find("c1")!.Attribute("Aantal"));
+
+        w.Editor.Undo();
+        Assert.Equal("Drie", w.Editor.Find("c1")!.Attribute("Aantal")!.Value);
+    }
+
+    [AvaloniaFact]
+    public void YesNoPropertiesAreCheckboxes()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        SelectNode(w, "c1");
+        var box = w.Find<CheckBox>("Prop_HalfWaterdicht");
+        Assert.False(box.IsChecked);
+        box.IsChecked = true; Ui.Settle();
+        Assert.Equal("Ja", w.Editor!.Find("c1")!.Attribute("HalfWaterdicht")!.Value);
+        w.Find<CheckBox>("Prop_HalfWaterdicht").IsChecked = false; Ui.Settle();
+        Assert.Equal("Nee", w.Editor.Find("c1")!.Attribute("HalfWaterdicht")!.Value);
+    }
+
+    [AvaloniaFact]
+    public void RatingOffersCommonValuesAndAcceptsOthers()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        SelectNode(w, "b1");
+        var rating = w.Find<ComboBox>("Prop_NominaleStroomsterkte");
+        Assert.True(rating.IsEditable);
+        Assert.Contains("32", rating.Items.Cast<object>().Select(i => i.ToString()));
+
+        Choose(rating, "32");
+        Assert.Equal("32", w.Editor!.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+
+        // a value that is not in the list can be typed and is kept
+        var again = w.Find<ComboBox>("Prop_NominaleStroomsterkte");
+        w.Click(again); again.Text = "13";
+        w.Click(w.Find<TextBlock>("SelTitle"));
+        Assert.Equal("13", w.Editor.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
+    }
+
+    [AvaloniaFact]
+    public void ValuesTheProgramDoesNotKnowAreShownAndNeverDropped()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"mystery-{Guid.NewGuid():N}.draad");
+        File.WriteAllText(path, Ui.SampleXml.Replace("<Contactdoos Id=\"c1\" Aantal=\"Twee\"/>", "<Contactdoos Id=\"c1\" Aantal=\"Twee\" PlaatsingOpLeiding=\"Mysterieus\" Extra=\"x\"/>"));
+        var w = Ui.OpenApp(path);
+        SelectNode(w, "c1");
+
+        Assert.Equal("Mysterieus", w.Find<ComboBox>("Prop_PlaatsingOpLeiding").SelectedItem!.ToString());   // shown as is
+        Choose(w.Find<ComboBox>("Prop_Aantal"), "Drie");                                                    // editing something else ...
+        Assert.Equal("Mysterieus", w.Editor!.Find("c1")!.Attribute("PlaatsingOpLeiding")!.Value);           // ... leaves it alone
+
+        // an attribute from another tool is still editable as text
+        Assert.Equal("x", w.Find<TextBox>("Prop_Extra").Text);
+    }
+
+    [AvaloniaFact]
+    public void NodesWithoutSpecificPropertiesStillOfferALabel()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        SelectNode(w, "v");                                                  // a distribution board
+        Assert.NotNull(w.Find<TextBox>("Prop_Tekst"));
+        SelectNode(w, "s");                                                  // the start node has nothing to edit
+        Assert.Empty(w.Find<StackPanel>("Props").Children);
     }
 }

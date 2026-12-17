@@ -82,18 +82,26 @@ public partial class NodePanel : UserControl
         DeleteButton.IsEnabled = node != null && node.Kind != "StartNode";
         if (node == null) { SelTitle.Text = "No selection"; return; }
         SelTitle.Text = node.DisplayName;
-        foreach (var (key, val) in node.Attributes.Where(a => a.Key != "Id"))
+        var nodeId = node.Id;
+        var defs = PropertyCatalog.For(node.Kind);
+        foreach (var def in defs)
         {
-            var box = new TextBox { Text = val };
-            var nodeId = node.Id;
-            void Commit()
-            {
-                // Compare with the document's current value so repeated commits never add duplicate undo steps.
-                if (Editor?.Find(nodeId) is { } el && box.Text != (el.Attribute(key)?.Value ?? ""))
-                    Editor.SetAttribute(nodeId, key, box.Text);
-            }
-            _commits.Hook(box, Commit);
-            Row(key, box);
+            var attribute = def.Attribute;
+            Props.Children.Add(PropertyEditors.Create(def,
+                read: () => Editor?.Find(nodeId)?.Attribute(attribute)?.Value,
+                write: value => Editor?.SetAttribute(nodeId, attribute, value),
+                _commits));
+        }
+
+        // Anything else the node carries (attributes from other tools) stays editable as plain text.
+        var known = defs.Select(d => d.Attribute).ToHashSet();
+        foreach (var (key, _) in node.Attributes.Where(a => !known.Contains(a.Key) && !PropertyCatalog.Hidden.Contains(a.Key)))
+        {
+            var other = new PropertyDef(key, key, PropertyKind.Text);
+            Props.Children.Add(PropertyEditors.Create(other,
+                read: () => Editor?.Find(nodeId)?.Attribute(key)?.Value,
+                write: value => Editor?.SetAttribute(nodeId, key, value),
+                _commits));
         }
     }
 

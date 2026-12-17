@@ -10,6 +10,12 @@ namespace Eendraad.Core.Rendering;
 /// <summary>Drawing of single items (sockets, switches, lights, appliances) for the schema and the situation plan.</summary>
 internal static class ItemSymbols
 {
+    /// <summary>How many sockets a Contactdoos stands for (the format counts "Een" ... "Tien").</summary>
+    internal static int SocketCount(DiagramNode n) => n.Attributes.GetValueOrDefault("Aantal") switch
+    {
+        "Twee" => 2, "Drie" => 3, "Vier" => 4, "Vijf" => 5, "Zes" => 6, "Zeven" => 7, "Acht" => 8, "Negen" => 9, "Tien" => 10, _ => 1,
+    };
+
     internal static bool KnownAppliance(DiagramNode n)
     {
         var t = n.Attributes.TryGetValue("Type", out var v) ? v : "";
@@ -28,7 +34,7 @@ internal static class ItemSymbols
             {
                 // Geometry after Stein Heselmans' openscad-AREI (MIT): wire -> earthing bar, half-ring opening away
                 // from the wire, short child-protection ticks at the open ends. Several sockets repeat the unit.
-                var count = A("Aantal") switch { "Twee" => 2, "Drie" => 3, "Vier" => 4, _ => 1 };
+                var count = SocketCount(n);
                 const float r = 5.5f, bar = 5.8f, tickFrom = 5.2f, tickTo = 7.1f, pitch = 5.5f;
                 if (!plan) c.DrawLine(x, y, x + 3, y, s);
                 for (var i = 0; i < count; i++)
@@ -49,10 +55,33 @@ internal static class ItemSymbols
                 c.DrawCircle(x + 8.5f, y, 2.6f, white); c.DrawCircle(x + 8.5f, y, 2.6f, s);
                 c.DrawLine(x + 10.1f, y - 2f, x + 16, y - 11, s);
                 c.DrawLine(x + 16, y - 11, x + 21, y - 9.5f, s);
-                if (A("Type") == "Wissel")
+                var type = A("Type");
+                // Two-way (and the crossing/double variants) add legs: down-left for a two-way, plus mirrored legs for a cross.
+                if (type is "Wissel" or "DubbeleWissel" or "Kruis")
                 {
                     c.DrawLine(x + 6.9f, y + 2f, x + 1.5f, y + 10.5f, s);
                     c.DrawLine(x + 1.5f, y + 10.5f, x - 3.5f, y + 10.5f, s);
+                }
+                if (type == "Kruis")
+                {
+                    // the other two legs of a four-way switch: up-left and down-right
+                    c.DrawLine(x + 6.9f, y - 2f, x + 1.5f, y - 10.5f, s);
+                    c.DrawLine(x + 1.5f, y - 10.5f, x - 3.5f, y - 10.5f, s);
+                    c.DrawLine(x + 10.1f, y + 2f, x + 15.5f, y + 10.5f, s);
+                    c.DrawLine(x + 15.5f, y + 10.5f, x + 20.5f, y + 9f, s);
+                }
+                if (type is "DubbeleAansteking" or "DubbeleWissel")
+                {
+                    // a second, parallel contact
+                    c.DrawLine(x + 11.6f, y - 0.5f, x + 17.5f, y - 9.5f, s);
+                    c.DrawLine(x + 17.5f, y - 9.5f, x + 22.5f, y - 8f, s);
+                }
+                // Poles beyond one are shown as short ticks across the contact.
+                var ticks = A("AantalPolen") switch { "Dubbelpolig" => 2, "Driepolig" => 3, "Vierpolig" => 4, _ => 0 };
+                for (var k = 0; k < ticks; k++)
+                {
+                    float t = 0.45f + k * 0.14f, px = x + 10.1f + 5.9f * t, py = y - 2f - 9f * t;
+                    c.DrawLine(px - 1.8f, py - 1.5f, px + 1.8f, py + 1.5f, s);
                 }
                 if (A("Dimmer") == "Ja")
                 {
