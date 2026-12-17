@@ -150,6 +150,39 @@ public sealed class DraadEditor
         Do(new RemoveNode(page.Source ?? throw new ArgumentException("No source.")));
     }
 
+    /// <summary>
+    /// Stores where a label has been dragged to. With a note the offset goes into the note's Position (the place
+    /// other tools also read it from); a node's own text keeps it in LabelX/LabelY attributes on the node.
+    /// </summary>
+    public void SetLabelOffset(string nodeId, string noteId, double x, double y)
+    {
+        if (noteId.Length > 0)
+        {
+            var note = Find(noteId) ?? throw new KeyNotFoundException(noteId);
+            Do(new SetNotePosition(note, x, y));
+        }
+        else
+        {
+            var node = Find(nodeId) ?? throw new KeyNotFoundException(nodeId);
+            Do(new SetOffsetAttributes(node, F(x), F(y)));
+        }
+    }
+
+    /// <summary>Removes a dragged position so the label goes back to automatic placement.</summary>
+    public void ClearLabelOffset(string nodeId, string noteId)
+    {
+        if (noteId.Length > 0)
+        {
+            var note = Find(noteId) ?? throw new KeyNotFoundException(noteId);
+            Do(new SetNotePosition(note, null, null));
+        }
+        else
+        {
+            var node = Find(nodeId) ?? throw new KeyNotFoundException(nodeId);
+            Do(new SetOffsetAttributes(node, null, null));
+        }
+    }
+
     public void Undo()
     {
         if (_undo.Count == 0) return;
@@ -257,5 +290,34 @@ public sealed class DraadEditor
             if (el == null) return;
             if (attr != null) el.SetAttributeValue(attr, _had ? _old : null); else el.Value = _old ?? "";
         }
+    }
+
+    sealed class SetNotePosition(XElement note, double? x, double? y) : IEdit
+    {
+        XElement? _old; XElement? _new;
+        static string Fmt(double v) => v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
+        public void Apply()
+        {
+            _old = note.Element("Position");
+            _old?.Remove();
+            if (x is { } px && y is { } py)
+            {
+                _new = new XElement("Position", new XAttribute("X", Fmt(px)), new XAttribute("Y", Fmt(py)));
+                // Position follows the note's other child elements, as in documents written by other tools.
+                note.Add(_new);
+            }
+        }
+        public void Revert()
+        {
+            _new?.Remove(); _new = null;
+            if (_old != null) note.Add(_old);
+        }
+    }
+
+    sealed class SetOffsetAttributes(XElement node, string? x, string? y) : IEdit
+    {
+        string? _ox, _oy;
+        public void Apply() { _ox = node.Attribute("LabelX")?.Value; _oy = node.Attribute("LabelY")?.Value; node.SetAttributeValue("LabelX", x); node.SetAttributeValue("LabelY", y); }
+        public void Revert() { node.SetAttributeValue("LabelX", _ox); node.SetAttributeValue("LabelY", _oy); }
     }
 }

@@ -14,6 +14,9 @@ It is not affiliated with the makers of any compatible software.
 ## Features
 - **Schema:** AREI-style eendraadschema: a busbar per differential, lettered circuits with breaker rating,
   cable type, numbered points, symbols and room labels, plus a frame and title block (preview tab = the printed page).
+- **Labels:** placed automatically around the symbols so they do not overlap them, the wires, the circuit names or each
+  other. In the Schema tab, drag a label to move it (the position is saved in the document, in the note's `Position`
+  where there is one) and double-click it to go back to automatic placement.
 - **Diagram:** tree layout of the single-line diagram, 40 original symbols, zoom, select,
   edit properties, add and delete nodes.
 - **Floor plan:** walls, windows, doors (left/right/opening, mirrored), stairs, furniture images,
@@ -21,6 +24,7 @@ It is not affiliated with the makers of any compatible software.
 - **Document:** installer, client, site, inspection body, paper size (A4/A3), circuit-list sorting.
 - **Favorites, copy/paste, recent files, checks:** reusable circuit fragments, copy and paste of diagram parts, and a Checks tab with
   drafting hints (cable section vs breaker, missing differential, missing identification). The hints are not a compliance verdict.
+- **Zoom** on every tab (buttons, Ctrl/Cmd + wheel, pinch, Ctrl/Cmd + / − / 0), **Save as**, and a prompt before unsaved changes are lost.
 - **Undo/redo** for every edit; saving keeps a `.bak` of the original and preserves XML it does not understand.
 - **Export:** PDF in the layout of a keuring document (schema pages, situation plans labelled with circuit
   letter and point number, circuit list, parts list; A4 or A3),

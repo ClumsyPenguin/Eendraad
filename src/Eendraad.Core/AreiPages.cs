@@ -76,6 +76,7 @@ public static class AreiPages
     /// <summary>One schema page: one or more boards side by side.</summary>
     public sealed record SchemaPage(List<SchemaBlock> Blocks);
 
+    const float PageMargin = 14;
     const float BlockLead = 16, BlockGap = 56, FeederMinWidth = 215;
 
     public static List<SchemaPage> PlanSchemaPages(AreiDocument doc)
@@ -148,7 +149,15 @@ public static class AreiPages
     }
 
     /// <summary>A label as placed on the page, for hit testing and dragging.</summary>
-    public sealed record LabelBox(string NodeId, string Text, SKRect Rect, bool Manual);
+    public sealed record LabelBox(string NodeId, string NoteId, string Text, SKRect Rect, bool Manual, float AnchorX, float AnchorY)
+    {
+        /// <summary>The offset (in the document's label units) that would put this label's centre where the rectangle is now.</summary>
+        public (double X, double Y) ToOffset(SKRect rect) =>
+            ((rect.MidX - AnchorX) / XUnit, (rect.Bottom - 2 - AnchorY - 2.3) / YUnit);
+    }
+
+    /// <summary>Points per label-offset unit, calibrated on real documents.</summary>
+    public const float XUnit = 1.4f, YUnit = 2.1f;
 
     /// <summary>Rectangles already taken on the page (symbols, wires, names, earlier labels).</summary>
     sealed class Occupancy
@@ -240,14 +249,22 @@ public static class AreiPages
                     {
                         var y = BusY - firstY - (p.Number - 1) * step;
                         occ.Add(new SKRect(x - 16, y - 4, x - 3, y + 4));                          // point number
+                        if (p.Items.All(i => i.Node.Kind == "Nota") && p.Label.Length > 0)         // a bare note beside the point
+                            occ.Add(new SKRect(x + 5, y - 12, x + 7 + font.MeasureText(Clip(p.Label, 24)) * 0.93f, y + 3));
                         float ix = x;
                         foreach (var item in p.Items)
                         {
                             var inside = item.Node.Kind == "Toestel" && !KnownAppliance(item.Node) && item.Label.Length > 0;
                             var start = ix;
                             ix = DrawItem(scratch, cx, item.Node, ix, y, inside ? item.Label : null);
-                            var half = item.Node.Kind == "Toestel" ? 12f : 10f;
-                            if (item.Node.Kind != "Nota") occ.Add(new SKRect(start, y - half, Math.Max(ix, start + 4), y + half));
+                            var half = item.Node.Kind switch
+                            {
+                                "Toestel" => 12f, "Schakelaar" => 11f, "Contactdoos" => 7.5f, "Motor" => 7.5f,
+                                "Lichtpunt" => item.Node.Attributes.GetValueOrDefault("Wandverlichting") == "Ja" ? 10f : 7f,
+                                _ => 8f,
+                            };
+                            var hasCount = item.Node.Kind == "Lichtpunt" && int.TryParse(item.Node.Attributes.GetValueOrDefault("Aantal"), out var q) && q > 1;
+                            if (item.Node.Kind != "Nota") occ.Add(new SKRect(start, y - (hasCount ? 15f : half), Math.Max(ix, start + 4), y + half));
                         }
                     }
                 }
@@ -274,19 +291,23 @@ public static class AreiPages
     /// Chooses where a (possibly multi-line) label goes: the first candidate that is free, otherwise the least overlapping.
     /// Candidates are (x, baseline, stackDown). Returns the chosen index, the rectangle, and registers it.
     /// </summary>
-    static (int Index, SKRect Rect) PlaceLabel(string[] lines, SKFont font, IReadOnlyList<(float X, float BaseY, bool Down)> candidates)
+    static (int Index, SKRect Rect) PlaceLabel(string[] lines, SKFont font, IReadOnlyList<(float X, float BaseY, bool Down)> candidates, float lineX)
     {
         float w = lines.Max(l => font.MeasureText(l));
         SKRect RectOf((float X, float BaseY, bool Down) cnd) => cnd.Down
             ? new SKRect(cnd.X - 0.5f, cnd.BaseY - 7, cnd.X + w + 0.5f, cnd.BaseY + (lines.Length - 1) * 8 + 2)
             : new SKRect(cnd.X - 0.5f, cnd.BaseY - (lines.Length - 1) * 8 - 7, cnd.X + w + 0.5f, cnd.BaseY + 2);
 
-        var best = 0; var bestOverlap = float.MaxValue;
+        // Score = overlapped area + a small preference for earlier candidates; left-hand spots (which can look like
+        // they belong to the neighbouring circuit) cost extra. A tiny overlap at a preferred spot beats a clean left one.
+        var best = 0; var bestScore = float.MaxValue;
         for (var i = 0; i < candidates.Count; i++)
         {
-            var overlap = _occ?.Overlap(RectOf(candidates[i])) ?? 0;
-            if (overlap < bestOverlap) { best = i; bestOverlap = overlap; }
-            if (overlap <= 0.01f) break;                         // first free spot wins: earlier candidates are preferred
+            var r = RectOf(candidates[i]);
+            var score = (_occ?.Overlap(r) ?? 0) + 6f * i + (candidates[i].X < lineX - 10 ? 40f : 0f);
+            // A label must stay inside the frame; sticking out is worse than touching a symbol.
+            if (r.Left < PageMargin || r.Right > W - PageMargin || r.Top < PageMargin || r.Bottom > H - PageMargin) score += 1e6f;
+            if (score < bestScore) { best = i; bestScore = score; }
         }
         var rect = RectOf(candidates[best]);
         _occ?.Add(rect);
@@ -419,11 +440,11 @@ public static class AreiPages
                 float tx, baseY; bool down = false, center = false;
                 if (manual)
                 {
-                    center = true; tx = (start + ix) / 2 + (float)item.NoteX!.Value * 1.4f; baseY = y + (float)item.NoteY!.Value * 2.1f + 2.3f;
+                    center = true; tx = (start + ix) / 2 + (float)item.NoteX!.Value * XUnit; baseY = y + (float)item.NoteY!.Value * YUnit + 2.3f;
                     float w = labelLines.Max(l => lab.MeasureText(l));
                     var r = new SKRect(tx - w / 2 - 0.5f, baseY - (labelLines.Length - 1) * 8 - 7, tx + w / 2 + 0.5f, baseY + 2);
                     _occ?.Add(r);
-                    _labelsOut?.Add(new LabelBox(item.Node.Id, item.Label, r, true));
+                    _labelsOut?.Add(new LabelBox(item.Node.Id, item.NoteId, item.Label, r, true, (start + ix) / 2, y));
                 }
                 else
                 {
@@ -435,9 +456,9 @@ public static class AreiPages
                         "Toestel" => new (float, float, bool)[] { (start + 14, y - 14, false), (start + 14, y + 21, true), (ix + 2, y - 4, false), (leftX, y + 2, false) },
                         _ => new (float, float, bool)[] { (ix + 2, y - 8, false), (ix + 2, y + 14, true), (start, y - 16, false), (start, y + 22, true), (ix + 2, y + 2, false), (leftX, y + 2, false), (leftX, y - 9, false) },
                     };
-                    var (idx, rect) = PlaceLabel(labelLines, lab, cands);
+                    var (idx, rect) = PlaceLabel(labelLines, lab, cands, x);
                     (tx, baseY, down) = cands[idx];
-                    _labelsOut?.Add(new LabelBox(item.Node.Id, item.Label, rect, false));
+                    _labelsOut?.Add(new LabelBox(item.Node.Id, item.NoteId, item.Label, rect, false, (start + ix) / 2, y));
                 }
                 for (var li = 0; li < labelLines.Length; li++)
                 {

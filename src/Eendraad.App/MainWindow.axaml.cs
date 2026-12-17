@@ -108,6 +108,7 @@ public partial class MainWindow : Window
         };
         RefreshRecent();
         WireZoom();
+        WireLabelDragging();
         NewButton.Click += async (_, _) => { if (await ConfirmCanLeaveAsync()) LoadDocument(DraadDocument.CreateNew(), null); };
         AddPageButton.Click += (_, _) => _editor?.AddPlanPage();
         DelPageButton.Click += (_, _) =>
@@ -304,6 +305,77 @@ public partial class MainWindow : Window
 
     double _schemaZoom;          // 0 = fit to the window width
 
+    List<AreiPages.LabelBox> _schemaLabels = [];
+    AreiPages.LabelBox? _dragLabel;
+    Point _dragFrom;
+    readonly Border _ghost = new()
+    {
+        BorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#e07000")),
+        BorderThickness = new Thickness(1.5),
+        Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(40, 224, 112, 0)),
+        IsVisible = false,
+    };
+
+    /// <summary>Labels of the schema page being shown, in page points (for tests and dragging).</summary>
+    public IReadOnlyList<AreiPages.LabelBox> SchemaLabels => _schemaLabels;
+
+    AreiPages.LabelBox? LabelAt(Point pagePoint) =>
+        _schemaLabels.LastOrDefault(l => new Avalonia.Rect(l.Rect.Left - 2, l.Rect.Top - 2, l.Rect.Width + 4, l.Rect.Height + 4).Contains(pagePoint));
+
+    void ShowGhost(SkiaSharp.SKRect rect, double dx = 0, double dy = 0)
+    {
+        var z = SchemaZoom;
+        _ghost.Width = rect.Width * z; _ghost.Height = rect.Height * z;
+        Canvas.SetLeft(_ghost, (rect.Left + dx) * z); Canvas.SetTop(_ghost, (rect.Top + dy) * z);
+        _ghost.IsVisible = true;
+    }
+
+    void WireLabelDragging()
+    {
+        SchemaOverlay.Children.Add(_ghost);
+        SchemaImage.PointerMoved += (_, e) =>
+        {
+            var p = e.GetPosition(SchemaImage) / SchemaZoom;
+            if (_dragLabel is { } drag)
+            {
+                var d = p - _dragFrom;
+                ShowGhost(drag.Rect, d.X, d.Y);
+                return;
+            }
+            var hit = LabelAt(p);
+            SchemaImage.Cursor = hit != null ? new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) : Avalonia.Input.Cursor.Default;
+            if (hit != null) ShowGhost(hit.Rect); else _ghost.IsVisible = false;
+        };
+        SchemaImage.PointerPressed += (_, e) =>
+        {
+            if (_editor == null) return;
+            var hit = LabelAt(e.GetPosition(SchemaImage) / SchemaZoom);
+            if (hit == null) return;
+            if (e.ClickCount >= 2)
+            {
+                if (hit.Manual) _editor.ClearLabelOffset(hit.NodeId, hit.NoteId);   // back to automatic placement
+                e.Handled = true;
+                return;
+            }
+            _dragLabel = hit;
+            _dragFrom = e.GetPosition(SchemaImage) / SchemaZoom;
+            e.Pointer.Capture(SchemaImage);
+            e.Handled = true;
+        };
+        SchemaImage.PointerReleased += (_, e) =>
+        {
+            if (_dragLabel is not { } drag) return;
+            _dragLabel = null;
+            e.Pointer.Capture(null);
+            _ghost.IsVisible = false;
+            var d = e.GetPosition(SchemaImage) / SchemaZoom - _dragFrom;
+            if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) return;                       // a click, not a drag
+            var moved = new SkiaSharp.SKRect(drag.Rect.Left + (float)d.X, drag.Rect.Top + (float)d.Y, drag.Rect.Right + (float)d.X, drag.Rect.Bottom + (float)d.Y);
+            var (nx, ny) = drag.ToOffset(moved);
+            _editor?.SetLabelOffset(drag.NodeId, drag.NoteId, nx, ny);
+        };
+    }
+
     /// <summary>Effective zoom of the schema preview (1 = one device pixel per point of the page).</summary>
     public double SchemaZoom
     {
@@ -389,7 +461,7 @@ public partial class MainWindow : Window
     void RenderSchema()
     {
         var i = SchemaPageBox.SelectedIndex;
-        if (_buildingDoc || i < 0 || i >= _schemaPages.Count) { SchemaImage.Source = null; return; }
+        if (_buildingDoc || i < 0 || i >= _schemaPages.Count) { SchemaImage.Source = null; _schemaLabels = []; return; }
         try
         {
             var z = SchemaZoom;
@@ -398,6 +470,8 @@ public partial class MainWindow : Window
             SchemaImage.Source = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(png));
             SchemaImage.Width = AreiPages.W * z;
             SchemaImage.Height = AreiPages.H * z;
+            _schemaLabels = PdfExport.LabelBoxes(_schemaPages[i]);
+            _ghost.IsVisible = false;
             UpdateZoomLabels();
         }
         catch (Exception ex) { Status.Text = "Preview failed: " + ex.Message; }

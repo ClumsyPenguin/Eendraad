@@ -5,7 +5,7 @@ namespace Eendraad.Core;
 public static class PdfExport
 {
     /// <summary>One page of the document: its type (for the title block) and how to draw its content.</summary>
-    public sealed record PageSpec(string Type, Action<SKCanvas> Draw);
+    public sealed record PageSpec(string Type, Action<SKCanvas> Draw, AreiPages.SchemaPage? Schema = null);
 
     static (SKTypeface Regular, SKTypeface Bold) Fonts() =>
         (SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default,
@@ -19,7 +19,7 @@ public static class PdfExport
         var byId = AreiPages.IndexById(roots);
         var pages = new List<PageSpec>();
         foreach (var sp in AreiPages.PlanSchemaPages(arei))
-            pages.Add(new("Eendraadschema", c => AreiPages.DrawSchemaPage(c, regular, bold, sp)));
+            pages.Add(new("Eendraadschema", c => AreiPages.DrawSchemaPage(c, regular, bold, sp), sp));
         if (plan != null)
             foreach (var pg in plan.Pages.Where(AreiPages.PlanHasContent))
             {
@@ -38,6 +38,18 @@ public static class PdfExport
             pages.Add(new("Materiaallijst", c => AreiPages.DrawParts(c, regular, bold, parts, idx, info?.SymbolsInParts ?? true)));
         }
         return pages;
+    }
+
+    /// <summary>Where the labels of a schema page end up (empty for other page types); used for hit testing and dragging.</summary>
+    public static List<AreiPages.LabelBox> LabelBoxes(PageSpec page)
+    {
+        var boxes = new List<AreiPages.LabelBox>();
+        if (page.Schema == null) return boxes;
+        var (regular, bold) = Fonts();
+        using var bmp = new SKBitmap(8, 8);
+        using var canvas = new SKCanvas(bmp);
+        AreiPages.DrawSchemaPage(canvas, regular, bold, page.Schema, boxes);
+        return boxes;
     }
 
     /// <summary>Draws a finished page (content, frame and title block) onto a canvas in A4-landscape points.</summary>

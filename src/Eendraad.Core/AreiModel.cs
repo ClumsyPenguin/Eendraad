@@ -1,7 +1,8 @@
 namespace Eendraad.Core;
 
 /// <summary>One item on a circuit row, e.g. a switch, a socket or a light, with a label.</summary>
-public sealed record AreiItem(DiagramNode Node, string Label, double? NoteX = null, double? NoteY = null);
+/// <param name="NoteId">Id of the note carrying the label, or "" when the label is the node's own text.</param>
+public sealed record AreiItem(DiagramNode Node, string Label, double? NoteX = null, double? NoteY = null, string NoteId = "");
 
 /// <summary>A numbered point on a circuit: a chain of items drawn left to right. Number 0 = unnumbered.</summary>
 public sealed record AreiPoint(int Number, List<AreiItem> Items, string Label);
@@ -143,6 +144,9 @@ public static class AreiBuilder
         return doc;
     }
 
+    static double? NodeOffset(DiagramNode n, string attribute) =>
+        n.Attributes.TryGetValue(attribute, out var v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null;
+
     static string NoteText(DiagramNode n)
     {
         var note = n.Satellites.Concat(n.Children).FirstOrDefault(x => x.Kind == "Nota");
@@ -198,7 +202,9 @@ public static class AreiBuilder
                 if (A(n, "HalfWaterdicht") == "Ja" && n.Kind is "Contactdoos" or "Lichtpunt" or "Toestel")
                     text = text.Length > 0 ? text + ", h" : "h";
                 if (text.Length > 0) label = text;
-                items.Add(new AreiItem(n, text, note?.PosX, note?.PosY));
+                // Offset of a dragged label: stored on the note when there is one, otherwise on the node itself.
+                double? ox = note?.PosX ?? NodeOffset(n, "LabelX"), oy = note?.PosY ?? NodeOffset(n, "LabelY");
+                items.Add(new AreiItem(n, text, ox, oy, note?.Id ?? ""));
             }
             pointNo++;
             c.Points.Add(new AreiPoint(pointNo, items, label));

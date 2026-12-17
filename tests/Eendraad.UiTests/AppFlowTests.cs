@@ -285,6 +285,12 @@ public class AppFlowTests
         var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
         foreach (var (tab, name) in new[] { ("Schema", "schema"), ("Diagram", "diagram"), ("Floor plan", "floor-plan"), ("Checks", "checks") })
         {
+            if (tab == "Schema")
+            {
+                // show the label hover highlight in the documentation image
+                var l = w.SchemaLabels.First(x => x.NodeId == "c1");
+                w.MouseMove(PagePoint(w, l.Rect.MidX, l.Rect.MidY));
+            }
             w.SelectTab(tab);
             File.Copy(w.Screenshot("doc-" + name), Path.Combine(target, name + ".png"), overwrite: true);
         }
@@ -520,5 +526,111 @@ public class AppFlowTests
 
         dlg.Click(dlg.Descendants<Button>().Single(b => (string?)b.Content == button));
         Assert.Equal(expected, await result);
+    }
+
+    // ---- dragging labels on the schema preview
+
+    static Point PagePoint(MainWindow w, float pageX, float pageY)
+    {
+        var z = w.SchemaZoom;
+        return w.Find<Image>("SchemaImage").PointIn(new Point(pageX * z, pageY * z), w);
+    }
+
+    const string OwnTextXml = """
+        <Document><RootNodes><StartNode Id="s"><Children>
+        <AutomatischeSchakelaar Id="b" NaamKring="K" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
+          <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children><Contactdoos Id="own" Tekst="Zolder"/></Children></Leiding>
+        </Children></AutomatischeSchakelaar></Children></StartNode></RootNodes><Grondplan><Pages><GrondplanPage Id="p"/></Pages></Grondplan></Document>
+        """;
+
+    [AvaloniaFact]
+    public void DraggingANoteLabelStoresItsPositionAndUndoPutsItBack()
+    {
+        var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
+        var before = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        Assert.False(before.Manual);
+        Assert.Equal("n1", before.NoteId);
+
+        var from = PagePoint(w, before.Rect.MidX, before.Rect.MidY);
+        var z = w.SchemaZoom;
+        w.Drag(from, new Point(from.X + 20 * z, from.Y - 15 * z));        // 20 pt right, 15 pt up
+
+        var pos = w.Editor!.Find("n1")!.Element("Position");
+        Assert.NotNull(pos);                                              // stored on the note, where other tools read it too
+        var after = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        Assert.True(after.Manual);
+        Assert.Equal(before.Rect.MidX + 20, after.Rect.MidX, 1);
+        Assert.Equal(before.Rect.MidY - 15, after.Rect.MidY, 1);
+
+        w.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Ui.Settle();
+        Assert.Null(w.Editor.Find("n1")!.Element("Position"));
+        Assert.False(Assert.Single(w.SchemaLabels, l => l.NodeId == "c1").Manual);
+    }
+
+    [AvaloniaFact]
+    public void DraggingANodesOwnTextLabelUsesAttributes()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"own-{Guid.NewGuid():N}.draad");
+        File.WriteAllText(path, OwnTextXml);
+        var w = Ui.OpenApp(path, tab: "Schema");
+        var label = Assert.Single(w.SchemaLabels, l => l.NodeId == "own");
+        Assert.Equal("", label.NoteId);                                   // no note: the text belongs to the node
+
+        var from = PagePoint(w, label.Rect.MidX, label.Rect.MidY); var z = w.SchemaZoom;
+        w.Drag(from, new Point(from.X + 12 * z, from.Y + 10 * z));
+        Assert.NotNull(w.Editor!.Find("own")!.Attribute("LabelX"));
+        Assert.NotNull(w.Editor.Find("own")!.Attribute("LabelY"));
+        Assert.True(Assert.Single(w.SchemaLabels, l => l.NodeId == "own").Manual);
+    }
+
+    [AvaloniaFact]
+    public void DoubleClickingADraggedLabelResetsItToAutomaticPlacement()
+    {
+        var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
+        var label = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        var from = PagePoint(w, label.Rect.MidX, label.Rect.MidY); var z = w.SchemaZoom;
+        w.Drag(from, new Point(from.X + 20 * z, from.Y - 15 * z));
+        var moved = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        Assert.True(moved.Manual);
+
+        var at = PagePoint(w, moved.Rect.MidX, moved.Rect.MidY);
+        w.MouseMove(at);
+        w.MouseDown(at, MouseButton.Left, RawInputModifiers.None); w.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+        w.MouseDown(at, MouseButton.Left, RawInputModifiers.None); w.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+        Ui.Settle();
+
+        Assert.False(Assert.Single(w.SchemaLabels, l => l.NodeId == "c1").Manual);
+        Assert.Null(w.Editor!.Find("n1")!.Element("Position"));
+    }
+
+    [AvaloniaFact]
+    public void HoveringALabelHighlightsItAndPlainClicksDoNotMoveIt()
+    {
+        var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
+        var label = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        var ghost = w.Find<Canvas>("SchemaOverlay").Children.OfType<Border>().Single();
+        Assert.False(ghost.IsVisible);
+
+        var at = PagePoint(w, label.Rect.MidX, label.Rect.MidY);
+        w.MouseMove(at); Ui.Settle();
+        Assert.True(ghost.IsVisible);                                     // highlighted under the pointer
+
+        w.Click(at);                                                      // press and release without moving
+        Assert.False(w.Editor!.Dirty);                                    // nothing was changed
+        w.MouseMove(new Point(at.X, at.Y + 400)); Ui.Settle();
+        Assert.False(ghost.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void DraggingWorksWhenZoomedIn()
+    {
+        var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
+        w.Click(w.Find<Button>("SchemaZoomIn")); w.Click(w.Find<Button>("SchemaZoomIn"));
+        var label = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        var from = PagePoint(w, label.Rect.MidX, label.Rect.MidY); var z = w.SchemaZoom;
+        w.Drag(from, new Point(from.X + 20 * z, from.Y));                 // 20 page points, whatever the zoom
+        var after = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
+        Assert.Equal(label.Rect.MidX + 20, after.Rect.MidX, 1);
     }
 }

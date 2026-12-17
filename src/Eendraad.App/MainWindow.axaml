@@ -54,10 +54,13 @@
               <Button Name="SchemaZoomIn" ToolTip.Tip="Zoom in (Ctrl/Cmd +)">+</Button>
               <TextBlock Name="SchemaZoomLabel" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" Opacity="0.7"/>
             </StackPanel>
-            <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Preview of the printed AREI document."/>
+            <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Preview of the printed document. Drag a label to move it; double-click to reset."/>
           </StackPanel>
           <ScrollViewer Name="SchemaScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-            <Image Name="SchemaImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+            <Grid Name="SchemaHost" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Image Name="SchemaImage" Stretch="Fill"/>
+              <Canvas Name="SchemaOverlay" IsHitTestVisible="False"/>
+            </Grid>
           </ScrollViewer>
         </DockPanel>
       </TabItem>
