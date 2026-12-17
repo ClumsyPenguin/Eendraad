@@ -4,3 +4,5 @@ obj/
 *.user
 .vs/
 artifacts/
+.idea/
+*.DotSettings.user
