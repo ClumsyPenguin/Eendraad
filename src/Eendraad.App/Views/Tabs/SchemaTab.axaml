@@ -13,7 +13,7 @@
       </StackPanel>
       <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Preview of the printed document. Drag a label to move it; double-click to reset."/>
     </StackPanel>
-    <ScrollViewer Name="SchemaScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Name="SchemaScroll" Background="#E9EAEE" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
       <Grid Name="SchemaHost" HorizontalAlignment="Left" VerticalAlignment="Top">
         <Image Name="SchemaImage" Stretch="Fill"/>
         <Canvas Name="SchemaOverlay" IsHitTestVisible="False"/>

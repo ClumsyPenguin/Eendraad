@@ -93,6 +93,9 @@ public static class PropertyCatalog
     /// <summary>Attributes that are layout bookkeeping and not worth showing.</summary>
     public static readonly IReadOnlySet<string> Hidden = new HashSet<string> { "Id", "Width", "Height", "LabelX", "LabelY" };
 
+    /// <summary>Every label shown in the property panel (for the translation completeness test).</summary>
+    public static IEnumerable<string> AllLabels => ByKind.Values.SelectMany(d => d).Select(d => d.Label).Distinct();
+
     /// <summary>The editable properties of a kind (a plain label for kinds without a specific list).</summary>
     public static IReadOnlyList<PropertyDef> For(string kind) =>
         ByKind.TryGetValue(kind, out var defs) ? defs : [Label];

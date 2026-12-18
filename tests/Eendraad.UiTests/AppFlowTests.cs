@@ -313,6 +313,22 @@ public class AppFlowTests
         w.SelectTab("Floor plan");
         w.Click(w.Find<Button>("Furn_sofa2"));
         File.Copy(w.Screenshot("doc-plan-palette"), Path.Combine(target, "plan-palette.png"), overwrite: true);
+
+        // Dutch interface, and the dark theme
+        try
+        {
+            w.SetLanguage("nl");
+            w.SelectTab("Situatieplan");
+            File.Copy(w.Screenshot("doc-nl-plan"), Path.Combine(target, "dutch-floor-plan.png"), overwrite: true);
+            w.SelectTab("Document");
+            File.Copy(w.Screenshot("doc-nl-document"), Path.Combine(target, "dutch-document.png"), overwrite: true);
+            w.SetTheme("dark");
+            w.SelectTab("Diagram");
+            File.Copy(w.Screenshot("doc-dark-diagram"), Path.Combine(target, "dark-diagram.png"), overwrite: true);
+            w.SelectTab("Situatieplan");
+            File.Copy(w.Screenshot("doc-dark-plan"), Path.Combine(target, "dark-floor-plan.png"), overwrite: true);
+        }
+        finally { w.SetTheme("light"); w.SetLanguage("en"); }
     }
 
     [AvaloniaFact]
@@ -1117,5 +1133,94 @@ public class AppFlowTests
         list.SelectedIndex = list.Items.Cast<string>().ToList().FindIndex(t => t.Contains("Client name"));
         Ui.Settle();
         Assert.Equal("Document", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Header);
+    }
+
+    // ---- language and theme
+
+    static string Header(MainWindow w, string tabId) =>
+        (string)w.Descendants<TabControl>().First().Items.OfType<TabItem>().First(t => (string?)t.Tag == tabId).Header!;
+
+    [AvaloniaFact]
+    public void SwitchingToDutchTranslatesTheWholeWindowAndBackAgain()
+    {
+        try
+        {
+            var w = Ui.OpenApp(Ui.WriteSample());
+            Assert.Equal("Save", w.Find<Button>("SaveButton").Content);
+            Assert.Equal("Floor plan", Header(w, "Floor plan"));
+
+            w.SetLanguage("nl");
+            Ui.Settle();
+            Assert.Equal("Opslaan", w.Find<Button>("SaveButton").Content);
+            Assert.Equal("Openen…", w.Find<Button>("OpenButton").Content);
+            Assert.Equal("Situatieplan", Header(w, "Floor plan"));
+            Assert.Equal("Eendraadschema", Header(w, "Schema"));
+            Assert.Equal("Controles", Header(w, "Checks"));
+            Assert.Equal("Geen selectie", w.Find<TextBlock>("SelTitle").Text);
+
+            // things built in code follow too: the symbol list, the furniture palette, the document cards
+            Assert.Contains("Contactdoos x2", w.Find<StackPanel>("SymbolGroups").Descendants<TextBlock>().Select(t => t.Text));
+            w.SelectTab("Situatieplan");
+            Assert.Contains("Muur", w.Find<StackPanel>("Palette").Descendants<Button>().Select(b => b.Content));
+            w.SelectTab("Document");
+            Assert.Contains("Klant", w.Find<WrapPanel>("DocFieldsPanel").Descendants<TextBlock>().Select(t => t.Text));
+            Assert.Equal("Afdrukinstellingen", w.Find<WrapPanel>("DocFieldsPanel").Descendants<TextBlock>().First().Text);
+            Assert.Equal(["Alfabetisch", "Volgorde van het diagram"], w.Find<ComboBox>("SortBox").Items.Cast<string>());
+            Assert.NotNull(w.Find<ComboBox>("SortBox").SelectedItem);                      // the selection survived the translation
+
+            // property labels and findings
+            w.SelectTab("Diagram");
+            var view = w.Find<DiagramView>("View");
+            w.Click(view.PointIn(view.PointOfNode("c1")!.Value, w));
+            Assert.Contains("Aantal contactdozen", w.Find<StackPanel>("Props").Descendants<TextBlock>().Select(t => t.Text));
+            w.Editor!.SetAttribute("b1", "NominaleStroomsterkte", "40");
+            w.SelectTab("Controles");
+            Assert.Contains(w.Find<ListBox>("ChecksList").Items.Cast<string>(), t => t.StartsWith("Waarschuwing") && t.Contains("hoger dan het gebruikelijke maximum"));
+
+            // back to English: nothing stays Dutch
+            w.SetLanguage("en");
+            Ui.Settle();
+            Assert.Equal("Save", w.Find<Button>("SaveButton").Content);
+            Assert.Equal("Floor plan", Header(w, "Floor plan"));
+            Assert.Equal("Number of sockets", w.Find<StackPanel>("Props").Descendants<TextBlock>().Select(t => t.Text).FirstOrDefault(t => t!.Contains("sockets") || t.Contains("contactdozen")));
+            Assert.Contains(w.Find<ListBox>("ChecksList").Items.Cast<string>(), t => t.StartsWith("Warning") && t.Contains("above the usual maximum"));
+        }
+        finally { Loc.Set("en"); }
+    }
+
+    [AvaloniaFact]
+    public void ThemeCanBeSwitchedAndTheFlyoutOffersLanguageAndTheme()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        Assert.Equal(Avalonia.Styling.ThemeVariant.Light, Avalonia.Application.Current!.RequestedThemeVariant);
+        try
+        {
+            w.SetTheme("dark"); Ui.Settle();
+            Assert.Equal(Avalonia.Styling.ThemeVariant.Dark, Avalonia.Application.Current.RequestedThemeVariant);
+            w.SetTheme("system"); Ui.Settle();
+            Assert.Equal(Avalonia.Styling.ThemeVariant.Default, Avalonia.Application.Current.RequestedThemeVariant);
+        }
+        finally { w.SetTheme("light"); }
+
+        var flyout = (Avalonia.Controls.Flyout)w.Find<Button>("SettingsButton").Flyout!;
+        var combos = ((StackPanel)flyout.Content!).Descendants<ComboBox>().ToList();
+        Assert.Equal(["LanguageBox", "ThemeBox"], combos.Select(c => c.Name));
+        Assert.Equal(["English", "Nederlands"], combos[0].Items.Cast<object>().Select(i => i.ToString()));
+    }
+
+    [AvaloniaFact]
+    public void ChoosingALanguageInTheSettingsSavesItWhenSettingsAreAttached()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"settings-{Guid.NewGuid():N}.json");
+        try
+        {
+            var w = Ui.OpenApp(Ui.WriteSample());
+            w.Settings = new AppSettings(path);
+            w.SetLanguage("nl"); w.SetTheme("dark");
+            var saved = AppSettings.Load(path);
+            Assert.Equal("nl", saved.Language);
+            Assert.Equal("dark", saved.Theme);
+        }
+        finally { Loc.Set("en"); MainWindow.ApplyTheme("light"); }
     }
 }

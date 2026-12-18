@@ -30,6 +30,7 @@ public partial class NodePanel : UserControl
 
         AddButton.Click += (_, _) => AddChild();
         BuildSymbolPalette();
+        SymbolSearch.TextChanged += (_, _) => FilterSymbols();
         DeleteButton.Click += (_, _) => DeleteSelected();
         CopyButton.Click += (_, _) => session.CopySelected();
         PasteButton.Click += (_, _) => session.PasteIntoSelected();
@@ -64,38 +65,48 @@ public partial class NodePanel : UserControl
 
     void BuildSymbolPalette()
     {
+        var open = SymbolGroups.Children.OfType<Expander>().ToDictionary(g => g.Name!, g => g.IsExpanded);
         SymbolGroups.Children.Clear(); _symbolRows.Clear();
         foreach (var category in new[] { "Sockets", "Switches", "Lights", "Appliances" })
         {
             var rows = new StackPanel { Spacing = 2 };
             var group = new Expander
             {
-                Name = "SymGroup_" + category, Header = category == "Appliances" ? "Appliances & equipment" : category, IsExpanded = category == "Sockets" || category == "Switches" || category == "Lights",
+                Name = "SymGroup_" + category, Header = Loc.T(category == "Appliances" ? "Appliances & equipment" : category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets" or "Switches" or "Lights",
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Content = rows,
             };
             for (var i = 0; i < SymbolGallery.All.Count; i++)
             {
                 var v = SymbolGallery.All[i];
                 if (CategoryOf(v) != category) continue;
-                var row = PaletteBuilder.LabelledButton("Symbol_" + i, v.Title, SymbolGallery.Thumbnail(v), 76, 40, () => AddSymbol(v));
+                var row = PaletteBuilder.LabelledButton("Symbol_" + i, Loc.T(v.Title), SymbolGallery.Thumbnail(v), 76, 40, () => AddSymbol(v));
                 rows.Children.Add(row);
-                _symbolRows.Add((row, group, v.Title));
+                _symbolRows.Add((row, group, Loc.T(v.Title) + " " + v.Title));
             }
             SymbolGroups.Children.Add(group);
         }
 
-        // typing filters the list and opens the groups that still have matches
-        SymbolSearch.TextChanged += (_, _) =>
+        FilterSymbols();
+    }
+
+    /// <summary>Typing in the search box filters the list and opens the groups that still have matches.</summary>
+    void FilterSymbols()
+    {
+        var q = (SymbolSearch.Text ?? "").Trim();
+        foreach (var (row, _, title) in _symbolRows) row.IsVisible = q.Length == 0 || title.Contains(q, StringComparison.OrdinalIgnoreCase);
+        foreach (var g in _symbolRows.Select(r => r.Group).Distinct())
         {
-            var q = (SymbolSearch.Text ?? "").Trim();
-            foreach (var (row, _, title) in _symbolRows) row.IsVisible = q.Length == 0 || title.Contains(q, StringComparison.OrdinalIgnoreCase);
-            foreach (var g in _symbolRows.Select(r => r.Group).Distinct())
-            {
-                var any = _symbolRows.Any(r => ReferenceEquals(r.Group, g) && r.Row.IsVisible);
-                g.IsVisible = any;
-                if (q.Length > 0 && any) g.IsExpanded = true;
-            }
-        };
+            var any = _symbolRows.Any(r => ReferenceEquals(r.Group, g) && r.Row.IsVisible);
+            g.IsVisible = any;
+            if (q.Length > 0 && any) g.IsExpanded = true;
+        }
+    }
+
+    /// <summary>Rebuilds what is built in code, after the language changed.</summary>
+    public void Relocalize()
+    {
+        BuildSymbolPalette();
+        Refresh();
     }
 
     /// <summary>Which tab is showing: adding symbols below a node only makes sense on the schema and diagram tabs (the plan has its own palette).</summary>
@@ -141,7 +152,7 @@ public partial class NodePanel : UserControl
         FavSaveButton.IsEnabled = node != null && node.Kind != "StartNode" && !string.IsNullOrWhiteSpace(FavName.Text);
         FavInsertButton.IsEnabled = FavDeleteButton.IsEnabled = node != null && FavBox.SelectedItem != null;
         DeleteButton.IsEnabled = node != null && node.Kind != "StartNode";
-        if (node == null) { SelTitle.Text = "No selection"; return; }
+        if (node == null) { SelTitle.Text = Loc.T("No selection"); return; }
         SelTitle.Text = node.DisplayName;
         var nodeId = node.Id;
         var defs = PropertyCatalog.For(node.Kind);
@@ -190,12 +201,12 @@ public partial class NodePanel : UserControl
 
         if (el.Kind == PlanElementKind.Figure)
         {
-            Number("Width (mm)", "Breedte", true);
-            Number("Height (mm)", "Hoogte", true);
-            Number("Rotation (degrees)", "Hoek", false);
+            Number(Loc.T("Width (mm)"), "Breedte", true);
+            Number(Loc.T("Height (mm)"), "Hoogte", true);
+            Number(Loc.T("Rotation (degrees)"), "Hoek", false);
         }
         else
-            Number(el.Kind == PlanElementKind.Wall ? "Wall thickness (mm)" : el.Kind == PlanElementKind.Stairs ? "Stair width (mm)" : "Thickness (mm)",
+            Number(Loc.T(el.Kind == PlanElementKind.Wall ? "Wall thickness (mm)" : el.Kind == PlanElementKind.Stairs ? "Stair width (mm)" : "Thickness (mm)"),
                 "Breedte", true, FloorPlanReader.DefaultWallThickness.ToString());
 
         if (el.Kind == PlanElementKind.Door)
@@ -205,8 +216,8 @@ public partial class NodePanel : UserControl
             {
                 if (type.SelectedItem is string t && t != Attr("Type")) Editor?.SetPlanElementAttribute(el, "Type", t);
             };
-            Row("Door type", type);
-            var mirror = new CheckBox { Content = "Mirrored", IsChecked = Attr("Gespiegeld") == "Ja" };
+            Row(Loc.T("Door type"), type);
+            var mirror = new CheckBox { Content = Loc.T("Mirrored"), IsChecked = Attr("Gespiegeld") == "Ja" };
             mirror.IsCheckedChanged += (_, _) =>
             {
                 var v = mirror.IsChecked == true ? "Ja" : "Nee";

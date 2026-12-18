@@ -43,57 +43,57 @@ public static class AreiChecks
         var list = new List<Finding>();
 
         if (doc.Boards.Count == 0 || !doc.Circuits.Any())
-            list.Add(new(Severity.Warning, "Document", "No circuits found: add circuit breakers with a circuit name (NaamKring).", Tab: "Diagram"));
+            list.Add(new(Severity.Warning, Loc.T("Document"), Loc.T("No circuits found: add circuit breakers with a circuit name (NaamKring)."), Tab: "Diagram"));
 
         foreach (var board in doc.Boards)
         {
             if (board.Differential == null && board.Circuits.Count > 0)
-                list.Add(new(Severity.Warning, "Board", $"Circuits {board.Circuits[0].Letter}–{board.Circuits[^1].Letter} have no differential (residual current) device above them.", board.Circuits[0].Breaker.Id));
+                list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("Circuits {0}–{1} have no differential (residual current) device above them.", board.Circuits[0].Letter, board.Circuits[^1].Letter), board.Circuits[0].Breaker.Id));
 
             foreach (var c in board.Circuits)
             {
-                var where = $"Circuit {c.Letter} ({c.Name})";
+                var where = Loc.T("Circuit {0} ({1})", c.Letter, c.Name);
                 if (c.CableText.Length == 0 && c.Points.Count > 0)
-                    list.Add(new(Severity.Warning, where, "No cable (Leiding) with type and cross-section is drawn.", c.Breaker.Id));
+                    list.Add(new(Severity.Warning, where, Loc.T("No cable (Leiding) with type and cross-section is drawn."), c.Breaker.Id));
 
                 if (Section(c.CableText) is { } s && MaxBreakerForSection.TryGetValue(s, out var max)
                     && int.TryParse(c.Breaker.Attributes.GetValueOrDefault("NominaleStroomsterkte"), out var rating) && rating > max)
                     list.Add(new(Severity.Warning, where,
-                        $"Breaker {rating} A is above the usual maximum of {max} A for {s.ToString(CultureInfo.InvariantCulture).Replace('.', ',')} mm² (depends on the installation method).", c.Breaker.Id));
+                        Loc.T("Breaker {0} A is above the usual maximum of {1} A for {2} mm² (depends on the installation method).", rating, max, s.ToString(CultureInfo.InvariantCulture).Replace('.', ',')), c.Breaker.Id));
 
                 if (ConductorCount(c) is { } cores)
                 {
                     var expected = board.Poles switch { 2 => 3, 3 => 4, _ => 5 };
                     if (cores > expected)
-                        list.Add(new(Severity.Info, where, $"Cable has {cores} conductors but the installation is set to {board.Poles}P: check the supply type on the Document tab.", c.Breaker.Id));
+                        list.Add(new(Severity.Info, where, Loc.T("Cable has {0} conductors but the installation is set to {1}P: check the supply type on the Document tab.", cores, board.Poles), c.Breaker.Id));
                 }
 
                 if (c.Name.Length == 0)
-                    list.Add(new(Severity.Warning, where, "Circuit has no name.", c.Breaker.Id));
+                    list.Add(new(Severity.Warning, where, Loc.T("Circuit has no name."), c.Breaker.Id));
 
                 if (board.Differential?.Attributes.GetValueOrDefault("VerliesStroomsterkte") is { } ma && int.TryParse(ma, out var m) && m > 30
                     && c.Points.Any(p => p.Items.Any(i => i.Node.Kind == "Contactdoos")))
                     list.Add(new(Severity.Info, where,
-                        $"Socket circuit on a {m} mA differential: check the residual-current protection required for this type of building.", c.Breaker.Id));
+                        Loc.T("Socket circuit on a {0} mA differential: check the residual-current protection required for this type of building.", m), c.Breaker.Id));
             }
 
             var names = board.Circuits.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0 && g.Count() > 1);
             foreach (var g in names)
-                list.Add(new(Severity.Info, "Board", $"{g.Count()} circuits are named '{g.Key}' ({string.Join(", ", g.Select(c => c.Letter))}); distinct names make the list easier to read.", g.First().Breaker.Id));
+                list.Add(new(Severity.Info, Loc.T("Board"), Loc.T("{0} circuits are named '{1}' ({2}); distinct names make the list easier to read.", g.Count(), g.Key, string.Join(", ", g.Select(c => c.Letter))), g.First().Breaker.Id));
         }
 
         // Floor plan elements this program cannot draw stay in the file but are missing from the printout.
         if (plan != null)
             for (var i = 0; i < plan.Pages.Count; i++)
                 foreach (var g in plan.Pages[i].Elements.Where(e => e.Kind == PlanElementKind.Other).GroupBy(e => e.Tag))
-                    list.Add(new(Severity.Warning, $"Floor plan page {i + 1}",
-                        $"{g.Count()} element(s) of type '{g.Key}' are kept in the file but cannot be drawn here, so they will be missing from the printout.", Tab: "Floor plan"));
+                    list.Add(new(Severity.Warning, Loc.T("Floor plan page {0}", i + 1),
+                        Loc.T("{0} element(s) of type '{1}' are kept in the file but cannot be drawn here, so they will be missing from the printout.", g.Count(), g.Key), Tab: "Floor plan"));
 
         if (info != null)
         {
-            if (info.Client.Length == 0) list.Add(new(Severity.Warning, "Document", "Client name is empty (shown in the title block).", Tab: "Document"));
-            if (info.SiteAddress.Length == 0 && info.ClientAddress.Length == 0) list.Add(new(Severity.Warning, "Document", "No address for the installation site.", Tab: "Document"));
-            if (info.Installer.Length == 0) list.Add(new(Severity.Warning, "Document", "Installer name is empty.", Tab: "Document"));
+            if (info.Client.Length == 0) list.Add(new(Severity.Warning, Loc.T("Document"), Loc.T("Client name is empty (shown in the title block)."), Tab: "Document"));
+            if (info.SiteAddress.Length == 0 && info.ClientAddress.Length == 0) list.Add(new(Severity.Warning, Loc.T("Document"), Loc.T("No address for the installation site."), Tab: "Document"));
+            if (info.Installer.Length == 0) list.Add(new(Severity.Warning, Loc.T("Document"), Loc.T("Installer name is empty."), Tab: "Document"));
         }
         return list;
     }

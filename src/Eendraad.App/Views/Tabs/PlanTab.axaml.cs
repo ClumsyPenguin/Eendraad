@@ -57,8 +57,8 @@ public partial class PlanTab : UserControl, IZoomTab
         PlaceButton.Click += (_, _) =>
         {
             var page = CurrentPage();
-            if (Editor == null || page == null || _session.SelectedNodeId == null) { _session.Say("Select a diagram node first."); return; }
-            if (page.Nodes.Any(n => n.NodeId == _session.SelectedNodeId)) { _session.Say("Node is already on this page."); return; }
+            if (Editor == null || page == null || _session.SelectedNodeId == null) { _session.Say(Loc.T("Select a diagram node first.")); return; }
+            if (page.Nodes.Any(n => n.NodeId == _session.SelectedNodeId)) { _session.Say(Loc.T("Node is already on this page.")); return; }
             Editor.PlaceNodeOnPlan(page, _session.SelectedNodeId, 1000, 1000);
         };
         RotateButton.Click += (_, _) =>
@@ -81,6 +81,9 @@ public partial class PlanTab : UserControl, IZoomTab
 
     // ---------------------------------------------------------------- palette
 
+    /// <summary>Rebuilds the palette (names and tooltips) after the language changed.</summary>
+    public void Relocalize() { BuildPalette(); Refresh(); }
+
     StackPanel? _unplaced;
 
     void BuildPalette()
@@ -92,15 +95,15 @@ public partial class PlanTab : UserControl, IZoomTab
         foreach (var tool in Enum.GetNames<FloorPlanView.PlanTool>())
         {
             var name = tool;
-            var b = new Button { Name = "Tool_" + name, Content = name, Margin = new Avalonia.Thickness(0, 0, 4, 4) };
+            var b = new Button { Name = "Tool_" + name, Content = Loc.T(name), Margin = new Avalonia.Thickness(0, 0, 4, 4) };
             b.Click += (_, _) => ToolBox.SelectedItem = name;
             tools.Children.Add(b);
         }
-        Palette.Children.Add(PaletteBuilder.Group("Draw", tools, open: true));
+        Palette.Children.Add(PaletteBuilder.Group(Loc.T("Draw"), tools, open: true));
 
         // symbols that belong on the plan but are not on this page yet
         _unplaced = new StackPanel { Spacing = 2 };
-        Palette.Children.Add(PaletteBuilder.Group("Not on plan yet", _unplaced, open: true));
+        Palette.Children.Add(PaletteBuilder.Group(Loc.T("Not on plan yet"), _unplaced, open: true));
 
         // furniture and fixtures
         foreach (var category in FurnitureLibrary.Categories)
@@ -109,12 +112,12 @@ public partial class PlanTab : UserControl, IZoomTab
             foreach (var item in FurnitureLibrary.All.Where(i => i.Category == category))
             {
                 var it = item;
-                var button = PaletteBuilder.PictureButton("Furn_" + it.Id, $"{it.Name} ({it.WidthMm / 10:0} x {it.HeightMm / 10:0} cm): click to add, or drag onto the plan",
+                var button = PaletteBuilder.PictureButton("Furn_" + it.Id, Loc.T("{0} ({1} x {2} cm): click to add, or drag onto the plan", Loc.T(it.Name), $"{it.WidthMm / 10:0}", $"{it.HeightMm / 10:0}"),
                     FurnitureLibrary.Thumbnail(it, 76, 60), 70, 54, () => AddFurniture(it));
                 PaletteBuilder.EnableDrag(button, PaletteBuilder.FurniturePrefix + it.Id);
                 wrap.Children.Add(button);
             }
-            Palette.Children.Add(PaletteBuilder.Group(category, wrap, open: category == "Living"));
+            Palette.Children.Add(PaletteBuilder.Group(Loc.T(category), wrap, open: category == "Living"));
         }
     }
 
@@ -156,7 +159,7 @@ public partial class PlanTab : UserControl, IZoomTab
         void Walk(DiagramNode n) { all.Add(n); foreach (var c in n.Children) Walk(c); foreach (var c in n.Satellites.Where(x => x.Kind != "Nota")) Walk(c); }
         foreach (var r in DiagramReader.Read(Editor.Document)) Walk(r);
         var free = all.Where(n => PlanKinds.Contains(n.Kind) && !onPlan.Contains(n.Id)).Take(60).ToList();
-        if (free.Count == 0) { _unplaced.Children.Add(new TextBlock { Text = "Everything is on the plan.", Opacity = 0.6, FontSize = 11 }); return; }
+        if (free.Count == 0) { _unplaced.Children.Add(new TextBlock { Text = Loc.T("Everything is on the plan."), Opacity = 0.6, FontSize = 11 }); return; }
         foreach (var n in free)
         {
             var node = n;
@@ -191,7 +194,7 @@ public partial class PlanTab : UserControl, IZoomTab
         var count = plan.Pages.Count;
         if (PageBox.ItemCount != count)
         {
-            PageBox.ItemsSource = Enumerable.Range(1, count).Select(i => $"Page {i}").ToList();
+            PageBox.ItemsSource = Enumerable.Range(1, count).Select(i => Loc.T("Page {0}", i)).ToList();
             PageBox.SelectedIndex = count > 0 ? 0 : -1;
         }
         var index = Math.Max(0, PageBox.SelectedIndex);
@@ -213,8 +216,8 @@ public partial class PlanTab : UserControl, IZoomTab
         if (Editor == null || page == null) return;
         var files = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Add figure (PNG)",
-            FileTypeFilter = [new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
+            Title = Loc.T("Add figure (PNG)"),
+            FileTypeFilter = [new FilePickerFileType(Loc.T("PNG image")) { Patterns = ["*.png"] }],
         });
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
         try
@@ -226,6 +229,6 @@ public partial class PlanTab : UserControl, IZoomTab
             double k = 900.0 / Math.Max(bmp.PixelSize.Width, bmp.PixelSize.Height);
             Editor.AddFigure(page, bytes, new Pt(2000, 2000), bmp.PixelSize.Width * k, bmp.PixelSize.Height * k);
         }
-        catch (Exception ex) { _session.Say("Could not add figure: " + ex.Message); }
+        catch (Exception ex) { _session.Say(Loc.T("Could not add figure: {0}", ex.Message)); }
     }
 }

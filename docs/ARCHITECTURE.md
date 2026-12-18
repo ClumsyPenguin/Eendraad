@@ -64,3 +64,9 @@ fixed order whenever the document changes.
 
 `tests/Eendraad.Tests` mirrors the Core folders. `tests/Eendraad.UiTests` opens the real window headlessly and clicks,
 types, drags and takes screenshots (`Ui.cs` has the helpers); `EENDRAAD_SCREENSHOTS=1` regenerates `docs/screenshots`.
+
+## Language and theme
+
+- `Loc` (Core) looks texts up by their English wording; `Loc.Nl.cs` holds the Dutch dictionary. Core produces localised check messages with `Loc.T`.
+- `Translator` (App) swaps the texts written in XAML when the language changes; controls built in code call `Loc.T` and are rebuilt by `Relocalize()` on the panels that create them.
+- `AppSettings` stores language and theme in `settings.json` next to the favorites. The theme is applied with `RequestedThemeVariant`; drawing areas keep their own paper-coloured backgrounds in every theme.

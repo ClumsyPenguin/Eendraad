@@ -82,3 +82,9 @@ openscad-AREI (MIT); see `THIRD_PARTY_NOTICES.md`.
 
 ## Licence
 MIT, see `LICENSE`.
+
+## Language and theme
+
+The interface is available in **English and Dutch** and in a **light (default), dark or system theme**: use *Settings* in the toolbar. The language follows a Dutch-speaking system on first run. Only the interface changes; the printed documents always follow the Dutch AREI forms.
+
+To translate a new text, write it in English (`Loc.T("...")` in code, plain text in XAML) and add its Dutch version to `src/Eendraad.Core/Services/Loc.Nl.cs`. A unit test reads the source and fails when a text has no translation.

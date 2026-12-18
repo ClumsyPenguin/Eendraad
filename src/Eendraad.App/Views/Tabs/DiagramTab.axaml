@@ -12,7 +12,7 @@
       </StackPanel>
       <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="Click a node to edit it."/>
     </StackPanel>
-    <ScrollViewer Name="DiagramScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Name="DiagramScroll" Background="#E9EAEE" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
       <controls:DiagramView x:Name="View"/>
     </ScrollViewer>
   </DockPanel>

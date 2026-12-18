@@ -30,9 +30,9 @@ public partial class ChecksTab : UserControl
         var info = DocumentInfo.Read(editor.Document);
         var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(editor.Document), info.Poles), info, FloorPlanReader.Read(editor.Document));
         var warnings = findings.Count(f => f.Severity == Severity.Warning);
-        ChecksSummary.Text = findings.Count == 0 ? "No findings." : $"{warnings} warning(s), {findings.Count - warnings} note(s)";
+        ChecksSummary.Text = findings.Count == 0 ? Loc.T("No findings.") : Loc.T("{0} warning(s), {1} note(s)", warnings, findings.Count - warnings);
         _shown = findings.OrderBy(f => f.Severity == Severity.Warning ? 0 : 1).ToList();
         ChecksList.ItemsSource = _shown
-            .Select(f => $"{(f.Severity == Severity.Warning ? "Warning" : "Note")} — {f.Where}: {f.Message}{(f.NodeId != null || f.Tab != null ? "   ›" : "")}").ToList();
+            .Select(f => $"{Loc.T(f.Severity == Severity.Warning ? "Warning" : "Note")} — {f.Where}: {f.Message}{(f.NodeId != null || f.Tab != null ? "   ›" : "")}").ToList();
     }
 }

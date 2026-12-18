@@ -20,8 +20,8 @@ public sealed class WindowPrompts(Window owner) : IUserPrompts
     {
         var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open document",
-            FileTypeFilter = [new FilePickerFileType("Draad documents") { Patterns = DocumentPatterns }, new FilePickerFileType("All files") { Patterns = ["*"] }],
+            Title = Loc.T("Open document"),
+            FileTypeFilter = [new FilePickerFileType(Loc.T("Draad documents")) { Patterns = DocumentPatterns }, new FilePickerFileType(Loc.T("All files")) { Patterns = ["*"] }],
         });
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }

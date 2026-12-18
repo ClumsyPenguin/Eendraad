@@ -31,6 +31,10 @@ public partial class MainWindow : Window
         Tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, Tabs)) UpdateTabContext(); };
         ChecksTabView.FindingActivated += JumpTo;
         UpdateTabContext();
+        SettingsButton.Flyout = BuildSettingsFlyout();
+        Loc.Changed += OnLanguageChanged;
+        Closed += (_, _) => Loc.Changed -= OnLanguageChanged;
+        Translator.Apply(this);
 
         _session.Changed += RefreshAll;
         _session.SelectionChanged += () => { DiagramTabView.ShowSelection(); SchemaTabView.ShowSelection(); SidePanel.Refresh(); };
@@ -114,8 +118,8 @@ public partial class MainWindow : Window
         if (_session.Editor == null) return;
         var path = await _session.Prompts.PickSavePathAsync((fixedName ?? BaseName()) + "." + extension, extension);
         if (path == null) return;
-        try { write(path); _session.Say("Exported " + Path.GetFileName(path)); }
-        catch (Exception ex) { _session.Say("Export failed: " + ex.Message); }
+        try { write(path); _session.Say(Loc.T("Exported {0}", Path.GetFileName(path))); }
+        catch (Exception ex) { _session.Say(Loc.T("Export failed: {0}", ex.Message)); }
     }
 
     void RefreshRecent()
@@ -126,19 +130,100 @@ public partial class MainWindow : Window
         _loadingRecent = false;
     }
 
+    // ------------------------------------------------------------------ language and theme
+
+    /// <summary>Where preferences are saved; null (the default) means they are applied but not saved, as in tests.</summary>
+    public AppSettings? Settings { get; set; }
+
+    /// <summary>Switches the language of the interface and remembers the choice.</summary>
+    public void SetLanguage(string language)
+    {
+        Loc.Set(language);
+        if (Settings != null) { Settings.Language = Loc.Language; Settings.Save(); }
+    }
+
+    public void SetTheme(string theme)
+    {
+        ApplyTheme(theme);
+        if (Settings != null) { Settings.Theme = theme; Settings.Save(); }
+    }
+
+    public static void ApplyTheme(string theme)
+    {
+        if (Application.Current is { } app)
+            app.RequestedThemeVariant = theme switch
+            {
+                AppSettings.Dark => Avalonia.Styling.ThemeVariant.Dark,
+                AppSettings.System => Avalonia.Styling.ThemeVariant.Default,
+                _ => Avalonia.Styling.ThemeVariant.Light,
+            };
+    }
+
+    void UpdateTitle() => Title = $"{_session.Name}{(_session.Editor?.Dirty == true ? " *" : "")} — Eendraad";
+
+    void OnLanguageChanged()
+    {
+        try
+        {
+            Translator.Apply(this);
+            SidePanel.Relocalize();
+            PlanTabView.Relocalize();
+            DocumentTabView.Relocalize();
+            SettingsButton.Flyout = BuildSettingsFlyout();
+            RefreshAll();
+            Translator.Apply(this);
+            UpdateTitle();
+        }
+        catch (Exception ex) { Status.Text = ex.Message; }
+    }
+
+    Flyout BuildSettingsFlyout()
+    {
+        var language = new ComboBox
+        {
+            Name = "LanguageBox", Width = 200,
+            ItemsSource = new[] { new ChoiceItem(Loc.English, "English"), new ChoiceItem(Loc.Dutch, "Nederlands") },
+        };
+        language.SelectedItem = ((IEnumerable<ChoiceItem>)language.ItemsSource).First(c => c.Value == Loc.Language);
+        language.SelectionChanged += (_, _) => { if (language.SelectedItem is ChoiceItem c && c.Value != Loc.Language) SetLanguage(c.Value); };
+
+        var themes = new[] { new ChoiceItem(AppSettings.Light, Loc.T("Light")), new ChoiceItem(AppSettings.Dark, Loc.T("Dark")), new ChoiceItem(AppSettings.System, Loc.T("System")) };
+        var theme = new ComboBox { Name = "ThemeBox", Width = 200, ItemsSource = themes };
+        theme.SelectedItem = themes.First(t => t.Value == (Settings?.Theme ?? CurrentTheme));
+        theme.SelectionChanged += (_, _) => { if (theme.SelectedItem is ChoiceItem c) { CurrentTheme = c.Value; SetTheme(c.Value); } };
+
+        return new Flyout
+        {
+            Content = new StackPanel
+            {
+                Spacing = 8, MinWidth = 220,
+                Children =
+                {
+                    PropertyEditors.Labelled(Loc.T("Language"), language),
+                    PropertyEditors.Labelled(Loc.T("Theme"), theme),
+                },
+            },
+        };
+    }
+
+    string CurrentTheme { get; set; } = AppSettings.Light;
+
     // ------------------------------------------------------------------ tabs
 
     /// <summary>The side panel only appears where there is something to edit: schema, diagram and floor plan.</summary>
     void UpdateTabContext()
     {
-        var header = (Tabs.SelectedItem as TabItem)?.Header as string ?? "";
+        var header = TabId(Tabs.SelectedItem as TabItem);
         SidePanel.IsVisible = header is "Schema" or "Diagram" or "Floor plan";
         SidePanel.SetTab(header);
     }
 
+    /// <summary>The language-independent name of a tab ("Floor plan", ...), whatever its header currently says.</summary>
+    static string TabId(TabItem? tab) => tab?.Tag as string ?? tab?.Header as string ?? "";
+
     public void ShowTab(string header)
     {
-        var item = Tabs.Items.OfType<TabItem>().FirstOrDefault(t => (t.Header as string) == header);
+        var item = Tabs.Items.OfType<TabItem>().FirstOrDefault(t => TabId(t) == header);
         if (item != null) Tabs.SelectedItem = item;
     }
 
@@ -174,8 +259,8 @@ public partial class MainWindow : Window
         SaveButton.IsEnabled = editor.Dirty;
         SaveAsButton.IsEnabled = SvgButton.IsEnabled = PdfButton.IsEnabled = XlsxButton.IsEnabled = true;
         var star = editor.Dirty ? " *" : "";
-        Status.Text = $"{_session.Name}{star} — {DiagramTabView.Placed.Count} nodes";
-        Title = $"{_session.Name}{star} — Eendraad";
+        Status.Text = $"{_session.Name}{star} — " + Loc.T("{0} nodes", DiagramTabView.Placed.Count);
+        UpdateTitle();
     }
 
     // ------------------------------------------------------------------ keyboard, focus and closing

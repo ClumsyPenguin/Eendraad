@@ -6,6 +6,13 @@ namespace Eendraad.App.Views;
 /// <summary>Small helpers for building palettes of picture buttons.</summary>
 internal static class PaletteBuilder
 {
+    /// <summary>The picture on a white tile, so black drawings stay readable in the dark theme too.</summary>
+    static Border Picture(byte[] png, double width, double height) => new()
+    {
+        Background = Avalonia.Media.Brushes.White, CornerRadius = new Avalonia.CornerRadius(3), Width = width, Height = height,
+        Child = new Image { Source = new Bitmap(new MemoryStream(png)), Stretch = Avalonia.Media.Stretch.Uniform },
+    };
+
     /// <summary>A button showing a picture with a tooltip, used for symbols and furniture.</summary>
     public static Button PictureButton(string name, string tip, byte[] png, double width, double height, Action click)
     {
@@ -13,7 +20,7 @@ internal static class PaletteBuilder
         {
             Name = name, Padding = new Avalonia.Thickness(2), Margin = new Avalonia.Thickness(0, 0, 4, 4),
             Width = width + 6, Height = height + 6,
-            Content = new Image { Source = new Bitmap(new MemoryStream(png)), Width = width, Height = height, Stretch = Avalonia.Media.Stretch.Uniform },
+            Content = Picture(png, width, height),
         };
         ToolTip.SetTip(button, tip);
         button.Click += (_, _) => click();
@@ -24,7 +31,7 @@ internal static class PaletteBuilder
     public static Button LabelledButton(string name, string text, byte[] png, double imageWidth, double imageHeight, Action click)
     {
         var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(new Image { Source = new Bitmap(new MemoryStream(png)), Width = imageWidth, Height = imageHeight, Stretch = Avalonia.Media.Stretch.Uniform });
+        row.Children.Add(Picture(png, imageWidth, imageHeight));
         row.Children.Add(new TextBlock { Text = text, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
         var button = new Button
         {

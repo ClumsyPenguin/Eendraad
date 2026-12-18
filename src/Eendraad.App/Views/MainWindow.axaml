@@ -5,7 +5,8 @@
         x:Class="Eendraad.App.Views.MainWindow"
         Title="Eendraad" Icon="/Assets/icon.png" Width="1300" Height="800">
   <DockPanel x:Name="Root" Focusable="True">
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8">
+    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,8,0,4">
+      <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,4"/></Style></WrapPanel.Styles>
       <Button Name="NewButton">New</Button>
       <Button Name="OpenButton">Open…</Button>
       <ComboBox Name="RecentBox" Width="150" PlaceholderText="Recent…"/>
@@ -16,15 +17,16 @@
       <Button Name="SvgButton" IsEnabled="False">Export SVG…</Button>
       <Button Name="PdfButton" IsEnabled="False">Export PDF…</Button>
       <Button Name="XlsxButton" IsEnabled="False">Export Excel…</Button>
+      <Button Name="SettingsButton">Settings</Button>
       <TextBlock Name="Status" VerticalAlignment="Center" Text="Ctrl+scroll to zoom, click a node to edit"/>
-    </StackPanel>
+    </WrapPanel>
     <views:NodePanel x:Name="SidePanel" DockPanel.Dock="Right"/>
     <TabControl Name="Tabs">
-      <TabItem Header="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
-      <TabItem Header="Diagram"><tabs:DiagramTab x:Name="DiagramTabView"/></TabItem>
-      <TabItem Header="Floor plan"><tabs:PlanTab x:Name="PlanTabView"/></TabItem>
-      <TabItem Header="Checks"><tabs:ChecksTab x:Name="ChecksTabView"/></TabItem>
-      <TabItem Header="Document"><tabs:DocumentTab x:Name="DocumentTabView"/></TabItem>
+      <TabItem Header="Schema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
+      <TabItem Header="Diagram" Tag="Diagram"><tabs:DiagramTab x:Name="DiagramTabView"/></TabItem>
+      <TabItem Header="Floor plan" Tag="Floor plan"><tabs:PlanTab x:Name="PlanTabView"/></TabItem>
+      <TabItem Header="Checks" Tag="Checks"><tabs:ChecksTab x:Name="ChecksTabView"/></TabItem>
+      <TabItem Header="Document" Tag="Document"><tabs:DocumentTab x:Name="DocumentTabView"/></TabItem>
     </TabControl>
   </DockPanel>
 </Window>

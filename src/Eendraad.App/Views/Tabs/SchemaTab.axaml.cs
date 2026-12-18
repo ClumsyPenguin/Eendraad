@@ -123,7 +123,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             ShowSelection();
             UpdateLabel();
         }
-        catch (Exception ex) { _session.Say("Preview failed: " + ex.Message); }
+        catch (Exception ex) { _session.Say(Loc.T("Preview failed: {0}", ex.Message)); }
     }
 
     // ---------------------------------------------------------------- label dragging

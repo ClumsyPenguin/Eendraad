@@ -60,7 +60,7 @@ public sealed class DocumentSession
     public void Load(string path)
     {
         try { Attach(DraadDocument.Load(path), path); _recent.Add(path); RecentChanged?.Invoke(); }
-        catch (Exception ex) { Say("Failed: " + ex.Message); }
+        catch (Exception ex) { Say(Loc.T("Failed: {0}", ex.Message)); }
     }
 
     public void New() => Attach(DraadDocument.CreateNew(), null);
@@ -135,7 +135,7 @@ public sealed class DocumentSession
     {
         if (Editor == null || SelectedNodeId == null) return;
         _clipboardXml = Editor.CopySubtree(SelectedNodeId);
-        Say("Copied.");
+        Say(Loc.T("Copied."));
         SelectionChanged?.Invoke();   // enables Paste
     }
 
@@ -153,7 +153,7 @@ public sealed class DocumentSession
         if (Editor == null || SelectedNodeId == null || string.IsNullOrWhiteSpace(name)) return;
         _favorites.Add(name.Trim(), Editor.CopySubtree(SelectedNodeId));
         FavoritesChanged?.Invoke();
-        Say("Favorite saved.");
+        Say(Loc.T("Favorite saved."));
     }
 
     public void InsertFavorite(string name) => PasteInto(_favorites.Load().FirstOrDefault(f => f.Name == name)?.Xml);

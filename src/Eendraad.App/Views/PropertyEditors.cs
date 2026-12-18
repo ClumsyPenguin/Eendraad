@@ -28,20 +28,20 @@ internal static class PropertyEditors
         {
             case PropertyKind.Flag:
             {
-                var box = new CheckBox { Name = Name("Prop_"), Content = def.Label, IsChecked = read() == "Ja" };
+                var box = new CheckBox { Name = Name("Prop_"), Content = Loc.T(def.Label), IsChecked = read() == "Ja" };
                 box.IsCheckedChanged += (_, _) => Commit(box.IsChecked == true ? "Ja" : "Nee");
                 return box;
             }
             case PropertyKind.Choice:
             {
-                var items = new List<ChoiceItem> { new("", Default) };
+                var items = new List<ChoiceItem> { new("", Loc.T(Default)) };
                 items.AddRange(def.Choices!.Select(c => new ChoiceItem(c, c)));
                 var current = read() ?? "";
                 // A value this program does not know stays visible and selectable, so it is never silently dropped.
                 if (current.Length > 0 && items.All(i => i.Value != current)) items.Add(new ChoiceItem(current, current));
                 var combo = new ComboBox { Name = Name("Prop_"), ItemsSource = items, SelectedItem = items.First(i => i.Value == current), Width = 220 };
                 combo.SelectionChanged += (_, _) => { if (combo.SelectedItem is ChoiceItem c) Commit(c.Value); };
-                return Labelled(def.Label, combo);
+                return Labelled(Loc.T(def.Label), combo);
             }
             case PropertyKind.Suggest:
             {
@@ -51,7 +51,7 @@ internal static class PropertyEditors
                 var combo = new ComboBox { Name = Name("Prop_"), ItemsSource = items, IsEditable = true, Text = current, Width = 220 };
                 combo.SelectionChanged += (_, _) => { if (combo.SelectedItem is string s) Commit(s); };
                 commits.Hook(combo, () => Commit(combo.Text?.Trim()));
-                return Labelled(def.Label, combo);
+                return Labelled(Loc.T(def.Label), combo);
             }
             default:
             {
@@ -64,7 +64,7 @@ internal static class PropertyEditors
                         && !double.TryParse(text.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture, out _)) return;
                     Commit(text);
                 });
-                return Labelled(def.Label, box);
+                return Labelled(Loc.T(def.Label), box);
             }
         }
     }

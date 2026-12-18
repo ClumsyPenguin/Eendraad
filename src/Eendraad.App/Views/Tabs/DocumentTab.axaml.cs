@@ -27,7 +27,7 @@ public partial class DocumentTab : UserControl
         CurrentBox.ItemsSource = DocFields.CurrentTypes;
         NetBox.ItemsSource = DocFields.NetSystems;
         PaperBox.ItemsSource = DocFields.PaperSizes;
-        SortBox.ItemsSource = new[] { "Alphabetical", "Diagram order" };
+        SortBox.ItemsSource = new[] { Loc.T("Alphabetical"), Loc.T("Diagram order") };
 
         CurrentBox.SelectionChanged += (_, _) =>
         {
@@ -52,11 +52,22 @@ public partial class DocumentTab : UserControl
         };
         SortBox.SelectionChanged += (_, _) =>
         {
-            if (_building || Editor == null || SortBox.SelectedItem is not string m) return;
-            var alpha = m == "Alphabetical";
+            if (_building || Editor == null || SortBox.SelectedIndex < 0) return;
+            var alpha = SortBox.SelectedIndex == 0;
             if (DocumentInfo.Read(Editor.Document).SortAlphabetically != alpha)
                 Editor.SetRootAttribute("LijstKringenSorteerMethode", alpha ? "Alfabetisch" : null);
         };
+    }
+
+    /// <summary>Rebuilds what is built in code, after the language changed.</summary>
+    public void Relocalize()
+    {
+        _building = true;
+        var i = SortBox.SelectedIndex;
+        SortBox.ItemsSource = new[] { Loc.T("Alphabetical"), Loc.T("Diagram order") };
+        SortBox.SelectedIndex = i;
+        _building = false;
+        Refresh();
     }
 
     public void Refresh()
@@ -78,7 +89,7 @@ public partial class DocumentTab : UserControl
 
         TextBox Field(DocField f)
         {
-            var box = new TextBox { Text = DocumentInfo.Get(editor.Document, f.Path), PlaceholderText = f.Label };
+            var box = new TextBox { Text = DocumentInfo.Get(editor.Document, f.Path), PlaceholderText = Loc.T(f.Label) };
             var path = f.Path;
             _commits.Hook(box, () =>
             {
@@ -93,17 +104,17 @@ public partial class DocumentTab : UserControl
         {
             var fields = group.ToList();
             var body = new StackPanel { Spacing = 6 };
-            body.Children.Add(new TextBlock { Text = group.Key, FontWeight = Avalonia.Media.FontWeight.Bold });
+            body.Children.Add(new TextBlock { Text = Loc.T(group.Key), FontWeight = Avalonia.Media.FontWeight.Bold });
             for (var i = 0; i < fields.Count; i++)
             {
                 var f = fields[i];
                 var next = i + 1 < fields.Count ? fields[i + 1] : null;
                 // street + number and postcode + town sit side by side, like on an address label
                 var pair = next != null && ((f.Label == "Street" && next.Label == "Number") || (f.Label == "Postcode" && next.Label == "Town"));
-                if (!pair) { body.Children.Add(Labelled(f.Label, Field(f))); continue; }
+                if (!pair) { body.Children.Add(Labelled(Loc.T(f.Label), Field(f))); continue; }
                 var wide = f.Label == "Street";
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions(wide ? "2*,*" : "110,*"), ColumnSpacing = 8 };
-                var left = Labelled(f.Label, Field(f)); var right = Labelled(next!.Label, Field(next));
+                var left = Labelled(Loc.T(f.Label), Field(f)); var right = Labelled(Loc.T(next!.Label), Field(next));
                 Grid.SetColumn(right, 1);
                 row.Children.Add(left); row.Children.Add(right);
                 body.Children.Add(row);
