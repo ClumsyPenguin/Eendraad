@@ -37,7 +37,7 @@ jobs:
         run: |
           VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)"
           NAME="Eendraad-$VERSION-${{ matrix.rid }}"
-          dotnet publish src/Eendraad.App -c Release -r ${{ matrix.rid }} --self-contained \
+          dotnet publish src/Eendraad.Desktop -c Release -r ${{ matrix.rid }} --self-contained \
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "artifacts/$NAME"
           dotnet publish src/Eendraad.Cli -c Release -r ${{ matrix.rid }} --self-contained \
             -p:PublishSingleFile=true -o "artifacts/$NAME/cli"

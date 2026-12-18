@@ -436,7 +436,7 @@ public sealed class FloorPlanView : Control
             {
                 // A note on the plan is a room name: draw it as readable text, not as a symbol.
                 var ft = new FormattedText(n.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    Typeface.Default, 15 / _scale, n.NodeId == SelectedNodeId ? new SolidColorBrush(Color.Parse("#e07000")) : Brushes.Black);
+                    new Typeface(Avalonia.Controls.Documents.TextElement.GetFontFamily(this)), 15 / _scale, n.NodeId == SelectedNodeId ? new SolidColorBrush(Color.Parse("#e07000")) : Brushes.Black);
                 ctx.DrawText(ft, new Point(pos.X - ft.Width / 2, pos.Y - ft.Height / 2));
                 continue;
             }
@@ -454,7 +454,7 @@ public sealed class FloorPlanView : Control
             var shift = ReferenceEquals(l, _dragLabel) ? _labelDelta : default;
             double ox = l.Node.Position.X + l.DxMm + shift.X, oy = l.Node.Position.Y + l.DyMm + shift.Y;
             var size = (l.Kind == PlanLabelKind.Reference ? PlanLabelLayout.RefPt : PlanLabelLayout.TextPt) / _printScale;
-            var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, size, Brushes.Black);
+            var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Avalonia.Controls.Documents.TextElement.GetFontFamily(this)), size, Brushes.Black);
             if (l.Kind == PlanLabelKind.Reference) ctx.DrawText(ft, new Point(ox, oy - ft.Baseline));
             else
             {

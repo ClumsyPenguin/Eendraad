@@ -61,6 +61,7 @@ public sealed class ViewPrompts(Control owner, Func<string, Task<UnsavedChoice>>
     public async Task FinishWriteAsync(string path)
     {
         if (!InBrowser) return;
+        if (FileDelivery.Handler != null) { await FileDelivery.Handler(path); return; }      // a normal browser download
         var target = await Storage.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = Path.GetFileName(path) });
         if (target == null) return;
         await using var output = await target.OpenWriteAsync();

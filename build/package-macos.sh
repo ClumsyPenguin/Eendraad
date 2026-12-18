@@ -10,7 +10,7 @@ OUT="artifacts/Eendraad-$VERSION-$RID"
 APP="$OUT/Eendraad.app"
 
 rm -rf "$OUT" "artifacts/publish-$RID"
-dotnet publish src/Eendraad.App -c Release -r "$RID" --self-contained \
+dotnet publish src/Eendraad.Desktop -c Release -r "$RID" --self-contained \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
   -o "artifacts/publish-$RID"
 

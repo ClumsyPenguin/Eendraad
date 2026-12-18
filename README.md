@@ -57,7 +57,7 @@ Requires the .NET SDK (the projects target `net11.0`; change `TargetFramework` f
 
     dotnet build
     dotnet test
-    dotnet run --project src/Eendraad.App -- path/to/file.draad
+    dotnet run --project src/Eendraad.Desktop -- path/to/file.draad
 
 ## Command line
 

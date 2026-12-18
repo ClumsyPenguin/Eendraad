@@ -1,0 +1,8 @@
+/* the splash shown while the application downloads */
+.avalonia-splash { position: absolute; height: 100%; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;
+          font-family: -apple-system, 'Segoe UI', sans-serif; background: #f3f3f3; color: #1b2a4e; pointer-events: none; }
+.avalonia-splash h2 { font-weight: 600; font-size: 2rem; margin: 0 0 .5rem; }
+.avalonia-splash p { margin: 0; opacity: .6; }
+@media (prefers-color-scheme: dark) { .avalonia-splash { background: #1b2a4e; color: white; } }
+
+.avalonia-splash.splash-close { transition: opacity 200ms; opacity: 0; display: none; }

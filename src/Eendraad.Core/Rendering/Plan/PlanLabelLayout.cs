@@ -23,9 +23,9 @@ public static class PlanLabelLayout
         var result = new List<PlanLabel>();
         if (PlanGeometry.For(page) is not { } view) return result;
         var s = view.Scale;
-        using var refFont = new SKFont(Fonts.Regular, RefPt);
-        using var textFont = new SKFont(Fonts.Regular, TextPt);
-        using var roomFont = new SKFont(Fonts.Regular, 13);
+        using var refFont = Fonts.Create(Fonts.Regular, RefPt);
+        using var textFont = Fonts.Create(Fonts.Regular, TextPt);
+        using var roomFont = Fonts.Create(Fonts.Regular, 13);
 
         // Everything below is measured in printed points, relative to the plan origin (millimetres x scale).
         var occupied = new List<SKRect>();

@@ -1,7 +1,9 @@
-﻿using Avalonia;
+using Avalonia;
 using System;
 
-namespace Eendraad.App;
+using Eendraad.App;
+
+namespace Eendraad.Desktop;
 
 class Program
 {
@@ -14,7 +16,7 @@ class Program
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
+        => AppBuilder.Configure<Eendraad.App.App>()
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace();
