@@ -39,12 +39,14 @@ public static class PropertyCatalog
         [
             Choice("Aantal", "Number of sockets", "Een", "Twee", "Drie", "Vier", "Vijf", "Zes", "Zeven", "Acht", "Negen", "Tien"),
             Splash, Placement, Label,
+            Choice("IngebouwdeSchakelaar", "Built-in switch", "NietGespecifieerd", "Enkelpolig", "Dubbelpolig"), Flag("IngebouwdeTransformator", "Built-in transformer"),
         ],
         ["Schakelaar"] =
         [
             Choice("Type", "Type", "Gewoon", "Wissel", "Kruis", "DubbeleAansteking", "DubbeleWissel"),
             Choice("AantalPolen", "Poles", "Enkelpolig", "Dubbelpolig", "Driepolig", "Vierpolig"),
             Flag("Dimmer", "Dimmer"), Flag("Trekschakelaar", "Pull switch"), Flag("Verklikkerlamp", "Indicator lamp"),
+            Flag("VertraagdeOpening", "Delayed opening"), Flag("Signalisatielamp", "Signal lamp"),
             Splash, Placement, Label,
         ],
         ["Drukknop"] =
@@ -59,7 +61,8 @@ public static class PropertyCatalog
         [
             Choice("Type", "Type", "TL", "Spot", "LED", "LEDStrip", "Signalisatielamp"),
             Number("Aantal", "Number of lights"),
-            Flag("Wandverlichting", "Wall light"), Splash,
+            Flag("Wandverlichting", "Wall light"), Splash, Flag("IngebouwdeSchakelaar", "Built-in switch"),
+            Choice("NoodverlivhtingType", "Emergency lighting", "Nee", "Centraal", "Decentraal"),
             Choice("IngebouwdeSensor", "Built-in sensor", "Geen", "Infrarood"),
             Label,
         ],
