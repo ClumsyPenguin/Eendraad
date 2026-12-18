@@ -17,8 +17,8 @@ public static class PartsListPage
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, List<PartRow> rows, int pageIndex, bool symbols)
     {
         var cx = new Ctx(regular, bold);
-        using var f = cx.Fill(); using var hf = cx.Font(10, true); using var rf = cx.Font(10);
-        using var sym = cx.Stroke(1.1f);
+        using var f = Ctx.Fill(); using var hf = cx.Font(10, true); using var rf = cx.Font(10);
+        using var sym = Ctx.Stroke(1.1f);
         using var stripe = new SKPaint { Color = new SKColor(0xEE, 0xF0, 0xF5), Style = SKPaintStyle.Fill };
         float y = 30;
         c.DrawText("Aantal", 40, y, hf, f); c.DrawText("Toestel", 140, y, hf, f); c.DrawText("Omschrijving", 300, y, hf, f);

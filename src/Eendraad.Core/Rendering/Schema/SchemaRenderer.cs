@@ -18,7 +18,7 @@ public static class SchemaRenderer
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page, List<LabelBox>? labelBoxes = null)
     {
         var cx = new Ctx(regular, bold);
-        using var bus = cx.Stroke(1.6f);
+        using var bus = Ctx.Stroke(1.6f);
         Occ = BuildOccupancy(cx, page);
         LabelsOut = labelBoxes;
         try
@@ -45,7 +45,7 @@ public static class SchemaRenderer
     /// <summary>Feeder below the busbar: supply symbol, cable, and the differential drawn horizontally.</summary>
     internal static void DrawFeeder(SKCanvas c, Ctx cx, AreiBoard board, float dx, float busLeft)
     {
-        using var s = cx.Stroke(1.1f); using var thick = cx.Stroke(1.6f); using var f = cx.Fill();
+        using var s = Ctx.Stroke(1.1f); using var thick = Ctx.Stroke(1.6f); using var f = Ctx.Fill();
         using var font = cx.Font(7.5f);
         float y = BusY + 30, left = Math.Max(busLeft + 6, dx - 150);
         c.DrawLine(dx, BusY, dx, y, s);
@@ -55,7 +55,7 @@ public static class SchemaRenderer
         c.DrawLine(left + 8, y - 9, left + 8, y, s);
         // differential contact, slanted across the line
         var bx = dx - 55;
-        using var white = cx.White();
+        using var white = Ctx.White();
         c.DrawRect(bx - 5, y - 4, 22, 8, white);
         c.DrawLine(bx, y, bx + 13, y - 8.5f, s);
         c.DrawCircle(bx - 0.5f, y, 1.5f, f);
@@ -71,7 +71,7 @@ public static class SchemaRenderer
 
     internal static void DrawDifferential(SKCanvas c, Ctx cx, AreiBoard board, float x, bool meter, float busLeft, float busRight)
     {
-        using var s = cx.Stroke(1.1f); using var thick = cx.Stroke(1.6f); using var f = cx.Fill();
+        using var s = Ctx.Stroke(1.1f); using var thick = Ctx.Stroke(1.6f); using var f = Ctx.Fill();
         using var font = cx.Font(7);
         float top = BusY, bottom = BusY + 90;
         c.DrawLine(x, top, x, bottom, s);
@@ -86,7 +86,7 @@ public static class SchemaRenderer
         c.DrawLine(x - 13.5f, bottom + 21, x - 10.5f, bottom + 21, s);
         if (!meter) return;
         c.DrawLine(x + 84, bottom, x + 84, bottom + 14, s);
-        using var white = cx.White();
+        using var white = Ctx.White();
         var r = new SKRect(x + 66, bottom + 14, x + 102, bottom + 36);
         c.DrawRect(r, white); c.DrawRect(r, s);
         using var kwh = cx.Font(7);
@@ -95,7 +95,7 @@ public static class SchemaRenderer
 
     internal static void DrawCircuit(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
     {
-        using var s = cx.Stroke(1.1f); using var f = cx.Fill();
+        using var s = Ctx.Stroke(1.1f); using var f = Ctx.Fill();
         using var font = cx.Font(7); using var bold = cx.Font(7.5f, true); using var letter = cx.Font(11, true);
         if (circ.IsStack) { DrawStack(c, cx, circ, x); return; }
         const float firstY = 93, step = 24;
@@ -104,7 +104,7 @@ public static class SchemaRenderer
         // wire from busbar to the top point
         c.DrawLine(x, BusY, x, topY, s);
         // breaker just above the busbar, circuit letter beside it, ratings alongside
-        using var white = cx.White();
+        using var white = Ctx.White();
         c.DrawRect(x - 3, BusY - 34, 6, 22, white);
         Breaker(c, s, x, BusY - 21);
         c.DrawText(circ.Letter, x - 4 - letter.MeasureText(circ.Letter) / 2 - 8, BusY - 8, letter, f);
@@ -112,7 +112,7 @@ public static class SchemaRenderer
         VText(c, circ.CableText, x + 10, BusY - 44, font, f);
         if (circ.ShortCircuit.Length > 0)
         {
-            using var box = cx.Stroke(0.8f);
+            using var box = Ctx.Stroke(0.8f);
             c.DrawRect(x - 14, BusY - 42, 8, 22, box);
             VText(c, circ.ShortCircuit, x - 6.5f, BusY - 22, cx.Font(5.5f), f);
         }
@@ -122,7 +122,7 @@ public static class SchemaRenderer
             var y = BusY - firstY - (p.Number - 1) * step;
             c.DrawText(p.Number.ToString(), x - 7 - font.MeasureText(p.Number.ToString()), y + 2.5f, font, f);
             float ix = x;
-            using var dot = cx.Fill();
+            using var dot = Ctx.Fill();
             c.DrawCircle(x, y, 1.6f, dot);
             // Each item is drawn, then its own label. A stored note offset is honoured as given; otherwise the label
             // takes the first free position among a few candidates (above a socket, right of anything else, ...).
@@ -183,7 +183,7 @@ public static class SchemaRenderer
 
     internal static void DrawStack(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
     {
-        using var s = cx.Stroke(1.1f); using var heavy = cx.Stroke(1.5f); using var f = cx.Fill(); using var white = cx.White();
+        using var s = Ctx.Stroke(1.1f); using var heavy = Ctx.Stroke(1.5f); using var f = Ctx.Fill(); using var white = Ctx.White();
         using var font = cx.Font(7); using var bold = cx.Font(7.5f, true); using var letter = cx.Font(11, true); using var lab = cx.Font(7);
         // breaker, letter and ratings exactly as on a normal circuit
         c.DrawRect(x - 3, BusY - 34, 6, 22, white);

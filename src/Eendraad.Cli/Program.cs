@@ -22,6 +22,12 @@ if (args.Length is 3 or 4 && args[0] is "xlsx" or "pdf")
     else PdfExport.Write(args[2], roots, Path.GetFileNameWithoutExtension(args[1]), info, FloorPlanReader.Read(d), includePartsList: args.Contains("--parts"));
     return 0;
 }
+if (args.Length == 2 && args[0] == "gallery")
+{
+    File.WriteAllBytes(args[1], SymbolGallery.RenderPng());
+    Console.WriteLine($"{SymbolGallery.Count} symbols -> {args[1]}");
+    return 0;
+}
 if (args.Length == 2 && args[0] == "symbols")
 {
     var kinds = SymbolLibrary.Known;

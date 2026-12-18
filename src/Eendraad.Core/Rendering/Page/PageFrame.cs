@@ -13,11 +13,11 @@ public static class PageFrame
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, DocumentInfo? info, string type, int page, int pages, bool block = true)
     {
         var cx = new Ctx(regular, bold);
-        using var frame = cx.Stroke(1.6f);
+        using var frame = Ctx.Stroke(1.6f);
         c.DrawRect(6, 6, W - 12, H - 12, frame);
         if (!block) return;
-        using var thin = cx.Stroke(1.1f);
-        using var t = cx.Fill();
+        using var thin = Ctx.Stroke(1.1f);
+        using var t = Ctx.Fill();
         using var small = cx.Font(7.5f);
         using var head = cx.Font(8, true);
         const float x0 = 257, x1 = 498, x2 = 738, y0 = 497, yb = H - 6;

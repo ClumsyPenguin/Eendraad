@@ -17,7 +17,7 @@ public static class CircuitListPage
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, AreiDocument doc, int pageIndex)
     {
         var cx = new Ctx(regular, bold);
-        using var f = cx.Fill(); using var lf = cx.Font(12, true); using var nf = cx.Font(9.5f);
+        using var f = Ctx.Fill(); using var lf = cx.Font(12, true); using var nf = cx.Font(9.5f);
         using var stripe = new SKPaint { Color = new SKColor(0xEE, 0xF0, 0xF5), Style = SKPaintStyle.Fill };
         using var rule = new SKPaint { Color = new SKColor(0xD8, 0xDB, 0xE2), Style = SKPaintStyle.Stroke, StrokeWidth = 0.6f };
         var items = doc.CircuitsByLetter().Skip(pageIndex * PerColumn * 2).Take(PerColumn * 2).ToList();

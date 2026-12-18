@@ -26,7 +26,7 @@ internal static class ItemSymbols
     /// <summary>Draws one item at row y, starting at the wire end x; returns the x where the next item begins.</summary>
     internal static float DrawItem(SKCanvas c, Ctx cx, DiagramNode n, float x, float y, string? inner = null, bool plan = false)
     {
-        using var s = cx.Stroke(1f); using var f = cx.Fill(); using var white = cx.White();
+        using var s = Ctx.Stroke(1f); using var f = Ctx.Fill(); using var white = Ctx.White();
         string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
         switch (n.Kind)
         {
@@ -194,7 +194,7 @@ internal static class ItemSymbols
     /// <summary>Small AC (sine) or DC (solid over dashed line) symbol centred at the given point.</summary>
     internal static void ElectricalKind(SKCanvas c, Ctx cx, string kind, float x, float y)
     {
-        using var s = cx.Stroke(0.9f);
+        using var s = Ctx.Stroke(0.9f);
         if (kind == "AC")
         {
             using var p = new SKPath(); p.MoveTo(x - 5, y + 1); p.QuadTo(x - 2.5f, y - 4, x, y + 1); p.QuadTo(x + 2.5f, y + 6, x + 5, y + 1);
@@ -211,7 +211,7 @@ internal static class ItemSymbols
     /// <summary>A symbol for the situation plan: no wire stubs, centred on the node's position.</summary>
     internal static void DrawPlanSymbol(SKCanvas c, Ctx cx, DiagramNode n)
     {
-        using var s = cx.Stroke(1f); using var heavy = cx.Stroke(1.4f); using var white = cx.White();
+        using var s = Ctx.Stroke(1f); using var heavy = Ctx.Stroke(1.4f); using var white = Ctx.White();
         string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
         switch (n.Kind)
         {
@@ -239,7 +239,7 @@ internal static class ItemSymbols
             {
                 var r = new SKRect(-5, -8, 5, 8);
                 c.DrawRect(r, white); c.DrawRect(r, heavy);
-                using var f = cx.Fill(); c.DrawText("kWh", -6, 3, cx.Font(5), f);
+                using var f = Ctx.Fill(); c.DrawText("kWh", -6, 3, cx.Font(5), f);
                 break;
             }
             default:

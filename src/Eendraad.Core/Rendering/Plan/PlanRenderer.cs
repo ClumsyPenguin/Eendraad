@@ -82,7 +82,7 @@ public static class PlanRenderer
         c.Restore();
 
         // --- symbols, labels: drawn in point space so they stay a constant, readable size
-        using var f1 = cx.Fill(); using var small = cx.Font(5.5f); using var room = cx.Font(13);
+        using var f1 = Ctx.Fill(); using var small = cx.Font(5.5f); using var room = cx.Font(13);
         foreach (var n in page.Nodes)
         {
             var at = P(n.Position);
