@@ -81,7 +81,7 @@ public partial class SchemaTab : UserControl, IZoomTab
         SchemaZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
         SchemaZoomOut.Click += (_, _) => ZoomBy(1 / ZoomSupport.Step);
         SchemaZoomFit.Click += (_, _) => Fit();
-        ZoomSupport.WireWheelAndPinch(SchemaScroll, ZoomBy, p => { var page = p / Zoom; return LabelAt(page) == null && ItemAt(page) == null; });
+        ZoomSupport.WireWheelAndPinch(SchemaScroll, ZoomBy, (p, t) => { var page = p / Zoom; return t != PointerType.Pen && LabelAt(page) == null && ItemAt(page) == null; });
         WireLabelDragging();
         UpdateLabel();
     }

@@ -25,14 +25,24 @@ The browser project is not part of `Eendraad.slnx`, so the normal build and the 
 - There are no system fonts, so the bundled Inter font is used for the preview and the PDF (`Fonts.Use` in `App.axaml.cs`).
 - There are no separate windows: the "save changes?" question is shown inside the view.
 - There is no real file system: an opened file is copied into the browser's temporary storage, and files that are written are
-  handed over with `FileDelivery` as a download (`Download.cs` + `main.js`). Recent files, favorites and settings are kept
-  in memory only and are lost on reload.
+  handed over with `FileDelivery` as a download (`Download.cs` + `main.js`).
+- **Nothing is lost on reload.** `PersistentFiles` mirrors the program's files (settings, recent files, favorites, opened and saved
+  documents) into the browser's IndexedDB and restores them at the next start. Unsaved work is autosaved every few seconds
+  (`MainView.EnableAutosave`) and comes back as an unsaved document ("Restored your unsaved work."). Data is per browser and
+  per address, and clearing site data removes it.
+- **Touch and pen.** A finger pans on empty canvas, and also when a drawing tool is active (fingers never draw). A pen never pans: it
+  draws, selects and drags. Handles and label areas are bigger while a finger or pen is in use, and buttons, drop-downs and
+  tabs are taller in the browser. A symbol's centre wins over a nearby label.
 - Release build: about 29 MB uncompressed, 7.5 MB with brotli.
 
-## Not done yet (needed before real iPad use)
+## Checked in Chrome (not yet on an iPad)
 
-- keep documents, settings and favorites between visits (browser storage)
-- touch targets (the 9 px resize handles are too small for fingers) and two-finger pan / pinch zoom
-- Excel export in WebAssembly was not tried
-- testing on a real iPad (Safari): memory limits, the Pencil, the download of files
+Open, edit with a pen-type pointer, reload and get the work back; PDF and Excel export as downloads (the Excel file is the same
+size as the desktop one for the same document); the floor plan, schema and palettes. A real iPad has not been tried.
+
+## Not done yet
+
+- testing on a real iPad (Safari): memory limits, the Pencil, pinch zoom and two-finger pan (the gesture code exists but was not tried
+  with real touch input), downloads, rejecting a resting palm while the pen is in use
+- the 9 px (mouse) resize handles are 18 px for fingers, but the diagram and floor plan have no touch-specific layout otherwise
 - installable offline web app (PWA) and hosting

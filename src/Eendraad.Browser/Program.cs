@@ -9,10 +9,12 @@ using Eendraad.Browser;
 
 internal sealed partial class Program
 {
-    private static Task Main(string[] args)
+    private static async Task Main(string[] args)
     {
         FileDelivery.Handler = Download.Deliver;          // saved and exported files become downloads
-        return BuildAvaloniaApp()
+        await PersistentFiles.RestoreAsync();             // settings, recent files, documents and the autosave come back
+        PersistentFiles.Start();
+        await BuildAvaloniaApp()
             .WithInterFont()
             .StartBrowserAppAsync("out");
     }

@@ -226,6 +226,9 @@ public sealed class DraadEditor
 
     public void Save(string path) { Document.Save(path); Dirty = false; }
 
+    /// <summary>Marks the document as having unsaved changes (for a document restored from an autosave).</summary>
+    public void MarkDirty() { Dirty = true; Changed?.Invoke(); }
+
     void Do(IEdit e)
     {
         e.Apply(); _undo.Push(e); _redo.Clear(); Dirty = true; Changed?.Invoke();

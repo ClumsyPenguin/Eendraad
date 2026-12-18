@@ -39,6 +39,9 @@ public sealed class DiagramView : Control
             : new Size((_nodes.Max(n => n.X + n.W) + 20) * _scale, (_nodes.Max(n => n.Y + n.H) + 20) * _scale);
 
     /// <summary>True when a point of this control (control coordinates) is not on any node.</summary>
+    /// <summary>The same for a kind of pointer: a pen never pans by dragging, it is for acting.</summary>
+    public bool IsEmptyAt(Point pt, PointerType type) => type != PointerType.Pen && IsEmptyAt(pt);
+
     public bool IsEmptyAt(Point pt)
     {
         double x = pt.X / _scale - 10, y = pt.Y / _scale - 10;

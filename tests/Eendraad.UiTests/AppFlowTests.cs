@@ -1223,4 +1223,56 @@ public class AppFlowTests
         }
         finally { Loc.Set("en"); MainWindow.ApplyTheme("light"); }
     }
+
+    // ---- touch and pen
+
+    [AvaloniaFact]
+    public void PenNeverPans_FingerPansEvenWithADrawingTool_MouseAsBefore()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        var empty = plan.ToControl(7500, 5500);
+        var onSymbol = plan.ToControl(3000, 2500);
+
+        Assert.True(plan.IsEmptyAt(empty, PointerType.Mouse));
+        Assert.True(plan.IsEmptyAt(empty, PointerType.Touch));
+        Assert.False(plan.IsEmptyAt(empty, PointerType.Pen));                      // the pen acts, it does not scroll the picture
+        Assert.False(plan.IsEmptyAt(onSymbol, PointerType.Touch));                  // a finger on a symbol moves the symbol
+
+        plan.Tool = FloorPlanView.PlanTool.Wall;
+        Assert.False(plan.IsEmptyAt(empty, PointerType.Mouse));                    // mouse with a tool: that is drawing
+        Assert.True(plan.IsEmptyAt(onSymbol, PointerType.Touch));                   // fingers never draw: they pan
+        Assert.False(plan.IsEmptyAt(onSymbol, PointerType.Pen));
+    }
+
+    [AvaloniaFact]
+    public void HandlesAreEasierToHitWithAFingerThanWithAMouse()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        plan.DropPayload("furn:sofa2", plan.ToControl(3000, 4000));
+        w.Click(plan.PointIn(plan.ToControl(3000, 4000), w));                        // select the sofa
+        var corner = FloorPlanView.HandlePositions(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Single(e => e.Kind == PlanElementKind.Figure))[4];
+        var at = plan.ToControl(corner.X, corner.Y);
+        var near = new Avalonia.Point(at.X + 15, at.Y + 15);                       // 15 px away: outside a mouse handle, inside a fingertip one
+
+        Assert.True(plan.IsEmptyAt(new Avalonia.Point(near.X + 100, near.Y + 100), PointerType.Mouse));   // far away is empty for everybody
+        Assert.False(plan.IsEmptyAt(near, PointerType.Touch));                       // a finger grabs the handle
+    }
+
+    [AvaloniaFact]
+    public void FloorPlan_PenOnASymbolCentreMovesTheSymbol_NotItsLabel()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        // a press exactly on the symbol, with the bigger label area a pen or finger uses
+        plan.IsEmptyAt(plan.ToControl(3000, 2500), PointerType.Pen);              // marks the view as "coarse", like a pen press would
+        w.Drag(plan.PointIn(plan.ToControl(3000, 2500), w), plan.PointIn(plan.ToControl(3600, 2900), w));
+        var node = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0];
+        Assert.InRange(node.Position.X, 3500, 3700);                                // the symbol moved
+        Assert.Null(node.RefOffset);                                                // and no label was dragged away from it
+    }
 }

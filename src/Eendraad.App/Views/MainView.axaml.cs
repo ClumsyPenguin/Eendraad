@@ -156,6 +156,49 @@ public partial class MainView : UserControl
             };
     }
 
+    // ------------------------------------------------------------------ autosave (a browser tab can be thrown away at any moment)
+
+    string? _autosavePath;
+    int _revision, _savedRevision;
+
+    /// <summary>
+    /// Keeps a copy of unsaved work at <paramref name="path"/> and offers it back at the next start. Used where the program can
+    /// disappear without warning, such as a browser tab.
+    /// </summary>
+    public void EnableAutosave(string path)
+    {
+        _autosavePath = path;
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        _session.Changed += () => _revision++;
+        var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) => WriteAutosave();
+        timer.Start();
+
+        // work left from last time comes back as an unsaved document
+        var name = path + ".name";
+        if (File.Exists(path) && _session.Editor == null)
+        {
+            _session.Restore(path, File.Exists(name) ? File.ReadAllText(name).Trim() is { Length: > 0 } n ? n : null : null);
+            _session.Say(Loc.T("Restored your unsaved work."));
+        }
+    }
+
+    void WriteAutosave()
+    {
+        if (_autosavePath == null || _revision == _savedRevision || _session.Editor is not { } editor) return;
+        try
+        {
+            if (editor.Dirty)
+            {
+                editor.Document.Save(_autosavePath);
+                File.WriteAllText(_autosavePath + ".name", _session.Path ?? "");
+            }
+            else { File.Delete(_autosavePath); File.Delete(_autosavePath + ".name"); }     // saved: nothing to keep
+            _savedRevision = _revision;
+        }
+        catch (Exception) { /* a failed autosave must never disturb the work */ }
+    }
+
     /// <summary>The title the hosting window should show (the document name, an asterisk when unsaved).</summary>
     public event Action<string>? TitleChanged;
 

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Eendraad.App.Views;
 using SkiaSharp;
 
@@ -27,11 +28,28 @@ public partial class App : Application
         else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
         {
             // a browser (or a phone): one view, no windows
-            if (OperatingSystem.IsBrowser()) UseBundledFonts();
-            single.MainView = new MainView { Settings = settings };
+            if (OperatingSystem.IsBrowser()) { UseBundledFonts(); UseTouchSizes(); }
+            var view = new MainView { Settings = settings };
+            if (OperatingSystem.IsBrowser()) view.EnableAutosave(Path.Combine(Path.GetTempPath(), "eendraad", "autosave.draad"));
+            single.MainView = view;
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Fingers need bigger targets than a mouse pointer: taller buttons, drop-downs and tabs.</summary>
+    void UseTouchSizes()
+    {
+        Styles.Add(new Avalonia.Styling.Style(x => x.OfType<Avalonia.Controls.Button>())
+        {
+            Setters =
+            {
+                new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MinHeightProperty, 40.0),
+                new Avalonia.Styling.Setter(Avalonia.Controls.ContentControl.VerticalContentAlignmentProperty, Avalonia.Layout.VerticalAlignment.Center),
+            },
+        });
+        Styles.Add(new Avalonia.Styling.Style(x => x.OfType<Avalonia.Controls.ComboBox>()) { Setters = { new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MinHeightProperty, 40.0) } });
+        Styles.Add(new Avalonia.Styling.Style(x => x.OfType<Avalonia.Controls.TabItem>()) { Setters = { new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MinHeightProperty, 44.0) } });
     }
 
     /// <summary>A browser has no system fonts: draw the preview and the PDF with the Inter font that ships with the application.</summary>

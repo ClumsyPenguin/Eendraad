@@ -20,7 +20,7 @@ public static class ZoomSupport
         sv.Viewport.Width > 50 && sv.Viewport.Height > 50 ? sv.Viewport : new Size(900, 600);
 
     /// <summary>Ctrl/Cmd + wheel anywhere over the scroll area, and trackpad pinch.</summary>
-    public static void WireWheelAndPinch(ScrollViewer scroll, Action<double> zoomBy, Func<Point, bool>? emptyAt = null)
+    public static void WireWheelAndPinch(ScrollViewer scroll, Action<double> zoomBy, Func<Point, PointerType, bool>? emptyAt = null)
     {
         scroll.AddHandler(InputElement.PointerWheelChangedEvent, (_, e) =>
         {
@@ -37,9 +37,9 @@ public static class ZoomSupport
 
     /// <summary>
     /// Moves the picture by dragging: with the middle mouse button anywhere, or with the left button on empty canvas
-    /// (<paramref name="emptyAt"/> says whether a point of the content is empty). A left press that does not move is still an ordinary click.
+    /// (<paramref name="emptyAt"/> says whether a point of the content is empty for the kind of pointer: a pen never pans, it acts). A left press that does not move is still an ordinary click.
     /// </summary>
-    public static void WireMiddleButtonPan(ScrollViewer scroll, Func<Point, bool>? emptyAt = null)
+    public static void WireMiddleButtonPan(ScrollViewer scroll, Func<Point, PointerType, bool>? emptyAt = null)
     {
         Point? start = null; Vector from = default; bool middle = false, moving = false;
         const Avalonia.Interactivity.RoutingStrategies both = Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble;
@@ -47,7 +47,7 @@ public static class ZoomSupport
         {
             var props = e.GetCurrentPoint(scroll).Properties;
             middle = props.IsMiddleButtonPressed;
-            var left = props.IsLeftButtonPressed && emptyAt != null && scroll.Content is Visual content && emptyAt(e.GetPosition(content));
+            var left = props.IsLeftButtonPressed && emptyAt != null && scroll.Content is Visual content && emptyAt(e.GetPosition(content), e.Pointer.Type);
             if (!middle && !left) return;
             start = e.GetPosition(scroll); from = scroll.Offset; moving = middle;
             if (middle) { e.Pointer.Capture(scroll); scroll.Cursor = new Cursor(StandardCursorType.SizeAll); e.Handled = true; }

@@ -65,7 +65,7 @@ public sealed class FloorPlanView : Control
 
     PlanLabel? HitLabel(Point p)
     {
-        double x = p.X / _scale, y = p.Y / _scale, pad = 2 / _scale;
+        double x = p.X / _scale, y = p.Y / _scale, pad = (_coarse ? 10 : 2) / _scale;
         return _labels.LastOrDefault(l => x >= l.RectMm.Left - pad && x <= l.RectMm.Right + pad && y >= l.RectMm.Top - pad && y <= l.RectMm.Bottom + pad);
     }
     public event Action<string>? NodeSelected;
@@ -159,7 +159,7 @@ public sealed class FloorPlanView : Control
     {
         if (SelectedElement is not { Kind: PlanElementKind.Figure } f) return null;
         var pos = HandlePositions(f);
-        double x = p.X / _scale, y = p.Y / _scale, r = 9 / _scale;
+        double x = p.X / _scale, y = p.Y / _scale, r = (_coarse ? 22 : 9) / _scale;
         for (var i = 0; i < pos.Count; i++)
             if (Math.Abs(pos[i].X - x) <= r && Math.Abs(pos[i].Y - y) <= r) return HandleDirs[i];
         return null;
@@ -190,13 +190,29 @@ public sealed class FloorPlanView : Control
     static Pt Snap(Point p, double scale) => new(Math.Round(p.X / scale / 50) * 50, Math.Round(p.Y / scale / 50) * 50);
 
     /// <summary>True when the Select tool is active and nothing (symbol, label, handle, wall, figure) is under the point.</summary>
+    // A finger or a pen is less precise than a mouse: bigger handles and label areas while one of them is in use.
+    bool _coarse;
+
+    /// <summary>
+    /// Where dragging should move the picture instead of acting: on nothing, with the Select tool. A finger also pans with a
+    /// drawing tool active (fingers never draw), and a pen never pans.
+    /// </summary>
+    public bool IsEmptyAt(Point p, PointerType type)
+    {
+        _coarse = type != PointerType.Mouse;
+        if (type == PointerType.Pen || _plan == null) return false;
+        if (type == PointerType.Touch && Tool != PlanTool.Select) return true;
+        return IsEmptyAt(p);
+    }
+
     public bool IsEmptyAt(Point p) =>
         Tool == PlanTool.Select && _plan != null && HitHandle(p) == null && HitLabel(p) == null && HitNode(p) == null && HitElement(p) == null;
 
-    PlanNode? HitNode(Point p)
+    /// <param name="share">1 = the whole symbol area; a smaller share is its centre only (used to let the centre win over a nearby label).</param>
+    PlanNode? HitNode(Point p, double share = 1)
     {
         if (_plan == null || _page >= _plan.Pages.Count) return null;
-        double x = p.X / _scale, y = p.Y / _scale, r = SymbolScale * 12 * 0.9;
+        double x = p.X / _scale, y = p.Y / _scale, r = SymbolScale * 12 * 0.9 * share;
         return _plan.Pages[_page].Nodes.LastOrDefault(n => Math.Abs(n.Position.X - x) <= r && Math.Abs(n.Position.Y - y) <= r);
     }
 
@@ -226,8 +242,10 @@ public sealed class FloorPlanView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         var pt = e.GetPosition(this);
+        _coarse = e.Pointer.Type != PointerType.Mouse;
         if (Tool != PlanTool.Select)
         {
+            if (e.Pointer.Type == PointerType.Touch) return;          // a finger pans (the scroll area handles it); it does not draw
             _drawStart = _drawEnd = Snap(pt, _scale);
             e.Pointer.Capture(this);
             return;
@@ -240,7 +258,8 @@ public sealed class FloorPlanView : Control
             return;
         }
         var hit = HitNode(pt);
-        if (HitLabel(pt) is { } label)
+        // a label next to a symbol must not steal a press on the symbol itself: the symbol's centre wins, then labels, then the rest of the symbol
+        if (HitNode(pt, 0.5) == null && HitLabel(pt) is { } label)
         {
             if (e.ClickCount >= 2) { if (label.Manual) LabelReset?.Invoke(label); return; }
             SelectedNodeId = label.Node.NodeId; SelectedElement = null;
@@ -390,7 +409,7 @@ public sealed class FloorPlanView : Control
                 var accent = new SolidColorBrush(Color.Parse("#e07000"));
                 ctx.DrawRectangle(null, new Pen(accent, 20), rect);
                 // handles: a constant on-screen size whatever the zoom
-                var hs = 9 / _scale;
+                var hs = (_coarse ? 18 : 9) / _scale;
                 foreach (var (dx, dy) in HandleDirs)
                     ctx.DrawRectangle(Brushes.White, new Pen(accent, 2 / _scale), new Rect(c.X + dx * fw / 2 - hs / 2, c.Y + dy * fh / 2 - hs / 2, hs, hs));
             }

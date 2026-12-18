@@ -68,6 +68,13 @@ public sealed class DocumentSession
 
     public void New() => Attach(DraadDocument.CreateNew(), null);
 
+    /// <summary>Opens an autosaved copy as an unsaved document that carries the name of the file it came from.</summary>
+    public void Restore(string autosavePath, string? originalPath)
+    {
+        try { Attach(DraadDocument.Load(autosavePath), originalPath); Editor!.MarkDirty(); }
+        catch (Exception ex) { Say(Loc.T("Failed: {0}", ex.Message)); }
+    }
+
     void Attach(DraadDocument doc, string? path)
     {
         if (Editor != null) Editor.Changed -= OnEditorChanged;

@@ -16,6 +16,7 @@ public static partial class Loc
         ["Export Excel…"] = "Excel exporteren…",
         ["{0} nodes"] = "{0} knopen",
         ["Page {0}"] = "Pagina {0}",
+        ["Restored your unsaved work."] = "Je niet-bewaarde werk is hersteld.",
         ["Settings"] = "Instellingen",
         ["Language"] = "Taal",
         ["Theme"] = "Thema",
