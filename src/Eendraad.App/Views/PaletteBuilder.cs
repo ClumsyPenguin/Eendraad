@@ -20,6 +20,32 @@ internal static class PaletteBuilder
         return button;
     }
 
+    /// <summary>Format of the text a palette button carries when dragged: "furn:&lt;id&gt;" or "node:&lt;id&gt;".</summary>
+    public const string FurniturePrefix = "furn:", NodePrefix = "node:";
+
+    /// <summary>Lets a palette button be dragged onto a drop target; a plain click still works because a drag needs a few pixels of movement.</summary>
+    public static void EnableDrag(Control c, string payload)
+    {
+        Avalonia.Input.PointerPressedEventArgs? pressed = null;
+        Avalonia.Point start = default;
+        c.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(c).Properties.IsLeftButtonPressed) { pressed = e; start = e.GetPosition(c); }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        c.AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent, (_, _) => pressed = null,
+            Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        c.AddHandler(Avalonia.Input.InputElement.PointerMovedEvent, async (_, e) =>
+        {
+            if (pressed is not { } press) return;
+            var d = e.GetPosition(c) - start;
+            if (Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
+            pressed = null;
+            var data = new Avalonia.Input.DataTransfer();
+            data.Add(Avalonia.Input.DataTransferItem.CreateText(payload));
+            await Avalonia.Input.DragDrop.DoDragDropAsync(press, data, Avalonia.Input.DragDropEffects.Copy);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
     public static Expander Group(string title, Control content, bool open = false) =>
         new() { Header = title, IsExpanded = open, Content = content, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
 }

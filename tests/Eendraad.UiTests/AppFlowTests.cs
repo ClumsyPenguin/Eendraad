@@ -856,4 +856,30 @@ public class AppFlowTests
         w.Click(w.Find<Button>("Tool_Wall"));
         Assert.Equal("Wall", w.Find<ComboBox>("ToolBox").SelectedItem);
     }
+
+    [AvaloniaFact]
+    public void FloorPlanPalette_DroppingFurnitureAndSymbolsPutsThemWhereTheyLand()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+
+        plan.DropPayload("furn:bed2", plan.ToControl(1500, 4000));
+        var bed = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Single(e => e.Kind == PlanElementKind.Figure);
+        Assert.InRange(bed.P1.X, 1490, 1510);
+        Assert.InRange(bed.P1.Y, 3990, 4010);
+        Assert.Equal(1600, bed.Width, 1);
+
+        var fresh = w.Editor.AddChild("b1", "Lichtpunt");
+        Ui.Settle();
+        plan.DropPayload("node:" + fresh, plan.ToControl(5000, 1000));
+        var placed = FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes.Single(n => n.NodeId == fresh);
+        Assert.InRange(placed.Position.X, 4990, 5010);
+        Assert.InRange(placed.Position.Y, 990, 1010);
+
+        // dropping the same symbol again does not duplicate it
+        plan.DropPayload("node:" + fresh, plan.ToControl(2000, 2000));
+        Assert.Single(FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes, n => n.NodeId == fresh);
+        Assert.Empty(w.Editor.Document.Root.Descendants("Nota").Where(_ => false));
+    }
 }

@@ -22,6 +22,27 @@ public sealed class FloorPlanView : Control
     public string? SelectedNodeId { get; set; }
     public event Action<string, double, double>? NodeMoved;
 
+    /// <summary>Something from the palette was dropped: its payload ("furn:id" / "node:id") and the spot in millimetres.</summary>
+    public event Action<string, Pt>? PaletteDropped;
+
+    /// <summary>Handles a drop at a point of this control (control coordinates); also used by tests.</summary>
+    public void DropPayload(string payload, Point controlPoint) =>
+        PaletteDropped?.Invoke(payload, new Pt(controlPoint.X / _scale, controlPoint.Y / _scale));
+
+    void WireDrop()
+    {
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = e.DataTransfer.TryGetText() is { } t && (t.StartsWith("furn:") || t.StartsWith("node:")) ? DragDropEffects.Copy : DragDropEffects.None;
+        });
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (e.DataTransfer.TryGetText() is { } t && (t.StartsWith("furn:") || t.StartsWith("node:")))
+            { DropPayload(t, e.GetPosition(this)); e.Handled = true; }
+        });
+    }
+
     // ---- symbol labels (reference "T1" and note text): drawn from the shared layout, draggable, double-click resets
     IReadOnlyList<PlanLabel> _labels = [];
     float _printScale = 0.05f;
@@ -88,6 +109,7 @@ public sealed class FloorPlanView : Control
         GestureRecognizers.Add(new PinchGestureRecognizer());
         AddHandler(PinchEvent, (_, e) => { ZoomBy(e.Scale / _pinchBase); _pinchBase = e.Scale; });
         AddHandler(PinchEndedEvent, (_, _) => _pinchBase = 1);
+        WireDrop();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

@@ -33,6 +33,7 @@ public partial class PlanTab : UserControl, IZoomTab
         ToolBox.SelectedIndex = 0;
         ToolBox.SelectionChanged += (_, _) => Plan.Tool = Enum.Parse<FloorPlanView.PlanTool>((string)ToolBox.SelectedItem!);
         BuildPalette();
+        Plan.PaletteDropped += OnPaletteDropped;
 
         Plan.NodeMoved += (id, x, y) => Editor?.MovePlanNode(id, x, y);
         Plan.LabelMoved += (label, x, y) => Editor?.SetPlanLabelOffset(label.Node, label.Kind, x, y);
@@ -107,8 +108,10 @@ public partial class PlanTab : UserControl, IZoomTab
             foreach (var item in FurnitureLibrary.All.Where(i => i.Category == category))
             {
                 var it = item;
-                wrap.Children.Add(PaletteBuilder.PictureButton("Furn_" + it.Id, $"{it.Name} ({it.WidthMm / 10:0} x {it.HeightMm / 10:0} cm)",
-                    FurnitureLibrary.Thumbnail(it, 76, 60), 70, 54, () => AddFurniture(it)));
+                var button = PaletteBuilder.PictureButton("Furn_" + it.Id, $"{it.Name} ({it.WidthMm / 10:0} x {it.HeightMm / 10:0} cm): click to add, or drag onto the plan",
+                    FurnitureLibrary.Thumbnail(it, 76, 60), 70, 54, () => AddFurniture(it));
+                PaletteBuilder.EnableDrag(button, PaletteBuilder.FurniturePrefix + it.Id);
+                wrap.Children.Add(button);
             }
             Palette.Children.Add(PaletteBuilder.Group(category, wrap, open: category == "Living"));
         }
@@ -120,6 +123,20 @@ public partial class PlanTab : UserControl, IZoomTab
         var page = CurrentPage();
         if (Editor == null || page == null) return;
         Editor.AddFurniture(page, item, ViewCenter(page));
+    }
+
+    /// <summary>A palette item was dropped on the plan: furniture is added, an electrical symbol is placed, centred on the drop point.</summary>
+    void OnPaletteDropped(string payload, Pt at)
+    {
+        var page = CurrentPage();
+        if (Editor == null || page == null) return;
+        if (payload.StartsWith(PaletteBuilder.FurniturePrefix) && FurnitureLibrary.Find(payload[PaletteBuilder.FurniturePrefix.Length..]) is { } item)
+            Editor.AddFurniture(page, item, at);
+        else if (payload.StartsWith(PaletteBuilder.NodePrefix))
+        {
+            var id = payload[PaletteBuilder.NodePrefix.Length..];
+            if (!page.Nodes.Any(n => n.NodeId == id)) Editor.PlaceNodeOnPlan(page, id, at.X, at.Y);
+        }
     }
 
     static Pt ViewCenter(PlanPage page) =>
@@ -145,6 +162,7 @@ public partial class PlanTab : UserControl, IZoomTab
             var text = node.Attributes.TryGetValue("Tekst", out var t) && t.Length > 0 ? $"{node.DisplayName}: {t}" : node.DisplayName;
             var b = new Button { Name = "Place_" + node.Id, Content = text, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, FontSize = 12 };
             b.Click += (_, _) => { if (CurrentPage() is { } pg) { Editor?.PlaceNodeOnPlan(pg, node.Id, ViewCenter(pg).X, ViewCenter(pg).Y); } };
+            PaletteBuilder.EnableDrag(b, PaletteBuilder.NodePrefix + node.Id);
             _unplaced.Children.Add(b);
         }
     }
