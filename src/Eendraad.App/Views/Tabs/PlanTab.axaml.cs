@@ -39,6 +39,7 @@ public partial class PlanTab : UserControl, IZoomTab
         Plan.LabelMoved += (label, x, y) => Editor?.SetPlanLabelOffset(label.Node, label.Kind, x, y);
         Plan.LabelReset += label => Editor?.ClearPlanLabelOffset(label.Node, label.Kind);
         Plan.FigureMoved += (f, x, y) => Editor?.MoveFigure(f, x, y);
+        Plan.FigureResized += (f, w, h, x, y) => Editor?.ResizeFigure(f, w, h, x, y);
         Plan.ElementDrawn += (kind, a, b) =>
         {
             var page = CurrentPage();

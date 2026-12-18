@@ -63,4 +63,24 @@ public class FurnitureTests
         foreach (var v in SymbolGallery.All)
             Assert.True(SymbolGallery.Thumbnail(v).Length > 100, v.Title);
     }
+
+    [Fact]
+    public void ResizeFigureChangesSizeAndCentreAsOneUndoStep()
+    {
+        var doc = DraadDocument.CreateNew();
+        var editor = new DraadEditor(doc);
+        editor.AddPlanPage();
+        editor.AddFurniture(FloorPlanReader.Read(doc).Pages[0], FurnitureLibrary.Find("bed2")!, new Pt(2000, 2000));
+        var fig = FloorPlanReader.Read(doc).Pages[0].Elements.Single();
+
+        editor.ResizeFigure(fig, 800, 1000, 1500, 1800);
+        var after = FloorPlanReader.Read(doc).Pages[0].Elements.Single();
+        Assert.Equal((800d, 1000d), (after.Width, after.Height));
+        Assert.Equal(new Pt(1500, 1800), after.P1);
+
+        editor.Undo();
+        var undone = FloorPlanReader.Read(doc).Pages[0].Elements.Single();
+        Assert.Equal((1600d, 2000d), (undone.Width, undone.Height));
+        Assert.Equal(new Pt(2000, 2000), undone.P1);
+    }
 }

@@ -131,6 +131,58 @@ public sealed class FloorPlanView : Control
     public event Action? SelectionChanged;
 
     Pt? _drawStart, _drawEnd;
+    // ---- resizing a selected figure by its handles (corners keep the proportions unless Shift is held)
+    static readonly (int X, int Y)[] HandleDirs = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
+    PlanElement? _resizeFig;
+    (int X, int Y) _resizeDir;
+    double _resizeW, _resizeH;
+    Pt _resizeCenter;
+
+    /// <summary>The figure was resized: figure, new width and height, new centre (all millimetres).</summary>
+    public event Action<PlanElement, double, double, double, double>? FigureResized;
+
+    static Pt Rotate(double x, double y, double deg)
+    {
+        var r = deg * Math.PI / 180; double c = Math.Cos(r), s = Math.Sin(r);
+        return new Pt(x * c - y * s, x * s + y * c);
+    }
+
+    /// <summary>Handle positions of a figure in plan millimetres, in the order of <see cref="HandleDirs"/>.</summary>
+    public static IReadOnlyList<Pt> HandlePositions(PlanElement f) => HandleDirs.Select(d =>
+    {
+        var o = Rotate(d.X * f.Width / 2, d.Y * f.Height / 2, f.AngleDeg);
+        return new Pt(f.P1.X + o.X, f.P1.Y + o.Y);
+    }).ToList();
+
+    /// <summary>Which handle of the selected figure is under a control-space point (null if none).</summary>
+    (int X, int Y)? HitHandle(Point p)
+    {
+        if (SelectedElement is not { Kind: PlanElementKind.Figure } f) return null;
+        var pos = HandlePositions(f);
+        double x = p.X / _scale, y = p.Y / _scale, r = 9 / _scale;
+        for (var i = 0; i < pos.Count; i++)
+            if (Math.Abs(pos[i].X - x) <= r && Math.Abs(pos[i].Y - y) <= r) return HandleDirs[i];
+        return null;
+    }
+
+    void ResizeTo(Point p, bool keepProportions)
+    {
+        var f = _resizeFig!; var (sx, sy) = _resizeDir;
+        double dx = p.X / _scale - f.P1.X, dy = p.Y / _scale - f.P1.Y;
+        var r = -f.AngleDeg * Math.PI / 180;
+        double lx = dx * Math.Cos(r) - dy * Math.Sin(r), ly = dx * Math.Sin(r) + dy * Math.Cos(r);   // pointer in the figure's own axes
+        double w = sx != 0 ? sx * lx + f.Width / 2 : f.Width, h = sy != 0 ? sy * ly + f.Height / 2 : f.Height;
+        if (sx != 0 && sy != 0 && keepProportions)
+        {
+            var k = Math.Max(w / f.Width, h / f.Height);
+            w = f.Width * k; h = f.Height * k;
+        }
+        w = Math.Max(100, Math.Round(w / 10) * 10); h = Math.Max(100, Math.Round(h / 10) * 10);
+        // the edge opposite the handle stays where it is, so the centre moves by half the change
+        var shift = Rotate(sx * (w - f.Width) / 2, sy * (h - f.Height) / 2, f.AngleDeg);
+        _resizeW = w; _resizeH = h; _resizeCenter = new Pt(f.P1.X + shift.X, f.P1.Y + shift.Y);
+    }
+
     PlanElement? _dragFig;
     Pt _figPos, _figGrab;
     public event Action<PlanElement, double, double>? FigureMoved;
@@ -176,6 +228,13 @@ public sealed class FloorPlanView : Control
             e.Pointer.Capture(this);
             return;
         }
+        if (HitHandle(pt) is { } handle && SelectedElement is { } selFig)
+        {
+            _resizeFig = selFig; _resizeDir = handle;
+            _resizeW = selFig.Width; _resizeH = selFig.Height; _resizeCenter = selFig.P1;
+            e.Pointer.Capture(this);
+            return;
+        }
         var hit = HitNode(pt);
         if (HitLabel(pt) is { } label)
         {
@@ -207,6 +266,12 @@ public sealed class FloorPlanView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         var p = e.GetPosition(this);
+        if (_resizeFig != null) { ResizeTo(p, !e.KeyModifiers.HasFlag(KeyModifiers.Shift)); InvalidateVisual(); return; }
+        if (Tool == PlanTool.Select && _resizeFig == null && HitHandle(p) is { } hover)
+        {
+            Cursor = new Cursor(hover.X == 0 ? StandardCursorType.SizeNorthSouth : hover.Y == 0 ? StandardCursorType.SizeWestEast : StandardCursorType.BottomRightCorner);
+            return;
+        }
         if (_dragLabel != null)
         {
             _labelDelta = new Pt(p.X / _scale - _labelGrab.X, p.Y / _scale - _labelGrab.Y);
@@ -246,6 +311,15 @@ public sealed class FloorPlanView : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        if (_resizeFig is { } resized)
+        {
+            _resizeFig = null;
+            e.Pointer.Capture(null);
+            if (_resizeW != resized.Width || _resizeH != resized.Height)
+                FigureResized?.Invoke(resized, _resizeW, _resizeH, _resizeCenter.X, _resizeCenter.Y);
+            InvalidateVisual();
+            return;
+        }
         if (_dragLabel is { } dragged)
         {
             var moved = _labelDelta; _dragLabel = null; _labelDelta = default;
@@ -301,12 +375,21 @@ public sealed class FloorPlanView : Control
         {
             var bmp = Bitmap(f.Image!);
             if (bmp == null) continue;
-            var c = _dragFig != null && ReferenceEquals(_dragFig.Source, f.Source) ? _figPos : f.P1;
+            var resizing = _resizeFig != null && ReferenceEquals(_resizeFig.Source, f.Source);
+            var c = resizing ? _resizeCenter : _dragFig != null && ReferenceEquals(_dragFig.Source, f.Source) ? _figPos : f.P1;
+            double fw = resizing ? _resizeW : f.Width, fh = resizing ? _resizeH : f.Height;
             using var __ = ctx.PushTransform(Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(f.AngleDeg * Math.PI / 180) * Matrix.CreateTranslation(c.X, c.Y));
-            var rect = new Rect(c.X - f.Width / 2, c.Y - f.Height / 2, f.Width, f.Height);
+            var rect = new Rect(c.X - fw / 2, c.Y - fh / 2, fw, fh);
             ctx.DrawImage(bmp, rect);
             if (SelectedElement != null && ReferenceEquals(SelectedElement.Source, f.Source))
-                ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#e07000")), 20), rect);
+            {
+                var accent = new SolidColorBrush(Color.Parse("#e07000"));
+                ctx.DrawRectangle(null, new Pen(accent, 20), rect);
+                // handles: a constant on-screen size whatever the zoom
+                var hs = 9 / _scale;
+                foreach (var (dx, dy) in HandleDirs)
+                    ctx.DrawRectangle(Brushes.White, new Pen(accent, 2 / _scale), new Rect(c.X + dx * fw / 2 - hs / 2, c.Y + dy * fh / 2 - hs / 2, hs, hs));
+            }
         }
 
         foreach (var e in page.Elements)

@@ -108,6 +108,14 @@ public sealed class DraadEditor
     public XElement AddFurniture(PlanPage page, FurnitureItem item, Pt center) =>
         AddFigure(page, FurnitureLibrary.RenderPng(item), center, item.WidthMm, item.HeightMm);
 
+    /// <summary>Resizes a figure (and moves its centre, since dragging one edge shifts it) as a single undo step.</summary>
+    public void ResizeFigure(PlanElement fig, double width, double height, double centerX, double centerY)
+    {
+        var src = fig.Source ?? throw new ArgumentException("No source.");
+        var c = src.Element("Center") ?? throw new InvalidDataException("Figure without Center.");
+        Do(new ResizeFig(src, c, F(width), F(height), centerX, centerY));
+    }
+
     public void MoveFigure(PlanElement fig, double x, double y)
     {
         var c = fig.Source?.Element("Center") ?? throw new InvalidDataException("Figure without Center.");
@@ -263,6 +271,24 @@ public sealed class DraadEditor
         {
             if (_parent == null) return;
             if (_prev != null) _prev.AddAfterSelf(el); else _parent.AddFirst(el);
+        }
+    }
+
+    sealed class ResizeFig(XElement fig, XElement center, string w, string h, double cx, double cy) : IEdit
+    {
+        string? _ow, _oh, _ox, _oy;
+        static string N(double v) => v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
+        public void Apply()
+        {
+            _ow = fig.Attribute("Breedte")?.Value; _oh = fig.Attribute("Hoogte")?.Value;
+            _ox = center.Attribute("X")?.Value; _oy = center.Attribute("Y")?.Value;
+            fig.SetAttributeValue("Breedte", w); fig.SetAttributeValue("Hoogte", h);
+            center.SetAttributeValue("X", N(cx)); center.SetAttributeValue("Y", N(cy));
+        }
+        public void Revert()
+        {
+            fig.SetAttributeValue("Breedte", _ow); fig.SetAttributeValue("Hoogte", _oh);
+            center.SetAttributeValue("X", _ox); center.SetAttributeValue("Y", _oy);
         }
     }
 

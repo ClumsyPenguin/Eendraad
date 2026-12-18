@@ -882,4 +882,52 @@ public class AppFlowTests
         Assert.Single(FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes, n => n.NodeId == fresh);
         Assert.Empty(w.Editor.Document.Root.Descendants("Nota").Where(_ => false));
     }
+
+    // ---- resizing furniture
+
+    static PlanElement OnlyFigure(MainWindow w) =>
+        FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Single(e => e.Kind == PlanElementKind.Figure);
+
+    [AvaloniaFact]
+    public void FloorPlan_DraggingACornerHandleResizesFurnitureKeepingTheOppositeCorner()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        plan.DropPayload("furn:sofa2", plan.ToControl(3000, 4000));          // 1800 x 900, centred at 3000,4000
+        w.Click(plan.PointIn(plan.ToControl(3000, 4000), w));                  // select it
+        var fig = OnlyFigure(w);
+        var handles = FloorPlanView.HandlePositions(fig);
+        var corner = handles[4];                                               // bottom-right, (900, 450) from the centre
+        Assert.Equal(3900, corner.X, 1); Assert.Equal(4450, corner.Y, 1);
+
+        // drag it 900 mm right and 450 mm down: the proportions are kept, so the sofa doubles
+        w.Drag(plan.PointIn(plan.ToControl(corner.X, corner.Y), w), plan.PointIn(plan.ToControl(corner.X + 1800, corner.Y + 900), w));
+        var resized = OnlyFigure(w);
+        Assert.InRange(resized.Width, 3550, 3650);
+        Assert.InRange(resized.Height, 1750, 1850);
+        // the top-left corner has not moved
+        Assert.InRange(resized.P1.X - resized.Width / 2, 2090, 2110);
+        Assert.InRange(resized.P1.Y - resized.Height / 2, 3540, 3560);
+
+        w.Editor!.Undo();                                                      // one undo step restores size and position
+        var back = OnlyFigure(w);
+        Assert.Equal(1800, back.Width, 1); Assert.Equal(900, back.Height, 1);
+        Assert.Equal(new Pt(3000, 4000), back.P1);
+    }
+
+    [AvaloniaFact]
+    public void FloorPlan_EdgeHandleStretchesOneDirectionOnly()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        plan.DropPayload("furn:rug", plan.ToControl(3000, 4000));              // 2000 x 1400
+        w.Click(plan.PointIn(plan.ToControl(3000, 4000), w));
+        var right = FloorPlanView.HandlePositions(OnlyFigure(w))[3];           // middle of the right edge
+        w.Drag(plan.PointIn(plan.ToControl(right.X, right.Y), w), plan.PointIn(plan.ToControl(right.X + 600, right.Y + 300), w));
+        var r = OnlyFigure(w);
+        Assert.InRange(r.Width, 2550, 2650);
+        Assert.Equal(1400, r.Height, 1);                                       // height untouched
+    }
 }
