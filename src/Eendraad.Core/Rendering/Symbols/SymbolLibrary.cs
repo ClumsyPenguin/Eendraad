@@ -12,6 +12,22 @@ public static class SymbolLibrary
 
     static readonly Dictionary<string, string[]> Symbols = new();
 
+    static readonly string[] Bell = ["M2,12 H9", "M9,5 V19", "M9,5 A7,7 0 0 1 9,19"];
+    static readonly Dictionary<string, string[]> Variants = new()
+    {
+        ["Geluidsbron:Bel"] = Bell,
+        ["Geluidsbron:Zoemer"] = ["M2,12 H9", "M9,6 V18", "M9,6 H13 Q17,6 17,12 Q17,18 13,18 H9"],
+        ["Geluidsbron:Hoorn"] = ["M2,12 H7", "M7,9 H12 V15 H7 Z", "M12,10 L19,7 V17 L12,14"],
+        ["Geluidsbron:Sirene"] = ["M2,12 H7", "M7,5 L20,12 L7,19 Z"],
+        ["Verwarmingstoestel:Accumulatie"] = ["M2,12 H4", "M4,4 H22 V20 H4 Z", "M7,7 H19 V17 H7 Z", "M10,7 V17", "M13,7 V17", "M16,7 V17"],
+        ["Verwarmingstoestel:AccumulatieVentilator"] = ["M2,12 H4", "M4,4 H22 V20 H4 Z", "M6,7 H14 V17 H6 Z", "M8,7 V17", "M10,7 V17", "M12,7 V17",
+            "M17,12 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0", "M20,12 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0"],
+        ["Verwarmingstoestel:Ventilator"] = ["M2,12 H5", "M5,5 H21 V19 H5 Z", "M8,5 V19", "M11,5 V19", "M14.5,12 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0", "M18,12 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0"],
+        ["Boiler:Accumulatie"] = ["M12,12 m-10.5,0 a10.5,10.5 0 1,0 21,0 a10.5,10.5 0 1,0 -21,0", "M12,12 m-7.5,0 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0", "M8,8 V16", "M12,4.5 V19.5", "M16,8 V16"],
+        ["Drukknop:Verklikkerlamp"] = ["M12,12 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0", "M12,12 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0", "M9.5,9.5 L14.5,14.5", "M14.5,9.5 L9.5,14.5"],
+        ["Drukknop:Afgeschermd"] = ["M10,12 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0", "M10,12 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0", "M20,3 H22 V8 H20", "M20,21 H22 V16 H20"],
+    };
+
     static SymbolLibrary()
     {
         Symbols["AutomatischeSchakelaar"] = ["M12,2 V8", "M12,8 L18,16", "M9,16 H15", "M12,16 V22"];
@@ -41,7 +57,7 @@ public static class SymbolLibrary
         Symbols["Intercom"] = ["M4,4 H20 V20 H4 Z", "M8,9 H16", "M8,13 H16", "M8,17 H12"];
         Symbols["Ketel"] = ["M4,4 H20 V20 H4 Z", "M9,17 Q9,12 12,7 Q15,12 15,17 Z"];
         Symbols["Luidspreker"] = ["M4,9 H9 L15,4 V20 L9,15 H4 Z"];
-        Symbols["Geluidsbron"] = ["M4,10 H8 V14 H4 Z", "M8,10 L14,6 V18 L8,14", "M17,9 A4,4 0 0 1 17,15"];
+        Symbols["Geluidsbron"] = Bell;
         Symbols["Microfoon"] = ["M9,4 H15 V12 A3,3 0 0 1 9,12 Z", "M5,12 A7,7 0 0 0 19,12", "M12,19 V22"];
         Symbols["Monitor"] = ["M3,5 H21 V16 H3 Z", "M9,20 H15", "M12,16 V20"];
         Symbols["Touchscreen"] = ["M3,5 H21 V16 H3 Z", "M9,20 H15", "M12,16 V20", "M10,8 L14,12"];
@@ -53,10 +69,10 @@ public static class SymbolLibrary
         Symbols["Stekker"] = ["M7,8 H17 V14 A5,5 0 0 1 7,14 Z", "M9,3 V8", "M15,3 V8"];
         Symbols["Transformator"] = ["M9,12 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0", "M15,12 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0"];
         Symbols["Ventiel"] = ["M4,6 L20,18 V6 L4,18 Z"];
-        Symbols["Verwarmingstoestel"] = ["M3,4 H21 V20 H3 Z", "M5,12 L8,8 L11,16 L14,8 L17,16 L19,12"];
+        Symbols["Verwarmingstoestel"] = ["M2,12 H5", "M5,5 H21 V19 H5 Z", "M8,5 V19", "M11,5 V19", "M14,5 V19", "M17,5 V19"];
         Symbols["Voorschakelapparaat"] = ["M3,8 H21 V16 H3 Z", "M6,12 H18"];
-        Symbols["Aansluitklem"] = ["M12,12 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0", "M2,12 H8", "M16,12 H22"];
-        Symbols["Aftakkast"] = ["M4,4 H20 V20 H4 Z", "M4,12 H20", "M12,12 V20"];
+        Symbols["Aansluitklem"] = [Circle, "M12,12 m-1.4,0 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0"];
+        Symbols["Aftakkast"] = ["M2,12 H5", "M5,7 H19 V17 H5 Z", "M12,12 m-1.4,0 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0", "M19,12 H22"];
         Symbols["Kiezer"] = [Circle, "M7,17 L12,12 L17,7"];
         Symbols["Beveiligingscontact"] = ["M3,3 H21 V21 H3 Z", "M5,16 H10 L16,8", "M16,16 H19"];
         Symbols["Trillingsdetector"] = ["M3,12 H7 L9,6 L12,18 L15,6 L17,12 H21"];
@@ -66,6 +82,22 @@ public static class SymbolLibrary
 
     /// <summary>Kinds that have a dedicated symbol, sorted by name.</summary>
     public static IReadOnlyList<string> Known => Symbols.Keys.Order().ToList();
+
+    /// <summary>The symbol of a node, taking its type and options into account (a siren is not a bell, a heater may store heat).</summary>
+    public static IReadOnlyList<string> Get(DiagramNode n)
+    {
+        string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
+        var key = n.Kind switch
+        {
+            "Geluidsbron" => "Geluidsbron:" + A("Type"),
+            "Verwarmingstoestel" => A("Accumulatie") == "Ja" ? (A("Ventilator") == "Ja" ? "Verwarmingstoestel:AccumulatieVentilator" : "Verwarmingstoestel:Accumulatie")
+                : A("Ventilator") == "Ja" ? "Verwarmingstoestel:Ventilator" : "",
+            "Boiler" => A("Accumulatie") == "Ja" ? "Boiler:Accumulatie" : "",
+            "Drukknop" => A("Verklikkerlamp") == "Ja" ? "Drukknop:Verklikkerlamp" : A("Afgeschermd") == "Ja" ? "Drukknop:Afgeschermd" : "",
+            _ => "",
+        };
+        return key.Length > 0 && Variants.TryGetValue(key, out var v) ? v : Get(n.Kind);
+    }
 
     public static IReadOnlyList<string> Get(string kind) =>
         Symbols.TryGetValue(kind, out var s) ? s : ["M3,3 H21 V21 H3 Z"];

@@ -47,6 +47,14 @@ public static class PropertyCatalog
             Flag("Dimmer", "Dimmer"), Flag("Trekschakelaar", "Pull switch"), Flag("Verklikkerlamp", "Indicator lamp"),
             Splash, Placement, Label,
         ],
+        ["Drukknop"] =
+        [
+            Flag("Verklikkerlamp", "Indicator lamp"), Flag("Afgeschermd", "Guarded (break glass)"), Flag("Dimmer", "Dimmer"), Flag("Rolluikdrukknop", "Shutter button"),
+            Number("AantalKnoppen", "Number of buttons"), Splash, Label,
+        ],
+        ["Geluidsbron"] = [Choice("Type", "Type", "Bel", "Zoemer", "Hoorn", "Sirene"), Flag("Autonoom", "Stand-alone"), Number("Aantal", "Number"), Label],
+        ["Verwarmingstoestel"] = [Flag("Accumulatie", "Heat storage"), Flag("Ventilator", "Built-in fan"), Label],
+        ["Boiler"] = [Flag("Accumulatie", "Heat storage"), Label],
         ["Lichtpunt"] =
         [
             Choice("Type", "Type", "TL", "Spot", "LED", "LEDStrip", "Signalisatielamp"),
