@@ -56,6 +56,9 @@ public static class PropertyCatalog
         ],
         ["Geluidsbron"] = [Choice("Type", "Type", "Bel", "Zoemer", "Hoorn", "Sirene"), Flag("Autonoom", "Stand-alone"), Number("Aantal", "Number"), Label],
         ["Verwarmingstoestel"] = [Flag("Accumulatie", "Heat storage"), Flag("Ventilator", "Built-in fan"), Label],
+        ["Slot"] = [Choice("Type", "Type", "Codeslot", "Inschakelslot", "Tijdslot"), Number("Aantal", "Number"), Label],
+        ["Bewegingsdetector"] = [Choice("Type", "Type", "Gericht", "Gespreid", "Rondom", "Algemeen"), Flag("Infrarood", "Infrared"), Flag("Ultrasoon", "Ultrasonic"), Flag("Radar", "Radar"), Number("Aantal", "Number"), Label],
+        ["Transformator"] = [Flag("Beschermingstransformator", "Isolating transformer"), Flag("Kortsluitvast", "Short-circuit proof"), Label],
         ["Boiler"] = [Flag("Accumulatie", "Heat storage"), Label],
         ["Lichtpunt"] =
         [
