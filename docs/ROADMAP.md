@@ -34,21 +34,31 @@ How symbols are drawn: `src/Eendraad.Core/Rendering/Symbols/ItemSymbols.cs` (`Dr
 - [x] 1. **Cable markings** (done: `SchemaRenderer.CableMarks`) on the wire of a circuit: in a wall, on a wall, in a conduit, underground, overhead, conductor-count slashes
   (3 slashes for 3, "n" for more), two cables. Attributes already exist (`Plaatsing`, `InBuis`, `AantalGeleiders`).
 - [~] 2. **Differential** ring and dashed link: DONE. Still open: breaker tripping letters (M, O), **fuse** (rectangle, e.g. "gG 16A").
-- [ ] 3. **Boxes:** plain circle box, junction/branch/connection boxes (three variants), distribution board rectangle.
-- [ ] 4. **Push buttons and sounders:** push button, with indicator lamp, guarded, bell, buzzer, horn, siren.
+- [x] 3. **Boxes:** done: junction box (`Aftakkast`), connection box (`Aansluitklem`). Not done: plain circle box, third connection variant.
+- [x] 4. **Push buttons and sounders:** done (`Drukknop` Verklikkerlamp/Afgeschermd, `Geluidsbron` Type Bel/Zoemer/Hoorn/Sirene).
 - [ ] 5. **Switch types:** delayed opening ("t"), time switch, clock switch, impulse switch, thermostat, key/round-control, motion sensor,
   switch in a distribution board; indicator-lamp switch as the AREI draws it (circle with a cross at the base).
 - [ ] 6. **Sockets:** with two-pole switch, with interlocked switch, with isolating transformer (shaver), data socket, socket in a board;
   the half-waterproof "h" mark (a known gap: it is not drawn on sockets).
 - [ ] 7. **Lighting:** fitting with built-in switch, emergency lighting (connected / self-contained), ballast, three-tube fluorescent,
   projector variants (narrow / wide beam).
-- [ ] 8. **Heating and appliances:** heater, heater with storage, with storage and fan, boiler with storage, freezer (three snowflakes),
+- [~] 8. **Heating and appliances:** DONE: heater, storage heater, storage + fan, boiler, storage boiler. OPEN: freezer (three snowflakes),
   washing machine and dryer as drawn in the AREI, oven top line, door lock, clocks.
 - [ ] 9. **Sources and domotics:** transformer, DC-to-DC converter, and the AREI domotics control box (top row: local button, wireless,
   programmed, detection; bottom: base symbol). Ours shows AC/DC corners, which is Trikker's meaning.
 
 When a group is done: add the variants to `SymbolGallery`, property editors and Dutch strings, tests (a drawing test that every variant draws
 and has a width; UI test where a flow changes), regenerate `docs/screenshots/symbols.png` (`eendraad gallery`), tick the box above, commit, push.
+
+## Trikker's own attributes per node kind (decompiled, use these names; values are `Ja`/`Nee` for flags)
+
+Variants are chosen in `SymbolLibrary.Get(DiagramNode)` (generic icons) or `ItemSymbols.DrawItem` (hand-drawn kinds). Still unused attributes:
+- `Contactdoos`: Kinderbescherming, IngebouwdeSchakelaar (`Polen`), IngebouwdeTransformator, InBord, Beschermingsgeleider, Nulgeleider, AantalFasen.
+- `Lichtpunt`: IngebouwdeSchakelaar, IngebouwdeSensor, NoodverlivhtingType (sic), AantalBuislampen, HalfWaterdicht.
+- `Schakelaar`: VertraagdeOpening, InBord, Signalisatielamp, Rolluikschakelaar, AantalPolen, HalfWaterdicht.
+- `Bewegingsdetector`: Type, Infrarood, Ultrasoon, Radar. `Slot`: Type. `Transformator`: Beschermingstransformator, Kortsluitvast, Veiligheidstransformator.
+- `Drukknop`: HalfWaterdicht, Rolluikdrukknop, CompactSymbool, Schaal. `Aftakkast`/`Omvormer`: CompactSymbool. `Zonnepaneel`: Symbool. `Omvormer`: SymboolIngang/SymboolUitgang.
+- Plan view uses `SymbolLibrary.Get(kind)` (no attributes: `PlanNode` does not carry the node); variants there fall back to the base icon.
 
 ## Other ideas, in no particular order
 

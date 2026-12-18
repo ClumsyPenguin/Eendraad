@@ -28,6 +28,13 @@ public static class SymbolGallery
         E("Microwave", "Toestel", ("Type", "Microgolfoven")), E("Fridge", "Toestel", ("Type", "Koelkast")),
         E("Dishwasher", "Toestel", ("Type", "Vaatwasmachine")), E("Washing machine", "Toestel", ("Type", "Wasmachine")),
         E("EV charger", "Toestel", ("Type", "LaadpuntAuto")), E("Other appliance", "Toestel", ("Type", "Ventilator")),
+        E("Push button", "Drukknop"), E("Button + lamp", "Drukknop", ("Verklikkerlamp", "Ja")), E("Guarded button", "Drukknop", ("Afgeschermd", "Ja")),
+        E("Bell", "Geluidsbron", ("Type", "Bel")), E("Buzzer", "Geluidsbron", ("Type", "Zoemer")), E("Horn", "Geluidsbron", ("Type", "Hoorn")),
+        E("Siren", "Geluidsbron", ("Type", "Sirene")),
+        E("Junction box", "Aftakkast"), E("Connection box", "Aansluitklem"),
+        E("Heater", "Verwarmingstoestel"), E("Storage heater", "Verwarmingstoestel", ("Accumulatie", "Ja")),
+        E("Storage heater + fan", "Verwarmingstoestel", ("Accumulatie", "Ja"), ("Ventilator", "Ja")),
+        E("Boiler", "Boiler"), E("Storage boiler", "Boiler", ("Accumulatie", "Ja")),
         E("Solar panel", "Zonnepaneel"), E("Domotics module", "DomoticaModule"), E("Meter", "Teller"),
     ];
 

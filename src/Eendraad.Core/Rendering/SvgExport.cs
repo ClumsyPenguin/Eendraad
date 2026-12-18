@@ -27,7 +27,7 @@ public static class SvgExport
             var x = (10 + n.X).ToString("0.#", inv); var y = (10 + n.Y).ToString("0.#", inv);
             sb.AppendLine($"<rect x=\"{x}\" y=\"{y}\" width=\"{n.W}\" height=\"{n.H}\" rx=\"4\" fill=\"#f4f6fa\" stroke=\"#335\"/>");
             var sy = (10 + n.Y + 6).ToString("0.#", inv); var sx = (10 + n.X + 4).ToString("0.#", inv);
-            sb.AppendLine($"<g transform=\"translate({sx},{sy}) scale(1)\" fill=\"none\" stroke=\"#223\" stroke-width=\"1.3\">{string.Join("", SymbolLibrary.Get(n.Node.Kind).Select(d => $"<path d=\"{d}\"/>"))}</g>");
+            sb.AppendLine($"<g transform=\"translate({sx},{sy}) scale(1)\" fill=\"none\" stroke=\"#223\" stroke-width=\"1.3\">{string.Join("", SymbolLibrary.Get(n.Node).Select(d => $"<path d=\"{d}\"/>"))}</g>");
             sb.AppendLine($"<text x=\"{(10 + n.X + 32).ToString("0.#", inv)}\" y=\"{(10 + n.Y + 14).ToString("0.#", inv)}\" font-weight=\"bold\">{WebUtility.HtmlEncode(n.Node.DisplayName)}</text>");
             if (n.Node.Label.Length > 0)
                 sb.AppendLine($"<text x=\"{(10 + n.X + 32).ToString("0.#", inv)}\" y=\"{(10 + n.Y + 28).ToString("0.#", inv)}\">{WebUtility.HtmlEncode(Trunc(n.Node.Label, 18))}</text>");

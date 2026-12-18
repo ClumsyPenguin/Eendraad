@@ -182,7 +182,7 @@ internal static class ItemSymbols
                 // Generic symbol from the library, scaled to fit the row.
                 if (!plan) c.DrawLine(x, y, x + 6, y, s);
                 c.Save(); c.Translate(x + 6, y - 7); c.Scale(0.58f);
-                foreach (var d in SymbolLibrary.Get(n.Kind)) using (var p = SKPath.ParseSvgPathData(d)) c.DrawPath(p, s);
+                foreach (var d in SymbolLibrary.Get(n)) using (var p = SKPath.ParseSvgPathData(d)) c.DrawPath(p, s);
                 c.Restore();
                 return x + 24;
             }
