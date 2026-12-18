@@ -1,0 +1,60 @@
+# Roadmap and handoff
+
+Start here when picking the project up. Also see `README.md`, `docs/ARCHITECTURE.md`, `docs/FORMAT.md`, `docs/BROWSER.md`.
+
+## State
+
+Working and tested (see the README for the feature list): schema preview that is also the editor (everything clickable), floor plan with
+furniture, backgrounds (image or PDF) with a calibrated scale, plan-first placement of symbols on circuits, checks, Dutch/English, light/dark,
+desktop and browser (AOT) hosts. There is no Diagram tab any more; the side panel has a *Structure* list for nodes the page does not draw.
+
+Not verified by the maintainer's hands yet: Trikker round-trip of files with backgrounds or plan-first symbols, real iPad use, the GitHub
+workflows (they have never run).
+
+## Conventions
+
+- Core has no UI types; Core produces everything drawn (schema, plan, PDF) with Skia. Hosts only show it.
+- Dutch strings for the UI: add the English text with `Loc.T("...")` (or in XAML) and its Dutch line in `Loc.Nl.cs`; a unit test fails otherwise.
+- Test everything: unit tests in `tests/Eendraad.Tests`, headless UI flows in `tests/Eendraad.UiTests/AppFlowTests.cs`.
+- Look at drawings, do not trust coordinates: render a page and view it.
+- The file format is Trikker's XML; unknown content must survive load/save. Do not name the old file extension anywhere except the single
+  open-dialog pattern in `src/Eendraad.App/Views/ViewPrompts.cs`.
+- Commit and push after each finished piece of work.
+
+## AREI symbols: what is still missing
+
+Source: VOLTA "Symbolen eendraadschema" (August 2025), a summary of AREI Boek 1 chapter 2.13 (graphical symbols for a household installation).
+Check the official annex before relying on details. Draw our own geometry for the standard symbols; do not copy the VOLTA artwork.
+Everything below already loads and saves (the node kinds exist in Trikker's format); it is only drawn as a generic icon, or not offered.
+
+How symbols are drawn: `src/Eendraad.Core/Rendering/Symbols/ItemSymbols.cs` (`DrawItem`, one case per node kind), listed in the palette by
+`SymbolGallery.cs` (variants with attributes), icons in `SymbolLibrary.cs`, property editors in `Model/PropertyCatalog.cs`, widths in
+`Rendering/Schema/SchemaLayout.cs` (`ItemWidth`), click areas in `SchemaRenderer.ItemHalfHeight`.
+
+- [ ] 1. **Cable markings** on the wire of a circuit: in a wall, on a wall, in a conduit, underground, overhead, conductor-count slashes
+  (3 slashes for 3, "n" for more), two cables. Attributes already exist (`Plaatsing`, `InBuis`, `AantalGeleiders`).
+- [ ] 2. **Differential** with its ring (toroid) and dashed link, breaker tripping letters (M, O), **fuse** (rectangle, e.g. "gG 16A").
+- [ ] 3. **Boxes:** plain circle box, junction/branch/connection boxes (three variants), distribution board rectangle.
+- [ ] 4. **Push buttons and sounders:** push button, with indicator lamp, guarded, bell, buzzer, horn, siren.
+- [ ] 5. **Switch types:** delayed opening ("t"), time switch, clock switch, impulse switch, thermostat, key/round-control, motion sensor,
+  switch in a distribution board; indicator-lamp switch as the AREI draws it (circle with a cross at the base).
+- [ ] 6. **Sockets:** with two-pole switch, with interlocked switch, with isolating transformer (shaver), data socket, socket in a board;
+  the half-waterproof "h" mark (a known gap: it is not drawn on sockets).
+- [ ] 7. **Lighting:** fitting with built-in switch, emergency lighting (connected / self-contained), ballast, three-tube fluorescent,
+  projector variants (narrow / wide beam).
+- [ ] 8. **Heating and appliances:** heater, heater with storage, with storage and fan, boiler with storage, freezer (three snowflakes),
+  washing machine and dryer as drawn in the AREI, oven top line, door lock, clocks.
+- [ ] 9. **Sources and domotics:** transformer, DC-to-DC converter, and the AREI domotics control box (top row: local button, wireless,
+  programmed, detection; bottom: base symbol). Ours shows AC/DC corners, which is Trikker's meaning.
+
+When a group is done: add the variants to `SymbolGallery`, property editors and Dutch strings, tests (a drawing test that every variant draws
+and has a width; UI test where a flow changes), regenerate `docs/screenshots/symbols.png` (`eendraad gallery`), tick the box above, commit, push.
+
+## Other ideas, in no particular order
+
+- Page chooser for multi-page PDF backgrounds.
+- "Connect after the selected symbol" for more than switch-then-light chains (one switch, several lights in parallel).
+- Printing the background on the plan as an option.
+- Dragging symbols from the schema side panel onto the plan.
+- Verify and fix the GitHub workflows (`.github/workflows`); a GitHub Pages deployment of the browser build (not set up on purpose).
+- Trikker round-trip test by the maintainer.
