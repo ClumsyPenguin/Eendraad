@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Eendraad.Core\Eendraad.Core.csproj" />
+    <ProjectReference Include="..\..\src\Eendraad.Pdf\Eendraad.Pdf.csproj" />
   </ItemGroup>
 
 </Project>

@@ -312,7 +312,7 @@ public partial class PlanTab : UserControl, IZoomTab
         _background.Children.Add(import);
         if (bg == null)
         {
-            _background.Children.Add(new TextBlock { Text = Loc.T("Import a picture of the building (PNG or JPG), set its scale, then draw over it."), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.65, FontSize = 12 });
+            _background.Children.Add(new TextBlock { Text = Loc.T("Import a picture or PDF of the building, set its scale, then draw over it."), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.65, FontSize = 12 });
             return;
         }
 
@@ -377,10 +377,22 @@ public partial class PlanTab : UserControl, IZoomTab
     {
         var page = CurrentPage();
         if (Editor == null || page == null) return;
-        var bytes = await PickImageAsync(Loc.T("Import background"));
-        if (bytes == null) return;
+        var bytes = await PickImageAsync(Loc.T("Import background"), includePdf: true);
+        if (bytes != null) await ImportBackgroundAsync(bytes);
+    }
+
+    /// <summary>Sets the picture (PNG, JPG, or the first page of a PDF) as the background of the current page, replacing an earlier one.</summary>
+    public async Task ImportBackgroundAsync(byte[] bytes)
+    {
+        var page = CurrentPage();
+        if (Editor == null || page == null) return;
         try
         {
+            if (PdfImport.IsPdf(bytes))
+            {
+                try { bytes = await PdfImport.ToImageAsync(bytes); }
+                catch (NotSupportedException) { _session.Say(Loc.T("PDF import is not available here: save the plan as PNG or JPG first.")); return; }
+            }
             if (Background(page) is { } old) Editor.DeletePlanElement(old);               // one background per page: a new one replaces it
             Editor.AddBackgroundImage(page, bytes);
             _session.Say(Loc.T("Background added. Set its scale next."));
@@ -389,12 +401,12 @@ public partial class PlanTab : UserControl, IZoomTab
     }
 
     /// <summary>Lets the user pick a PNG or JPG and returns its bytes (a stream is used, so it also works where there are no file paths).</summary>
-    async Task<byte[]?> PickImageAsync(string title)
+    async Task<byte[]?> PickImageAsync(string title, bool includePdf = false)
     {
         var files = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
-            FileTypeFilter = [new FilePickerFileType(Loc.T("Images")) { Patterns = ["*.png", "*.jpg", "*.jpeg"] }],
+            FileTypeFilter = [new FilePickerFileType(Loc.T(includePdf ? "Images and PDF" : "Images")) { Patterns = includePdf ? ["*.png", "*.jpg", "*.jpeg", "*.pdf"] : ["*.png", "*.jpg", "*.jpeg"] }],
         });
         if (files.Count == 0) return null;
         await using var stream = await files[0].OpenReadAsync();

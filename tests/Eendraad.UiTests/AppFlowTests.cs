@@ -1669,4 +1669,67 @@ public class AppFlowTests
         plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(3000, 3000));
         Assert.Equal(2, ArelOf(w).Boards[0].Circuits.First(c => c.Letter == "A").Points.Count);
     }
+
+    // ---- PDF as a background
+
+    sealed class FakeRasterizer(Func<byte[], Task<byte[]>> render) : IPdfRasterizer
+    {
+        public List<byte[]> Received { get; } = [];
+        public Task<byte[]> RenderFirstPageAsync(byte[] pdf, int maxSide) { Received.Add(pdf); return render(pdf); }
+    }
+
+    static readonly byte[] FakePdf = "%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF"u8.ToArray();
+
+    [AvaloniaFact]
+    public async Task Background_APdfBecomesTheBackgroundThroughTheHostsRenderer()
+    {
+        var before = PdfImport.Rasterizer;
+        var fake = new FakeRasterizer(_ => Task.FromResult(TestPicture(600, 400)));
+        PdfImport.Rasterizer = fake;
+        try
+        {
+            var w = Ui.OpenApp(Ui.WriteSample());
+            w.SelectTab("Floor plan");
+            await w.Descendants<PlanTab>().First().ImportBackgroundAsync(FakePdf);
+            Ui.Settle();
+
+            Assert.Equal([FakePdf], fake.Received);                                              // the host's renderer got the PDF bytes
+            var bg = Bg(w);
+            Assert.Equal(10000, bg.Width, 1);                                                    // sized like any background, 10 m on the long side
+            Assert.Equal(6667, bg.Height, 0);                                                    // with the proportions of the rendered page
+            Assert.Contains("Set its scale", w.Find<TextBlock>("Status").Text);
+
+            await w.Descendants<PlanTab>().First().ImportBackgroundAsync(FakePdf);               // importing again replaces it
+            Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Where(e => e.IsBackground));
+        }
+        finally { PdfImport.Rasterizer = before; }
+    }
+
+    [AvaloniaFact]
+    public async Task Background_AHostWithoutAPdfRendererOrWithADamagedPdfLeavesTheDocumentAloneAndSaysWhy()
+    {
+        var before = PdfImport.Rasterizer;
+        try
+        {
+            var w = Ui.OpenApp(Ui.WriteSample());
+            w.SelectTab("Floor plan");
+            var tab = w.Descendants<PlanTab>().First();
+
+            PdfImport.Rasterizer = null;
+            await tab.ImportBackgroundAsync(FakePdf);
+            Assert.Contains("PDF import is not available", w.Find<TextBlock>("Status").Text);
+            Assert.False(w.Editor!.Dirty);
+
+            PdfImport.Rasterizer = new FakeRasterizer(_ => throw new InvalidDataException("The PDF could not be read (it may be damaged or password protected)."));
+            await tab.ImportBackgroundAsync(FakePdf);
+            Assert.Contains("could not be read", w.Find<TextBlock>("Status").Text);
+            Assert.Empty(FloorPlanReader.Read(w.Editor.Document).Pages[0].Elements.Where(e => e.IsBackground));
+            Assert.False(w.Editor.Dirty);
+
+            await tab.ImportBackgroundAsync("not a picture at all"u8.ToArray());                // neither a PDF nor an image
+            Assert.Contains("PNG or JPG", w.Find<TextBlock>("Status").Text);
+            Assert.False(w.Editor.Dirty);
+        }
+        finally { PdfImport.Rasterizer = before; }
+    }
 }

@@ -4,6 +4,7 @@
     <Project Path="src/Eendraad.Browser/Eendraad.Browser.csproj" />
     <Project Path="src/Eendraad.Cli/Eendraad.Cli.csproj" />
     <Project Path="src/Eendraad.Desktop/Eendraad.Desktop.csproj" />
+    <Project Path="src/Eendraad.Pdf/Eendraad.Pdf.csproj" />
     <Project Path="src/Eendraad.Core/Eendraad.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">

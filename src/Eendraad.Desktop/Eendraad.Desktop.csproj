@@ -16,5 +16,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Eendraad.App\Eendraad.App.csproj" />
+    <ProjectReference Include="..\Eendraad.Pdf\Eendraad.Pdf.csproj" />
   </ItemGroup>
 </Project>

@@ -35,6 +35,29 @@ globalThis.eendraadStore = {
     remove: async key => { await run('readwrite', s => s.delete(key)); },
 };
 
+// reads page 1 of a PDF (an architect's plan) and returns it as a PNG, base64 encoded; pdf.js is loaded the first time it is needed
+let pdfjs;
+globalThis.eendraadPdfToPng = async (bytes, maxSide) => {
+    pdfjs ??= await import('./pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+    const task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
+    const doc = await task.promise;
+    try {
+        const page = await doc.getPage(1);
+        const natural = page.getViewport({ scale: 1 });
+        const scale = Math.min(4, maxSide / Math.max(natural.width, natural.height));
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+        const context = canvas.getContext('2d');
+        context.fillStyle = 'white'; context.fillRect(0, 0, canvas.width, canvas.height);        // paper is white, not transparent
+        await page.render({ canvasContext: context, canvas, viewport }).promise;
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        // handed back as base64 text: that is what the .NET interop passes across a promise
+        return await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.readAsDataURL(blob); });
+    } finally { await task.destroy(); }
+};
+
 const dotnetRuntime = await dotnet
     .withDiagnosticTracing(false)
     .withApplicationArgumentsFromQuery()

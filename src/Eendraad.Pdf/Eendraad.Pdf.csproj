@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reads PDFs with PDFium (through Docnet.Core, MIT). Used by the desktop host; a browser uses pdf.js instead. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Eendraad.Pdf</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Docnet.Core" Version="2.6.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Eendraad.Core\Eendraad.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -91,7 +91,7 @@ To translate a new text, write it in English (`Loc.T("...")` in code, plain text
 
 ## Drawing over an architect's plan
 
-On the Floor plan tab, *Background* imports a picture (PNG or JPG) of the building, for example an architect's plan, and puts it under
+On the Floor plan tab, *Background* imports a picture (PNG or JPG) or the first page of a PDF of the building, for example an architect's plan, and puts it under
 the drawing. *Set scale* asks for two points on the picture and their real distance, and the picture is resized to true size, so
 walls, doors and symbols can be drawn and placed where they really are. The background is half transparent, locked by default,
 and is not printed. Symbols that exist in the schema but are not on the plan yet are listed under *Not on plan yet*.

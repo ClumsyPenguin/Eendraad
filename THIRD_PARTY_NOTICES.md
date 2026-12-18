@@ -28,6 +28,12 @@ The shapes were re-drawn in this project's own drawing code; no source file was 
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+## PDF import
+
+- **pdf.js** (Mozilla, Apache-2.0), bundled in the browser build under `src/Eendraad.Browser/wwwroot/pdfjs` (its licence file is next to it),
+  reads PDFs in a web page.
+- **Docnet.Core** (MIT) with **PDFium** (BSD-3-Clause / Apache-2.0) reads PDFs in the desktop app (`src/Eendraad.Pdf`).
+
 ## Not used
 
 A KiCad AREI symbol library exists (`lfelten/arei`) but is GPL-3.0 and therefore is not included here.
