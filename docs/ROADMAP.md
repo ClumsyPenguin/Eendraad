@@ -33,7 +33,7 @@ How symbols are drawn: `src/Eendraad.Core/Rendering/Symbols/ItemSymbols.cs` (`Dr
 
 - [x] 1. **Cable markings** (done: `SchemaRenderer.CableMarks`) on the wire of a circuit: in a wall, on a wall, in a conduit, underground, overhead, conductor-count slashes
   (3 slashes for 3, "n" for more), two cables. Attributes already exist (`Plaatsing`, `InBuis`, `AantalGeleiders`).
-- [~] 2. **Differential** ring and dashed link: DONE. Still open: breaker tripping letters (M, O), **fuse** (rectangle, e.g. "gG 16A").
+- [~] 2. **Differential** ring and dashed link: DONE. Fuse with rating: DONE. Still open: breaker tripping letters (M, O).
 - [x] 3. **Boxes:** done: junction box (`Aftakkast`), connection box (`Aansluitklem`). Not done: plain circle box, third connection variant.
 - [x] 4. **Push buttons and sounders:** done (`Drukknop` Verklikkerlamp/Afgeschermd, `Geluidsbron` Type Bel/Zoemer/Hoorn/Sirene).
 - [~] 5. **Switch types:** DONE: delayed opening, signal lamp, motion sensor, key switch, time lock. OPEN (need new kinds/drawing):  delayed opening ("t"), time switch, clock switch, impulse switch, thermostat, key/round-control, motion sensor,
