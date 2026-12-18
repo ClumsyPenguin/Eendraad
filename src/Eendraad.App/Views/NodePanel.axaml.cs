@@ -57,8 +57,7 @@ public partial class NodePanel : UserControl
         "Contactdoos" => "Sockets",
         "Schakelaar" => "Switches",
         "Lichtpunt" => "Lights",
-        "Toestel" or "Motor" => "Appliances",
-        _ => "Other",
+        _ => "Appliances",                       // appliances, motor, solar panel, domotics module, meter
     };
 
     readonly List<(Button Row, Expander Group, string Title)> _symbolRows = [];
@@ -66,12 +65,12 @@ public partial class NodePanel : UserControl
     void BuildSymbolPalette()
     {
         SymbolGroups.Children.Clear(); _symbolRows.Clear();
-        foreach (var category in new[] { "Sockets", "Switches", "Lights", "Appliances", "Other" })
+        foreach (var category in new[] { "Sockets", "Switches", "Lights", "Appliances" })
         {
             var rows = new StackPanel { Spacing = 2 };
             var group = new Expander
             {
-                Name = "SymGroup_" + category, Header = category, IsExpanded = category == "Sockets" || category == "Switches" || category == "Lights",
+                Name = "SymGroup_" + category, Header = category == "Appliances" ? "Appliances & equipment" : category, IsExpanded = category == "Sockets" || category == "Switches" || category == "Lights",
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Content = rows,
             };
             for (var i = 0; i < SymbolGallery.All.Count; i++)

@@ -1054,7 +1054,8 @@ public class AppFlowTests
         var w = Ui.OpenApp(Ui.WriteSample(), tab: "Diagram");
         var socketRow = w.Find<Button>("Symbol_" + SymbolGallery.All.ToList().FindIndex(v => v.Title == "Socket x2"));
         Assert.Contains("Socket x2", socketRow.Descendants<TextBlock>().Select(t => t.Text));   // a name next to the picture
-        Assert.Equal(5, w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Count());
+        Assert.Equal(4, w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Count());
+        Assert.Equal(["Sockets", "Switches", "Lights", "Appliances & equipment"], w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Select(e => (string)e.Header!));
 
         var search = w.Find<TextBox>("SymbolSearch");
         search.Text = "charger"; Ui.Settle();
