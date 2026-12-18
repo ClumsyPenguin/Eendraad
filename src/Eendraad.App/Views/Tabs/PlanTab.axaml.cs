@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Eendraad.App.Controls;
@@ -26,13 +27,12 @@ public partial class PlanTab : UserControl, IZoomTab
     public void Bind(DocumentSession session)
     {
         _session = session;
-        Plan.SelectionChanged += () => SelectionChanged?.Invoke();
+        Plan.SelectionChanged += () => { SelectionChanged?.Invoke(); UpdateSelectionButtons(); };
         Plan.NodeSelected += id => { if (_session.SelectedNodeId != id) _session.Select(id); };
         PageBox.SelectionChanged += (_, _) => Refresh();
-        ToolBox.ItemsSource = Enum.GetNames<FloorPlanView.PlanTool>();
-        ToolBox.SelectedIndex = 0;
-        ToolBox.SelectionChanged += (_, _) => Plan.Tool = Enum.Parse<FloorPlanView.PlanTool>((string)ToolBox.SelectedItem!);
         BuildPalette();
+        SetTool(FloorPlanView.PlanTool.Select);
+        UpdateSelectionButtons();
         Plan.PaletteDropped += OnPaletteDropped;
 
         Plan.NodeMoved += (id, x, y) => Editor?.MovePlanNode(id, x, y);
@@ -54,16 +54,12 @@ public partial class PlanTab : UserControl, IZoomTab
             try { Editor.DeletePlanPage(page); PageBox.SelectedIndex = 0; }
             catch (InvalidOperationException ex) { _session.Say(ex.Message); }
         };
-        PlaceButton.Click += (_, _) =>
-        {
-            var page = CurrentPage();
-            if (Editor == null || page == null || _session.SelectedNodeId == null) { _session.Say(Loc.T("Select a diagram node first.")); return; }
-            if (page.Nodes.Any(n => n.NodeId == _session.SelectedNodeId)) { _session.Say(Loc.T("Node is already on this page.")); return; }
-            Editor.PlaceNodeOnPlan(page, _session.SelectedNodeId, 1000, 1000);
-        };
         RotateButton.Click += (_, _) =>
         {
-            if (Editor != null && Plan.SelectedNode is { } n) Editor.RotatePlanNode(n, n.RotationRad + Math.PI / 2);
+            if (Editor == null) return;
+            if (Plan.SelectedNode is { } n) Editor.RotatePlanNode(n, n.RotationRad + Math.PI / 2);
+            else if (Plan.SelectedElement is { Kind: PlanElementKind.Figure } fig)
+                Editor.SetPlanElementAttribute(fig, "Hoek", ((fig.AngleDeg + 90) % 360).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
         };
         PlanDeleteButton.Click += (_, _) => DeleteSelected();
         FigureButton.Click += async (_, _) => await AddFigureAsync();
@@ -82,9 +78,32 @@ public partial class PlanTab : UserControl, IZoomTab
     // ---------------------------------------------------------------- palette
 
     /// <summary>Rebuilds the palette (names and tooltips) after the language changed.</summary>
-    public void Relocalize() { BuildPalette(); Refresh(); }
+    public void Relocalize() { BuildPalette(); SetTool(Plan.Tool); Refresh(); }
 
     StackPanel? _unplaced;
+    readonly Dictionary<FloorPlanView.PlanTool, ToggleButton> _toolButtons = new();
+
+    /// <summary>Chooses what dragging on the plan does; the palette shows the active tool and the hint says what to do.</summary>
+    public void SetTool(FloorPlanView.PlanTool tool)
+    {
+        Plan.Tool = tool;
+        foreach (var (t, button) in _toolButtons) button.IsChecked = t == tool;
+        PlanHint.Text = tool switch
+        {
+            FloorPlanView.PlanTool.Wall => Loc.T("Drag on the plan to draw a wall"),
+            FloorPlanView.PlanTool.Window => Loc.T("Drag on the plan to draw a window"),
+            FloorPlanView.PlanTool.Door => Loc.T("Drag on the plan to draw a door"),
+            FloorPlanView.PlanTool.Stairs => Loc.T("Drag on the plan to draw stairs"),
+            _ => Loc.T("Drag to move; drag empty space to pan"),
+        };
+    }
+
+    /// <summary>Rotate and delete only make sense with something selected.</summary>
+    void UpdateSelectionButtons()
+    {
+        RotateButton.IsEnabled = Plan.SelectedNode != null || Plan.SelectedElement is { Kind: PlanElementKind.Figure };
+        PlanDeleteButton.IsEnabled = Plan.SelectedNode != null || Plan.SelectedElement != null;
+    }
 
     void BuildPalette()
     {
@@ -92,11 +111,13 @@ public partial class PlanTab : UserControl, IZoomTab
 
         // drawing tools
         var tools = new WrapPanel();
-        foreach (var tool in Enum.GetNames<FloorPlanView.PlanTool>())
+        _toolButtons.Clear();
+        foreach (var tool in Enum.GetValues<FloorPlanView.PlanTool>())
         {
-            var name = tool;
-            var b = new Button { Name = "Tool_" + name, Content = Loc.T(name), Margin = new Avalonia.Thickness(0, 0, 4, 4) };
-            b.Click += (_, _) => ToolBox.SelectedItem = name;
+            var t = tool;
+            var b = new ToggleButton { Name = "Tool_" + t, Content = Loc.T(t.ToString()), Margin = new Avalonia.Thickness(0, 0, 4, 4), IsChecked = Plan.Tool == t };
+            b.Click += (_, _) => SetTool(t);
+            _toolButtons[t] = b;
             tools.Children.Add(b);
         }
         Palette.Children.Add(PaletteBuilder.Group(Loc.T("Draw"), tools, open: true));
@@ -199,6 +220,7 @@ public partial class PlanTab : UserControl, IZoomTab
         }
         var index = Math.Max(0, PageBox.SelectedIndex);
         Plan.SetPlan(plan, index);
+        UpdateSelectionButtons();
         RefreshUnplaced(plan, plan.Pages.ElementAtOrDefault(index));
 
         // labels come from the same layout the printout uses

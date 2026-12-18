@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -94,8 +95,7 @@ public class AppFlowTests
         var plan = w.Find<FloorPlanView>("Plan");
         Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements);
 
-        w.Find<ComboBox>("ToolBox").SelectedItem = "Wall";
-        Ui.Settle();
+        w.Click(w.Find<Button>("Tool_Wall"));
         w.Drag(plan.PointIn(plan.ToControl(1000, 3000), w), plan.PointIn(plan.ToControl(6000, 3000), w));
         Assert.Equal(2, FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Count);
 
@@ -882,7 +882,12 @@ public class AppFlowTests
         var w = Ui.OpenApp(Ui.WriteSample());
         w.SelectTab("Floor plan");
         w.Click(w.Find<Button>("Tool_Wall"));
-        Assert.Equal("Wall", w.Find<ComboBox>("ToolBox").SelectedItem);
+        Assert.Equal(FloorPlanView.PlanTool.Wall, w.Find<FloorPlanView>("Plan").Tool);
+        Assert.True(w.Find<ToggleButton>("Tool_Wall").IsChecked);
+        Assert.False(w.Find<ToggleButton>("Tool_Select").IsChecked);                  // exactly one tool is active
+        Assert.Contains("wall", w.Find<TextBlock>("PlanHint").Text);                  // and the hint says what to do
+        w.Click(w.Find<Button>("Tool_Wall"));                                         // clicking the active tool again keeps it active
+        Assert.True(w.Find<ToggleButton>("Tool_Wall").IsChecked);
     }
 
     [AvaloniaFact]
@@ -1274,5 +1279,34 @@ public class AppFlowTests
         var node = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0];
         Assert.InRange(node.Position.X, 3500, 3700);                                // the symbol moved
         Assert.Null(node.RefOffset);                                                // and no label was dragged away from it
+    }
+
+    // ---- floor plan toolbar
+
+    [AvaloniaFact]
+    public void PlanToolbar_RotateAndDeleteNeedASelection_AndRotateWorksOnFurniture()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        Assert.False(w.Find<Button>("RotateButton").IsEnabled);
+        Assert.False(w.Find<Button>("PlanDeleteButton").IsEnabled);
+        Assert.Empty(w.Descendants<Button>().Where(b => b.Name is "PlaceButton"));          // "place diagram node" is gone: the palette does it
+        Assert.Empty(w.Descendants<ComboBox>().Where(b => b.Name is "ToolBox"));            // and so is the tool drop-down
+
+        w.Click(plan.PointIn(plan.ToControl(3000, 2500), w));                               // a symbol
+        Assert.True(w.Find<Button>("RotateButton").IsEnabled);
+        Assert.True(w.Find<Button>("PlanDeleteButton").IsEnabled);
+
+        plan.DropPayload("furn:sofa2", plan.ToControl(3000, 4000));
+        w.Click(plan.PointIn(plan.ToControl(3000, 4000), w));                               // the sofa
+        Assert.True(w.Find<Button>("RotateButton").IsEnabled);
+        w.Click(w.Find<Button>("RotateButton"));
+        var angle = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Single(e => e.Kind == PlanElementKind.Figure).AngleDeg;
+        Assert.Equal(90, angle, 1);
+        w.Click(w.Find<Button>("RotateButton"));
+        w.Click(w.Find<Button>("RotateButton"));
+        w.Click(w.Find<Button>("RotateButton"));
+        Assert.Equal(0, FloorPlanReader.Read(w.Editor.Document).Pages[0].Elements.Single(e => e.Kind == PlanElementKind.Figure).AngleDeg, 1);   // four turns: back to the start
     }
 }
