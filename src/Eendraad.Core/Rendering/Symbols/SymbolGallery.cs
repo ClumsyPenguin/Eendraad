@@ -2,14 +2,18 @@ using SkiaSharp;
 
 namespace Eendraad.Core.Rendering;
 
-/// <summary>A contact sheet of every symbol the schema can draw, rendered by the real drawing code.</summary>
+/// <summary>One ready-made symbol: a node kind with the attributes that give this variant.</summary>
+public sealed record SymbolVariant(string Title, string Kind, IReadOnlyDictionary<string, string> Attributes);
+
+/// <summary>The catalogue of symbol variants, as a contact sheet and as thumbnails, rendered by the real drawing code.</summary>
 public static class SymbolGallery
 {
-    sealed record Entry(string Title, string Kind, (string, string)[] Attrs);
+    static SymbolVariant E(string title, string kind, params (string, string)[] attrs) => new(title, kind, attrs.ToDictionary(a => a.Item1, a => a.Item2));
 
-    static Entry E(string title, string kind, params (string, string)[] attrs) => new(title, kind, attrs);
+    /// <summary>Every variant the palette offers.</summary>
+    public static IReadOnlyList<SymbolVariant> All => Entries;
 
-    static readonly Entry[] Entries =
+    static readonly SymbolVariant[] Entries =
     [
         E("Socket", "Contactdoos"), E("Socket x2", "Contactdoos", ("Aantal", "Twee")), E("Socket x3", "Contactdoos", ("Aantal", "Drie")),
         E("Socket x6", "Contactdoos", ("Aantal", "Zes")), E("Splash-proof socket", "Contactdoos", ("HalfWaterdicht", "Ja")),
@@ -49,13 +53,33 @@ public static class SymbolGallery
             var e = Entries[i];
             float ox = margin + i % cols * cellW, oy = margin + i / cols * cellH;
             c.DrawRect(new SKRect(ox + 2, oy + 2, ox + cellW - 2, oy + cellH - 2), grid);
-            var node = new DiagramNode { Kind = e.Kind, Id = "g" + i, Attributes = e.Attrs.ToDictionary(a => a.Item1, a => a.Item2) };
+            var node = new DiagramNode { Kind = e.Kind, Id = "g" + i, Attributes = e.Attributes.ToDictionary(a => a.Key, a => a.Value) };
             c.Save();
             c.ClipRect(new SKRect(ox + 3, oy + 3, ox + cellW - 3, oy + cellH - 3));
             ItemSymbols.DrawItem(c, cx, node, ox + 22, oy + 30);
             c.Restore();
             c.DrawText(e.Title, ox + 8, oy + cellH - 10, caption, ink);
         }
+        using var img = SKImage.FromBitmap(bmp);
+        return img.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+    }
+
+    /// <summary>A small preview PNG of one variant, <paramref name="width"/> x <paramref name="height"/> pixels at the given scale.</summary>
+    public static byte[] Thumbnail(SymbolVariant v, int width = 76, int height = 40, float scale = 2f)
+    {
+        var regular = SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default;
+        var cx = new Ctx(regular, SKTypeface.FromFamilyName("Helvetica", SKFontStyle.Bold) ?? SKTypeface.Default);
+        using var bmp = new SKBitmap((int)(width * scale), (int)(height * scale), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var c = new SKCanvas(bmp);
+        c.Clear(SKColors.Transparent);
+        c.Scale(scale);
+        var node = new DiagramNode { Kind = v.Kind, Id = "t", Attributes = v.Attributes.ToDictionary(a => a.Key, a => a.Value) };
+        // measure first so the symbol can be centred and, when wide, shrunk to fit
+        var end = ItemSymbols.DrawItem(new SKCanvas(new SKBitmap(1, 1)), cx, node, 0, 0);
+        var k = Math.Min(1f, (width - 6) / Math.Max(end, 1f));
+        c.Translate((width - end * k) / 2, height / 2f);
+        c.Scale(k);
+        ItemSymbols.DrawItem(c, cx, node, 0, 0);
         using var img = SKImage.FromBitmap(bmp);
         return img.Encode(SKEncodedImageFormat.Png, 100).ToArray();
     }

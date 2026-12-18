@@ -29,6 +29,7 @@ public partial class NodePanel : UserControl
         KindBox.SelectedIndex = 0;
 
         AddButton.Click += (_, _) => AddChild();
+        BuildSymbolPalette();
         DeleteButton.Click += (_, _) => DeleteSelected();
         CopyButton.Click += (_, _) => session.CopySelected();
         PasteButton.Click += (_, _) => session.PasteIntoSelected();
@@ -49,6 +50,22 @@ public partial class NodePanel : UserControl
         var keep = FavBox.SelectedItem as string;
         FavBox.ItemsSource = names;
         FavBox.SelectedItem = keep != null && names.Contains(keep) ? keep : null;
+    }
+
+    void BuildSymbolPalette()
+    {
+        SymbolPalette.Children.Clear();
+        for (var i = 0; i < SymbolGallery.All.Count; i++)
+        {
+            var v = SymbolGallery.All[i];
+            SymbolPalette.Children.Add(PaletteBuilder.PictureButton("Symbol_" + i, v.Title, SymbolGallery.Thumbnail(v), 76, 40, () => AddSymbol(v)));
+        }
+    }
+
+    void AddSymbol(SymbolVariant v)
+    {
+        if (Editor == null || _session.SelectedNodeId == null) return;
+        _session.Select(Editor.AddChild(_session.SelectedNodeId, v.Kind, new Dictionary<string, string>(v.Attributes)));
     }
 
     void AddChild()
@@ -75,6 +92,7 @@ public partial class NodePanel : UserControl
         var selected = _session.SelectedNodeId;
         var node = selected == null ? null : _diagram.Placed.FirstOrDefault(p => p.Node.Id == selected)?.Node;
         AddButton.IsEnabled = node != null;
+        SymbolPalette.IsEnabled = node != null;
         CopyButton.IsEnabled = node != null && node.Kind != "StartNode";
         PasteButton.IsEnabled = node != null && _session.HasClipboard;
         FavSaveButton.IsEnabled = node != null && node.Kind != "StartNode" && !string.IsNullOrWhiteSpace(FavName.Text);

@@ -114,7 +114,7 @@ public static class Ui
         w.MouseMove(p); w.MouseDown(p, MouseButton.Left); w.MouseUp(p, MouseButton.Left); Settle();
     }
 
-    public static void Click(this Window w, Control c) => w.Click(c.CenterIn(w));
+    public static void Click(this Window w, Control c) { c.BringIntoView(); Settle(); w.Click(c.CenterIn(w)); }
 
     public static void Drag(this Window w, Point from, Point to)
     {

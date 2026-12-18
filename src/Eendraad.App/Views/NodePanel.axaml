@@ -2,13 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Eendraad.App.Views.NodePanel">
   <Border Width="350" Padding="10" BorderThickness="1,0,0,0" BorderBrush="Gray">
-    <StackPanel Spacing="8">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="8" Margin="0,0,8,0">
       <TextBlock Name="SelTitle" FontWeight="Bold" Text="No selection"/>
       <StackPanel Name="Props" Spacing="4"/>
       <StackPanel Orientation="Horizontal" Spacing="6">
         <ComboBox Name="KindBox" Width="150"/>
         <Button Name="AddButton" IsEnabled="False">Add child</Button>
       </StackPanel>
+      <Expander Header="Add a symbol" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <WrapPanel Name="SymbolPalette"/>
+      </Expander>
       <Button Name="DeleteButton" IsEnabled="False">Delete node</Button>
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Button Name="CopyButton" IsEnabled="False">Copy</Button>
@@ -25,5 +29,6 @@
         <Button Name="FavDeleteButton" IsEnabled="False">Remove</Button>
       </StackPanel>
     </StackPanel>
+    </ScrollViewer>
   </Border>
 </UserControl>

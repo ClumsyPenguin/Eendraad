@@ -22,6 +22,12 @@ if (args.Length is 3 or 4 && args[0] is "xlsx" or "pdf")
     else PdfExport.Write(args[2], roots, Path.GetFileNameWithoutExtension(args[1]), info, FloorPlanReader.Read(d), includePartsList: args.Contains("--parts"));
     return 0;
 }
+if (args.Length == 2 && args[0] == "furniture")
+{
+    File.WriteAllBytes(args[1], FurnitureLibrary.RenderSheetPng());
+    Console.WriteLine($"{FurnitureLibrary.All.Count} items -> {args[1]}");
+    return 0;
+}
 if (args.Length == 2 && args[0] == "gallery")
 {
     File.WriteAllBytes(args[1], SymbolGallery.RenderPng());

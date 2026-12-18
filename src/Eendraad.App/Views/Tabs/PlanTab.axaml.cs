@@ -32,6 +32,7 @@ public partial class PlanTab : UserControl, IZoomTab
         ToolBox.ItemsSource = Enum.GetNames<FloorPlanView.PlanTool>();
         ToolBox.SelectedIndex = 0;
         ToolBox.SelectionChanged += (_, _) => Plan.Tool = Enum.Parse<FloorPlanView.PlanTool>((string)ToolBox.SelectedItem!);
+        BuildPalette();
 
         Plan.NodeMoved += (id, x, y) => Editor?.MovePlanNode(id, x, y);
         Plan.LabelMoved += (label, x, y) => Editor?.SetPlanLabelOffset(label.Node, label.Kind, x, y);
@@ -76,6 +77,78 @@ public partial class PlanTab : UserControl, IZoomTab
     public void Fit() { Plan.Fit(ZoomSupport.ViewportOf(PlanScroll)); UpdateLabel(); }
     void UpdateLabel() => PlanZoomLabel.Text = $"{Plan.Zoom / 0.05 * 100:0}%";
 
+    // ---------------------------------------------------------------- palette
+
+    StackPanel? _unplaced;
+
+    void BuildPalette()
+    {
+        Palette.Children.Clear();
+
+        // drawing tools
+        var tools = new WrapPanel();
+        foreach (var tool in Enum.GetNames<FloorPlanView.PlanTool>())
+        {
+            var name = tool;
+            var b = new Button { Name = "Tool_" + name, Content = name, Margin = new Avalonia.Thickness(0, 0, 4, 4) };
+            b.Click += (_, _) => ToolBox.SelectedItem = name;
+            tools.Children.Add(b);
+        }
+        Palette.Children.Add(PaletteBuilder.Group("Draw", tools, open: true));
+
+        // symbols that belong on the plan but are not on this page yet
+        _unplaced = new StackPanel { Spacing = 2 };
+        Palette.Children.Add(PaletteBuilder.Group("Not on plan yet", _unplaced, open: true));
+
+        // furniture and fixtures
+        foreach (var category in FurnitureLibrary.Categories)
+        {
+            var wrap = new WrapPanel();
+            foreach (var item in FurnitureLibrary.All.Where(i => i.Category == category))
+            {
+                var it = item;
+                wrap.Children.Add(PaletteBuilder.PictureButton("Furn_" + it.Id, $"{it.Name} ({it.WidthMm / 10:0} x {it.HeightMm / 10:0} cm)",
+                    FurnitureLibrary.Thumbnail(it, 76, 60), 70, 54, () => AddFurniture(it)));
+            }
+            Palette.Children.Add(PaletteBuilder.Group(category, wrap, open: category == "Living"));
+        }
+    }
+
+    /// <summary>Adds a library item to the middle of what is currently on the plan page.</summary>
+    public void AddFurniture(FurnitureItem item)
+    {
+        var page = CurrentPage();
+        if (Editor == null || page == null) return;
+        Editor.AddFurniture(page, item, ViewCenter(page));
+    }
+
+    static Pt ViewCenter(PlanPage page) =>
+        PlanGeometry.For(page) is { } v ? new Pt((v.X0 + v.X1) / 2, (v.Y0 + v.Y1) / 2) : new Pt(2000, 2000);
+
+    static readonly HashSet<string> PlanKinds = ["Contactdoos", "Schakelaar", "Lichtpunt", "Toestel", "Motor", "Zonnepaneel", "Omvormer", "DomoticaModule", "Nota"];
+
+    void RefreshUnplaced(FloorPlan plan, PlanPage? page)
+    {
+        if (_unplaced == null) return;
+        _unplaced.Children.Clear();
+        if (Editor == null || page == null) return;
+        var onPlan = plan.Pages.SelectMany(p => p.Nodes).Select(n => n.NodeId).ToHashSet();
+        var all = new List<DiagramNode>();
+        // notes hanging on a symbol are its label text, not something to put on the plan
+        void Walk(DiagramNode n) { all.Add(n); foreach (var c in n.Children) Walk(c); foreach (var c in n.Satellites.Where(x => x.Kind != "Nota")) Walk(c); }
+        foreach (var r in DiagramReader.Read(Editor.Document)) Walk(r);
+        var free = all.Where(n => PlanKinds.Contains(n.Kind) && !onPlan.Contains(n.Id)).Take(60).ToList();
+        if (free.Count == 0) { _unplaced.Children.Add(new TextBlock { Text = "Everything is on the plan.", Opacity = 0.6, FontSize = 11 }); return; }
+        foreach (var n in free)
+        {
+            var node = n;
+            var text = node.Attributes.TryGetValue("Tekst", out var t) && t.Length > 0 ? $"{node.DisplayName}: {t}" : node.DisplayName;
+            var b = new Button { Name = "Place_" + node.Id, Content = text, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, FontSize = 12 };
+            b.Click += (_, _) => { if (CurrentPage() is { } pg) { Editor?.PlaceNodeOnPlan(pg, node.Id, ViewCenter(pg).X, ViewCenter(pg).Y); } };
+            _unplaced.Children.Add(b);
+        }
+    }
+
     public PlanPage? CurrentPage()
     {
         if (Editor == null) return null;
@@ -104,6 +177,7 @@ public partial class PlanTab : UserControl, IZoomTab
         }
         var index = Math.Max(0, PageBox.SelectedIndex);
         Plan.SetPlan(plan, index);
+        RefreshUnplaced(plan, plan.Pages.ElementAtOrDefault(index));
 
         // labels come from the same layout the printout uses
         var info = DocumentInfo.Read(editor.Document);

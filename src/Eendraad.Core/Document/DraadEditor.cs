@@ -104,6 +104,10 @@ public sealed class DraadEditor
         return el;
     }
 
+    /// <summary>Puts a library furniture item on a plan page, centred at the given point (millimetres).</summary>
+    public XElement AddFurniture(PlanPage page, FurnitureItem item, Pt center) =>
+        AddFigure(page, FurnitureLibrary.RenderPng(item), center, item.WidthMm, item.HeightMm);
+
     public void MoveFigure(PlanElement fig, double x, double y)
     {
         var c = fig.Source?.Element("Center") ?? throw new InvalidDataException("Figure without Center.");

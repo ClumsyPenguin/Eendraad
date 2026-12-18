@@ -298,6 +298,9 @@ public class AppFlowTests
         w.SelectTab("Diagram");
         SelectNode(w, "c1");
         File.Copy(w.Screenshot("doc-properties"), Path.Combine(target, "properties.png"), overwrite: true);
+        w.SelectTab("Floor plan");
+        w.Click(w.Find<Button>("Furn_sofa2"));
+        File.Copy(w.Screenshot("doc-plan-palette"), Path.Combine(target, "plan-palette.png"), overwrite: true);
     }
 
     [AvaloniaFact]
@@ -802,5 +805,55 @@ public class AppFlowTests
         w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
         Assert.Equal("Stopcontact", w.Find<TextBlock>("SelTitle").Text);
         Assert.NotNull(w.Find<ComboBox>("Prop_Aantal"));
+    }
+
+    // ---- palettes
+
+    [AvaloniaFact]
+    public void SymbolPalette_AddsAChildWithTheVariantsAttributes()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        SelectNode(w, "b1");
+        var index = SymbolGallery.All.ToList().FindIndex(v => v.Title == "Socket x3");
+        var before = w.Editor!.Find("b1")!.Descendants().Count();
+        w.Click(w.Find<Button>("Symbol_" + index));
+        var added = w.Editor.Find("b1")!.Descendants("Contactdoos").Single(e => e.Attribute("Aantal")?.Value == "Drie");
+        Assert.NotNull(added);
+        Assert.Equal(before + 1, w.Editor.Find("b1")!.Descendants().Count());
+        w.Editor.Undo();
+        Assert.Equal(before, w.Editor.Find("b1")!.Descendants().Count());     // one undo step for the whole add
+    }
+
+    [AvaloniaFact]
+    public void FloorPlanPalette_AddsFurnitureAndOffersUnplacedSymbols()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var before = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Count;
+        var living = w.Find<Button>("Furn_sofa2");
+        w.Click(living);
+        var plan = FloorPlanReader.Read(w.Editor.Document).Pages[0];
+        Assert.Equal(before + 1, plan.Elements.Count);
+        Assert.Contains(plan.Elements, e => e.Kind == PlanElementKind.Figure && Math.Abs(e.Width - 1800) < 1);
+
+        // a socket that is in the diagram but not on the plan is offered; clicking it places it
+        Assert.Empty(w.Find<StackPanel>("Palette").Descendants<Button>().Where(b => b.Name?.StartsWith("Place_") == true));   // all placed so far
+        var fresh = w.Editor.AddChild("b1", "Lichtpunt", new Dictionary<string, string> { ["Tekst"] = "Garage" });
+        Ui.Settle();
+        var offered = w.Find<StackPanel>("Palette").Descendants<Button>().Where(b => b.Name?.StartsWith("Place_") == true).ToList();
+        Assert.Single(offered);
+        Assert.Equal("Place_" + fresh, offered[0].Name);
+        var count = plan.Nodes.Count;
+        w.Click(offered[0]);
+        Assert.Equal(count + 1, FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes.Count);
+    }
+
+    [AvaloniaFact]
+    public void FloorPlanPalette_ToolButtonsSwitchTheDrawingTool()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        w.Click(w.Find<Button>("Tool_Wall"));
+        Assert.Equal("Wall", w.Find<ComboBox>("ToolBox").SelectedItem);
     }
 }
