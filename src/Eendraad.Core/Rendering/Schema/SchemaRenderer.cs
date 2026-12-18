@@ -31,6 +31,16 @@ public static class SchemaRenderer
         _ => 9f,
     };
 
+    /// <summary>
+    /// The breaker as one area: its symbol, its letter and short-circuit rating, and its ratings text set upwards beside the wire
+    /// (at x + 10, so it occupies x + 3 to x + 12). The cable's text begins where the ratings end, at BusY - 44.
+    /// </summary>
+    static void HitBreaker(AreiCircuit circ, float x, SKFont font)
+    {
+        var top = Math.Max(BusY - 44, BusY - 8 - font.MeasureText(circ.BreakerText));
+        Hit(circ.Breaker, new SKRect(x - 24, top, x + 12, BusY - 3));
+    }
+
     static void Record(DiagramNode n, float x0, float x1, float y)
     {
         var h = ItemHalfHeight(n) + 1;
@@ -50,7 +60,7 @@ public static class SchemaRenderer
                 var (xs, end) = LayoutBlock(block);
                 for (var i = 0; i < block.Circuits.Count; i++) DrawCircuit(c, cx, block.Circuits[i], xs[i]);
                 c.DrawLine(block.X + 6, BusY, end, BusY, bus);
-                Hit(block.Board.BoardNode, new SKRect(block.X + 6, BusY - 4, end, BusY + 4));                  // the busbar is the distribution board
+                Hit(block.Board.BoardNode, new SKRect(block.X + 6, BusY - 2, end, BusY + 4));                  // the busbar is the distribution board
                 if (!block.First || block.Board.Differential == null) continue;
                 if (block.Board.Feeder.Length > 0)
                 {
@@ -139,9 +149,8 @@ public static class SchemaRenderer
         VText(c, circ.BreakerText, x + 10, BusY - 6, font, f);
         VText(c, circ.CableText, x + 10, BusY - 44, font, f);
         // clickable: the breaker with its letter and ratings, the cable (its text and the wire), the circuit name
-        Hit(circ.Breaker, new SKRect(x - 24, BusY - 44, x + 8, BusY));
-        Hit(circ.Breaker, new SKRect(x + 6, BusY - 8 - font.MeasureText(circ.BreakerText), x + 19, BusY));
-        if (circ.CableText.Length > 0) Hit(circ.Cable, new SKRect(x + 6, BusY - 46 - font.MeasureText(circ.CableText), x + 19, BusY - 42));
+        HitBreaker(circ, x, font);
+        if (circ.CableText.Length > 0) Hit(circ.Cable, new SKRect(x + 3, BusY - 44 - font.MeasureText(circ.CableText) - 1, x + 12, BusY - 45));      // the text, set upwards at x + 10
         Hit(circ.Cable, new SKRect(x - 3, topY, x + 3, BusY - 46));
         if (circ.ShortCircuit.Length > 0)
         {
@@ -219,9 +228,10 @@ public static class SchemaRenderer
             VText(c, lines[i], x - 6 + (i - lines.Count + 1) * 9.5f + 9.5f * (lines.Count - 1) / 2 + 4, topY - 10, bold, f);
         if (lines.Count > 0)
         {
+            // the lines are set upwards, one baseline each (the same positions as above): the box spans exactly those
+            var baselines = Enumerable.Range(0, lines.Count).Select(i => x - 6 + (i - lines.Count + 1) * 9.5f + 9.5f * (lines.Count - 1) / 2 + 4).ToList();
             var nameWidth = lines.Max(l => bold.MeasureText(l));
-            var w = lines.Count * 9.5f;
-            Hit(circ.Breaker, new SKRect(x - 2 - w / 2 - 3, topY - 12 - nameWidth, x - 2 + w / 2 + 7, topY - 8));
+            Hit(circ.Breaker, new SKRect(baselines.Min() - 8, topY - 10 - nameWidth - 2, baselines.Max() + 3, topY - 8));
         }
     }
 
@@ -234,8 +244,7 @@ public static class SchemaRenderer
         Breaker(c, s, x, BusY - 21);
         c.DrawText(circ.Letter, x - 4 - letter.MeasureText(circ.Letter) / 2 - 8, BusY - 8, letter, f);
         VText(c, circ.BreakerText, x + 10, BusY - 6, font, f);
-        Hit(circ.Breaker, new SKRect(x - 24, BusY - 44, x + 8, BusY));
-        Hit(circ.Breaker, new SKRect(x + 6, BusY - 8 - font.MeasureText(circ.BreakerText), x + 19, BusY));
+        HitBreaker(circ, x, font);
 
         // devices from the bottom up
         var heights = circ.Points.Select(p => p.Items[0].Node.Kind switch { "Teller" => 34f, "DomoticaModule" or "Omvormer" => 26f, "Zonnepaneel" => 52f, _ => 24f }).ToList();

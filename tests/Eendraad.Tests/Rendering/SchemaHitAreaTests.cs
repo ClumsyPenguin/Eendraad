@@ -37,7 +37,7 @@ public class SchemaHitAreaTests
     public void ABreakerHasSeveralAreasAndTheyDoNotCoverTheWholeCircuit()
     {
         var parts = Boxes().Where(b => b.NodeId == "b1").ToList();
-        Assert.True(parts.Count >= 3, "symbol, ratings and name");
+        Assert.Equal(2, parts.Count);                                                          // one box for the breaker (symbol, letter, ratings) and one for its circuit name
         // the areas are separate pieces: a click in the middle of the wire (between the cable text and the first socket) is not the breaker
         var wire = Boxes().Where(b => b.NodeId == "l1").ToList();
         Assert.NotEmpty(wire);
@@ -61,5 +61,26 @@ public class SchemaHitAreaTests
         var socket = Boxes().Where(b => b.NodeId == "c1").OrderBy(b => b.Rect.Width * b.Rect.Height).First().Rect;
         Assert.InRange(socket.Height, 14, 20);                                                 // the socket is ~15 high; points are 24 apart
         Assert.InRange(socket.Width, 8, 40);
+    }
+
+    [Fact]
+    public void TheStructuralPartsOfACircuitDoNotOverlapEachOther()
+    {
+        var parts = Boxes().Where(b => b.NodeId is "b1" or "l1" or "d" or "v2" or "t").ToList();
+        for (var i = 0; i < parts.Count; i++)
+            for (var j = i + 1; j < parts.Count; j++)
+            {
+                var overlap = SkiaSharp.SKRect.Intersect(parts[i].Rect, parts[j].Rect);
+                Assert.True(overlap.Width <= 0.01 || overlap.Height <= 0.01,
+                    $"{parts[i].NodeId} {parts[i].Rect} overlaps {parts[j].NodeId} {parts[j].Rect}");
+            }
+    }
+
+    [Fact]
+    public void TheBreakerBoxCoversItsSymbolLetterAndRatingsTextAndNothingMore()
+    {
+        var box = Boxes().Where(b => b.NodeId == "b1").OrderBy(b => b.Rect.Bottom).Last().Rect;   // the lower one: the breaker itself
+        Assert.InRange(box.Width, 30, 40);                                                      // letter + symbol + the ratings text beside the wire
+        Assert.InRange(box.Height, 30, 46);                                                     // as high as the ratings text, not more
     }
 }
