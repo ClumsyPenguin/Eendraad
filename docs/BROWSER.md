@@ -10,7 +10,9 @@ One time, install the WebAssembly build tools (needs an admin password): `sudo d
     cd src/Eendraad.Browser
     dotnet run            # prints http://127.0.0.1:<port>/
 
-The browser project is not part of `Eendraad.slnx`, so the normal build and the CI do not need the workload.
+In **Rider** (or Visual Studio) pick the `Eendraad.Browser` run configuration (it comes from `Properties/launchSettings.json`)
+and run it: it starts the dev server and opens `http://localhost:5235`. The workload above is needed once; without it that project
+fails to build, which is why the CI builds the desktop app and the tests instead of the whole solution.
 
 ## What was checked (in Chrome, driven over the DevTools protocol)
 

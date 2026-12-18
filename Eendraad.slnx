@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Eendraad.App/Eendraad.App.csproj" />
+    <Project Path="src/Eendraad.Browser/Eendraad.Browser.csproj" />
     <Project Path="src/Eendraad.Cli/Eendraad.Cli.csproj" />
     <Project Path="src/Eendraad.Desktop/Eendraad.Desktop.csproj" />
     <Project Path="src/Eendraad.Core/Eendraad.Core.csproj" />

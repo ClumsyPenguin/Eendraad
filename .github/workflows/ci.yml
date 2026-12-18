@@ -17,7 +17,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
+      # The browser project needs the wasm-tools workload, so CI builds the desktop app and the tests, not the whole solution.
       - name: Build
-        run: dotnet build --configuration Release
+        run: dotnet build src/Eendraad.Desktop --configuration Release
       - name: Test (unit and headless UI tests)
-        run: dotnet test --configuration Release --no-build
+        run: |
+          dotnet test tests/Eendraad.Tests --configuration Release
+          dotnet test tests/Eendraad.UiTests --configuration Release
