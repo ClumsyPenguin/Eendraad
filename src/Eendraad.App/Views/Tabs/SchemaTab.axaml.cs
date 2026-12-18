@@ -43,6 +43,12 @@ public partial class SchemaTab : UserControl, IZoomTab
         IsVisible = false,
     };
 
+    /// <summary>
+    /// The zoom the picture was last drawn at. Clicks and outlines are worked out with this, not with <see cref="Zoom"/>: in "fit"
+    /// mode that follows the window, so it can differ from what is on screen until the page is drawn again.
+    /// </summary>
+    double _shownZoom = 1;
+
     public SchemaTab() => InitializeComponent();
 
     readonly List<Border> _extraOutlines = [];
@@ -63,7 +69,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             parts.AddRange(_items.Where(i => i.NodeId == id).Select(i => i.Rect));
             if (parts.Count == 0 && _labels.FirstOrDefault(l => TargetOf(l) == id) is { } label) parts.Add(label.Rect);     // a note that labels something
         }
-        var z = Zoom;
+        var z = _shownZoom;
         var boxes = new List<Border> { _selection };
         boxes.AddRange(_extraOutlines);
         while (boxes.Count < parts.Count)
@@ -117,10 +123,16 @@ public partial class SchemaTab : UserControl, IZoomTab
         SchemaOverlay.Children.Add(_ghost);
         BuildNewCircuitFlyout();
         SchemaPageBox.SelectionChanged += (_, _) => Render();
+        // "fit" follows the window: when it changes size (or only now got one) the page is drawn again at the new size
+        SchemaScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != ScrollViewer.ViewportProperty || _zoom > 0 || _pages.Count == 0) return;
+            if (Math.Abs(Zoom - _shownZoom) > 0.015 * _shownZoom) Avalonia.Threading.Dispatcher.UIThread.Post(Render, Avalonia.Threading.DispatcherPriority.Background);
+        };
         SchemaZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
         SchemaZoomOut.Click += (_, _) => ZoomBy(1 / ZoomSupport.Step);
         SchemaZoomFit.Click += (_, _) => Fit();
-        ZoomSupport.WireWheelAndPinch(SchemaScroll, ZoomBy, (p, t) => { var page = p / Zoom; return t != PointerType.Pen && LabelAt(page) == null && ItemAt(page) == null; });
+        ZoomSupport.WireWheelAndPinch(SchemaScroll, ZoomBy, (p, t) => { var page = p / _shownZoom; return t != PointerType.Pen && LabelAt(page) == null && ItemAt(page) == null; });
         WireLabelDragging();
         UpdateLabel();
     }
@@ -161,7 +173,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             if (parts.Count == 0) continue;
             if (SchemaPageBox.SelectedIndex != i) SchemaPageBox.SelectedIndex = i;             // draws that page
             var r = parts.Aggregate(SKRect.Union);
-            var z = Zoom;
+            var z = _shownZoom;
             SchemaImage.BringIntoView(new Rect(r.Left * z - 80, r.Top * z - 80, r.Width * z + 160, r.Height * z + 160));
             ShowSelection();
             return;
@@ -194,6 +206,7 @@ public partial class SchemaTab : UserControl, IZoomTab
         try
         {
             var z = Zoom;
+            _shownZoom = z;
             // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
             var png = Perf.Measure("    render png", () => PdfExport.RenderPng(_pages[i], i + 1, _pages.Count, _info, (float)Math.Clamp(z * 1.5, 1.5, 6)));
             SchemaImage.Source = Perf.Measure("    decode png", () => new Bitmap(new MemoryStream(png)));
@@ -224,7 +237,7 @@ public partial class SchemaTab : UserControl, IZoomTab
 
     void ShowGhost(SKRect rect, double dx = 0, double dy = 0)
     {
-        var z = Zoom;
+        var z = _shownZoom;
         _ghost.Width = rect.Width * z; _ghost.Height = rect.Height * z;
         Canvas.SetLeft(_ghost, (rect.Left + dx) * z); Canvas.SetTop(_ghost, (rect.Top + dy) * z);
         _ghost.IsVisible = true;
@@ -234,7 +247,7 @@ public partial class SchemaTab : UserControl, IZoomTab
     {
         SchemaImage.PointerMoved += (_, e) =>
         {
-            var p = e.GetPosition(SchemaImage) / Zoom;
+            var p = e.GetPosition(SchemaImage) / _shownZoom;
             if (_drag is { } drag) { var d = p - _dragFrom; ShowGhost(drag.Rect, d.X, d.Y); return; }
             var hit = LabelAt(p);
             SchemaImage.Cursor = hit != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
@@ -243,11 +256,11 @@ public partial class SchemaTab : UserControl, IZoomTab
         SchemaImage.PointerPressed += (_, e) =>
         {
             if (_session.Editor is not { } editor) return;
-            var hit = LabelAt(e.GetPosition(SchemaImage) / Zoom);
+            var hit = LabelAt(e.GetPosition(SchemaImage) / _shownZoom);
             if (hit == null)
             {
                 // a click on a component selects it (the side panel then edits it)
-                if (ItemAt(e.GetPosition(SchemaImage) / Zoom) is { } id) _session.Select(id);
+                if (ItemAt(e.GetPosition(SchemaImage) / _shownZoom) is { } id) _session.Select(id);
                 return;
             }
             if (e.ClickCount >= 2)
@@ -257,7 +270,7 @@ public partial class SchemaTab : UserControl, IZoomTab
                 return;
             }
             _drag = hit;
-            _dragFrom = e.GetPosition(SchemaImage) / Zoom;
+            _dragFrom = e.GetPosition(SchemaImage) / _shownZoom;
             e.Pointer.Capture(SchemaImage);
             e.Handled = true;
         };
@@ -267,7 +280,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             _drag = null;
             e.Pointer.Capture(null);
             _ghost.IsVisible = false;
-            var d = e.GetPosition(SchemaImage) / Zoom - _dragFrom;
+            var d = e.GetPosition(SchemaImage) / _shownZoom - _dragFrom;
             if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) { _session.Select(TargetOf(drag)); return; }   // a click selects, a drag moves
             var moved = new SKRect(drag.Rect.Left + (float)d.X, drag.Rect.Top + (float)d.Y, drag.Rect.Right + (float)d.X, drag.Rect.Bottom + (float)d.Y);
             var (nx, ny) = drag.ToOffset(moved);

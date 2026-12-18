@@ -20,7 +20,22 @@ public static class SchemaRenderer
         if (n != null && n.Id.Length > 0) ItemsOut?.Add((n.Id, rect));
     }
 
-    static void Record(DiagramNode n, float x0, float x1, float y) => ItemsOut?.Add((n.Id, new SKRect(x0 - 2, y - 14, x1 + 2, y + 14)));
+    /// <summary>Half the height of what an item draws, so its click area fits it and neighbouring rows (24 apart) never overlap.</summary>
+    static float ItemHalfHeight(DiagramNode n) => n.Kind switch
+    {
+        "Toestel" => 12f,
+        "Schakelaar" => 11f,
+        "Contactdoos" or "Motor" => 8f,
+        "Lichtpunt" => n.Attributes.GetValueOrDefault("Wandverlichting") == "Ja" ? 10f : 8f,
+        "Nota" => 6f,
+        _ => 9f,
+    };
+
+    static void Record(DiagramNode n, float x0, float x1, float y)
+    {
+        var h = ItemHalfHeight(n) + 1;
+        ItemsOut?.Add((n.Id, new SKRect(x0 - 1, y - h, x1 + 1, y + h)));
+    }
 
     public static void Draw(SKCanvas c, SKTypeface regular, SKTypeface bold, SchemaPage page, List<LabelBox>? labelBoxes = null)
     {

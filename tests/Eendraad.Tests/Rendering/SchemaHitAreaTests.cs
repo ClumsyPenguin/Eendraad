@@ -54,4 +54,12 @@ public class SchemaHitAreaTests
             Assert.InRange(r.Bottom, -5, 595 + 5);
         }
     }
+
+    [Fact]
+    public void ASymbolsClickAreaIsAboutAsBigAsTheSymbolSoNeighbouringRowsDoNotOverlap()
+    {
+        var socket = Boxes().Where(b => b.NodeId == "c1").OrderBy(b => b.Rect.Width * b.Rect.Height).First().Rect;
+        Assert.InRange(socket.Height, 14, 20);                                                 // the socket is ~15 high; points are 24 apart
+        Assert.InRange(socket.Width, 8, 40);
+    }
 }

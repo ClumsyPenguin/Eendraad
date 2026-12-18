@@ -1745,4 +1745,31 @@ public class AppFlowTests
         w.SelectTab("Floor plan");
         Assert.False(w.Find<StackPanel>("StructureSection").IsVisible);
     }
+
+    // ---- the boxes must stay on their parts when the window changes size
+
+    [AvaloniaFact]
+    public void Schema_ClickAreasAndOutlinesFollowThePictureWhenTheWindowIsResized()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var schema = w.Descendants<SchemaTab>().First();
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        var box = PdfExport.ItemBoxes(spec).Where(b => b.NodeId == "c1").OrderBy(b => b.Rect.Width * b.Rect.Height).First().Rect;
+        var img = w.Find<Image>("SchemaImage");
+
+        foreach (var (width, height) in new[] { (1000.0, 700.0), (700.0, 500.0), (1500.0, 900.0) })
+        {
+            w.Width = width; w.Height = height;
+            Ui.Settle(); Ui.Settle(); Ui.Settle();                                            // the page is drawn again at the new fitted size
+            var z = img.Width / PageGeometry.W;
+
+            w.Select(null); Ui.Settle();
+            w.Click(img.PointIn(new Avalonia.Point(box.MidX * z, box.MidY * z), w));            // a click where the socket is now ...
+            Assert.Equal("Stopcontact", w.Find<TextBlock>("SelTitle").Text);                   // ... selects the socket
+            var outline = schema.SelectionOutline.Bounds;                                       // ... and the outline sits on it
+            Assert.Equal(box.Left * z, outline.Left, 1);
+            Assert.Equal(box.Top * z, outline.Top, 1);
+            Assert.Equal(box.Width * z, outline.Width, 1);
+        }
+    }
 }
