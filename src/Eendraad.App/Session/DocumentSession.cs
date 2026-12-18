@@ -136,6 +136,22 @@ public sealed class DocumentSession
 
     // ------------------------------------------------------------------ selection, copy/paste, favorites
 
+    /// <summary>A node of the installation and the node above it (null for a root), found by id.</summary>
+    public (DiagramNode Node, DiagramNode? Parent)? FindNode(string? id)
+    {
+        if (Editor == null || id == null) return null;
+        (DiagramNode, DiagramNode?)? Search(DiagramNode n, DiagramNode? parent)
+        {
+            if (n.Id == id) return (n, parent);
+            foreach (var c in n.Children.Concat(n.Satellites))
+                if (Search(c, n) is { } hit) return hit;
+            return null;
+        }
+        foreach (var root in DiagramReader.Read(Editor.Document))
+            if (Search(root, null) is { } found) return found;
+        return null;
+    }
+
     public void Select(string? nodeId)
     {
         if (SelectedNodeId == nodeId) return;

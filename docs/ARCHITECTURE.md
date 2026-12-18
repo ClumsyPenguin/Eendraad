@@ -45,8 +45,8 @@ Two rules keep this simple:
 |---|---|
 | `Session/` | `DocumentSession`: the open document, path, recent files, favorites, selection and the unsaved-changes rule. **No UI types**, so it is testable without a window. `EditCommits` makes typed values stick. |
 | `Views/` | `MainWindow` (a thin shell), `NodePanel` (side panel), `WindowPrompts` (real dialogs) |
-| `Views/Tabs/` | one control per tab: `SchemaTab`, `DiagramTab`, `PlanTab`, `ChecksTab`, `DocumentTab` |
-| `Controls/` | custom-drawn controls: `DiagramView`, `FloorPlanView` |
+| `Views/Tabs/` | one control per tab: `SchemaTab`, `PlanTab`, `ChecksTab`, `DocumentTab` |
+| `Controls/` | custom-drawn control: `FloorPlanView` (the schema is a picture drawn by Core, with click areas) |
 | `Dialogs/` | `UnsavedDialog` |
 
 `MainWindow` only wires things together: it creates the session, binds each tab to it, and calls `RefreshAll()` in one

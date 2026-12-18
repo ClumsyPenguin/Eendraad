@@ -178,8 +178,6 @@ public partial class PlanTab : UserControl, IZoomTab
     string? _activeCircuit;                                  // id of the circuit breaker that new symbols are added to
     bool _fillingCircuits;
 
-    static readonly (string Label, int Amps)[] CircuitPresets = [("Lighting (16 A)", 16), ("Sockets (20 A)", 20), ("Cooker (32 A)", 32), ("Other (16 A)", 16)];
-
     Control BuildCircuitChooser()
     {
         _circuitBox = new ComboBox { Name = "PlanCircuitBox", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
@@ -194,7 +192,7 @@ public partial class PlanTab : UserControl, IZoomTab
         ToolTip.SetTip(_chainCheck, Loc.T("The new symbol joins the selected one on the same point, for example a light after its switch."));
 
         var name = new TextBox { Name = "PlanCircuitName" };
-        var preset = new ComboBox { Name = "PlanCircuitPreset", ItemsSource = CircuitPresets.Select(p => Loc.T(p.Label)).ToList(), SelectedIndex = 1, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        var preset = new ComboBox { Name = "PlanCircuitPreset", ItemsSource = CircuitPresets.Labels, SelectedIndex = 1, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
         var add = new Button { Name = "PlanCircuitAdd", Content = Loc.T("Add") };
         var cancel = new Button { Name = "PlanCircuitCancel", Content = Loc.T("Cancel") };
         _newCircuitPanel = new StackPanel
@@ -212,7 +210,7 @@ public partial class PlanTab : UserControl, IZoomTab
         add.Click += (_, _) =>
         {
             if (Editor == null) return;
-            var amps = CircuitPresets[Math.Max(0, preset.SelectedIndex)].Amps;
+            var amps = CircuitPresets.AmpsAt(preset.SelectedIndex);
             _activeCircuit = Editor.AddCircuit(string.IsNullOrWhiteSpace(name.Text) ? NextCircuitName() : name.Text.Trim(), amps);
             name.Text = ""; _newCircuitPanel.IsVisible = false;
         };
@@ -232,7 +230,7 @@ public partial class PlanTab : UserControl, IZoomTab
         return AreiBuilder.Build(DiagramReader.Read(Editor.Document), info.Poles).Circuits.Select(c => (c.Breaker.Id, c.Letter, c.Name)).ToList();
     }
 
-    string NextCircuitName() => $"Kring {Circuits().Count + 1}";
+    string NextCircuitName() => Editor == null ? "Kring 1" : CircuitPresets.NextName(Editor);
 
     void RefreshCircuits()
     {

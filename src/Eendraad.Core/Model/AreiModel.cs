@@ -44,6 +44,9 @@ public sealed class AreiBoard
     public DiagramNode? Meter { get; init; }
     public DiagramNode? FeederCable { get; init; }
 
+    /// <summary>The distribution board (Verdeelbord) the circuits hang on: the busbar on the page.</summary>
+    public DiagramNode? BoardNode { get; set; }
+
     public List<AreiCircuit> Circuits { get; } = new();
 
     public string DifferentialLine1
@@ -127,6 +130,7 @@ public static class AreiBuilder
             else if (n.Kind == "AutomatischeSchakelaar" && A(n, "NaamKring").Length > 0)
             {
                 if (current == null) { current = new AreiBoard { Poles = poles }; doc.Boards.Add(current); }
+                current.BoardNode ??= parent;
                 pending.Add((current, n));
                 return;
             }

@@ -16,7 +16,14 @@
         <StackPanel Spacing="8" Margin="0,0,8,0">
           <StackPanel Name="Props" Spacing="4"/>
 
-          <!-- adding below the selected node: only on the schema and diagram tabs -->
+          <!-- the whole installation as a list, for reaching anything the page does not draw -->
+          <StackPanel Name="StructureSection">
+            <Expander Name="StructureExpander" Header="Structure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <TreeView Name="StructureTree" MaxHeight="320"/>
+            </Expander>
+          </StackPanel>
+
+          <!-- adding below the selected node: only on the schema tab -->
           <StackPanel Name="AddSection" Spacing="6">
             <TextBlock Text="Add below the selected node" FontWeight="Bold"/>
             <TextBlock Name="AddHint" Text="Select a node to add symbols below it." Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>

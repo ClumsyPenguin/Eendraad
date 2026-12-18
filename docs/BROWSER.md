@@ -50,7 +50,7 @@ The drawing code is the heavy part, and where it runs matters most. Measured in 
 
 - `dotnet run` and the Rider run configuration use the interpreter, so panning and dragging feel heavier there than in a published build.
 - To try the fast build: `dotnet publish src/Eendraad.Browser -c Release -o out` and serve `out/wwwroot` with any static web server.
-- The code is also kept cheap for the interpreter: only the visible part of the diagram is drawn, laid-out text and brushes are
+- The code is also kept cheap for the interpreter: laid-out text and brushes are
   cached, hidden tabs are refreshed when they are shown, and `?perf=1` on the address prints timings to the browser console.
 
 ## Checked in Chrome (not yet on an iPad)
@@ -62,5 +62,5 @@ size as the desktop one for the same document); the floor plan, schema and palet
 
 - testing on a real iPad (Safari): memory limits, the Pencil, pinch zoom and two-finger pan (the gesture code exists but was not tried
   with real touch input), downloads, rejecting a resting palm while the pen is in use
-- the 9 px (mouse) resize handles are 18 px for fingers, but the diagram and floor plan have no touch-specific layout otherwise
+- the 9 px (mouse) resize handles are 18 px for fingers, but the schema and floor plan have no touch-specific layout otherwise
 - installable offline web app (PWA) and hosting

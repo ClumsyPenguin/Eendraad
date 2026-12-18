@@ -49,5 +49,6 @@ public partial class MainWindow : Window
     public void SetLanguage(string language) => Main.SetLanguage(language);
     public void SetTheme(string theme) => Main.SetTheme(theme);
     public void ShowTab(string id) => Main.ShowTab(id);
+    public void Select(string? nodeId) => Main.Select(nodeId);
     public static void ApplyTheme(string theme) => MainView.ApplyTheme(theme);
 }

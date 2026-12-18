@@ -35,6 +35,7 @@ public static class SchemaRenderer
                 var (xs, end) = LayoutBlock(block);
                 for (var i = 0; i < block.Circuits.Count; i++) DrawCircuit(c, cx, block.Circuits[i], xs[i]);
                 c.DrawLine(block.X + 6, BusY, end, BusY, bus);
+                Hit(block.Board.BoardNode, new SKRect(block.X + 6, BusY - 4, end, BusY + 4));                  // the busbar is the distribution board
                 if (!block.First || block.Board.Differential == null) continue;
                 if (block.Board.Feeder.Length > 0)
                 {

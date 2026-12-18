@@ -50,7 +50,7 @@ public static class AreiChecks
         var list = new List<Finding>();
 
         if (doc.Boards.Count == 0 || !doc.Circuits.Any())
-            list.Add(new(Severity.Warning, Loc.T("Document"), Loc.T("No circuits found: add circuit breakers with a circuit name (NaamKring)."), Tab: "Diagram"));
+            list.Add(new(Severity.Warning, Loc.T("Document"), Loc.T("No circuits found: add circuit breakers with a circuit name (NaamKring)."), Tab: "Schema"));
 
         foreach (var board in doc.Boards)
         {

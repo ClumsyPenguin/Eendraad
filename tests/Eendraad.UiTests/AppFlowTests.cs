@@ -29,10 +29,9 @@ public class AppFlowTests
     {
         var path = Ui.WriteSample();
         var w = Ui.OpenApp(path);
-        var view = w.Find<DiagramView>("View");
 
         // Click the circuit breaker in the diagram.
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Select("b1"); Ui.Settle();
         Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
 
         // Change its rating in the properties panel.
@@ -63,8 +62,7 @@ public class AppFlowTests
     public void AddAndDeleteNodesFromTheSidePanel()
     {
         var w = Ui.OpenApp(Ui.WriteSample());
-        var view = w.Find<DiagramView>("View");
-        w.Click(view.PointIn(view.PointOfNode("l1")!.Value, w));
+        w.Select("l1"); Ui.Settle();
 
         w.Find<Expander>("OtherKindsExpander").IsExpanded = true; Ui.Settle();
         var kind = w.Find<ComboBox>("KindBox");
@@ -154,8 +152,7 @@ public class AppFlowTests
     public void CommittingAnEditOnceCreatesExactlyOneUndoStep()
     {
         var w = Ui.OpenApp(Ui.WriteSample());
-        var view = w.Find<DiagramView>("View");
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Select("b1"); Ui.Settle();
         var rating = w.Find<StackPanel>("Props").Descendants<TextBox>().First(t => t.Text == "20");
         w.TypeInto(rating, "32", leaveTo: w.Find<TextBlock>("SelTitle"));
 
@@ -168,12 +165,11 @@ public class AppFlowTests
     public void EditIsKeptWhenSelectingAnotherNodeStraightAfterTyping()
     {
         var w = Ui.OpenApp(Ui.WriteSample());
-        var view = w.Find<DiagramView>("View");
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Select("b1"); Ui.Settle();
         var rating = w.Find<StackPanel>("Props").Descendants<TextBox>().First(t => t.Text == "20");
         w.Click(rating); rating.SelectAll(); w.KeyTextInput("16");
         // No explicit "leave the field": click another node directly.
-        w.Click(view.PointIn(view.PointOfNode("l1")!.Value, w));
+        w.Select("l1"); Ui.Settle();
         Assert.Equal("16", w.Editor!.Find("b1")!.Attribute("NominaleStroomsterkte")!.Value);
     }
 
@@ -184,13 +180,12 @@ public class AppFlowTests
     public void CopyAndPasteWithButtonsAndShortcuts()
     {
         var w = Ui.OpenApp(Ui.WriteSample());
-        var view = w.Find<DiagramView>("View");
         Assert.Equal(1, Circuits(w));
 
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Select("b1"); Ui.Settle();
         w.Click(w.Find<Button>("CopyButton"));
 
-        w.Click(view.PointIn(view.PointOfNode("v2")!.Value, w));
+        w.Select("v2"); Ui.Settle();
         w.Click(w.Find<Button>("PasteButton"));
         Assert.Equal(2, Circuits(w));
 
@@ -199,9 +194,9 @@ public class AppFlowTests
         Assert.Equal(ids.Count, ids.Distinct().Count());
 
         // Keyboard: select the original again, Ctrl+C, select the board, Ctrl+V.
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Select("b1"); Ui.Settle();
         w.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
-        w.Click(view.PointIn(view.PointOfNode("v2")!.Value, w));
+        w.Select("v2"); Ui.Settle();
         w.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
         Ui.Settle();
         Assert.Equal(3, Circuits(w));
@@ -218,9 +213,8 @@ public class AppFlowTests
         var store = Path.Combine(Path.GetTempPath(), $"fav-{Guid.NewGuid():N}.json");
         var w = Ui.OpenApp(Ui.WriteSample());
         w.Favorites = new FavoritesStore(store);
-        var view = w.Find<DiagramView>("View");
 
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Select("b1"); Ui.Settle();
         w.Find<Expander>("FavoritesExpander").IsExpanded = true; Ui.Settle();
         w.Click(w.Find<TextBox>("FavName"));
         w.KeyTextInput("Stopcontactkring");
@@ -229,7 +223,7 @@ public class AppFlowTests
         Assert.Equal(["Stopcontactkring"], new FavoritesStore(store).Load().Select(f => f.Name));
         Assert.Equal(["Stopcontactkring"], w.Find<ComboBox>("FavBox").Items.Cast<string>());
 
-        w.Click(view.PointIn(view.PointOfNode("v2")!.Value, w));
+        w.Select("v2"); Ui.Settle();
         w.Find<ComboBox>("FavBox").SelectedItem = "Stopcontactkring";
         Ui.Settle();
         w.Click(w.Find<Button>("FavInsertButton"));
@@ -287,7 +281,7 @@ public class AppFlowTests
         Directory.CreateDirectory(target);
 
         var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
-        foreach (var (tab, name) in new[] { ("Schema", "schema"), ("Diagram", "diagram"), ("Floor plan", "floor-plan"), ("Checks", "checks") })
+        foreach (var (tab, name) in new[] { ("Schema", "schema"), ("Floor plan", "floor-plan"), ("Checks", "checks") })
         {
             if (tab == "Schema")
             {
@@ -300,7 +294,7 @@ public class AppFlowTests
         }
 
         // the property panel with a socket selected
-        w.SelectTab("Diagram");
+        w.SelectTab("Schema");
         SelectNode(w, "c1");
         File.Copy(w.Screenshot("doc-properties"), Path.Combine(target, "properties.png"), overwrite: true);
         w.SelectTab("Schema");
@@ -344,8 +338,8 @@ public class AppFlowTests
             w.SelectTab("Document");
             File.Copy(w.Screenshot("doc-nl-document"), Path.Combine(target, "dutch-document.png"), overwrite: true);
             w.SetTheme("dark");
-            w.SelectTab("Diagram");
-            File.Copy(w.Screenshot("doc-dark-diagram"), Path.Combine(target, "dark-diagram.png"), overwrite: true);
+            w.SelectTab("Eendraadschema");
+            File.Copy(w.Screenshot("doc-dark-schema"), Path.Combine(target, "dark-schema.png"), overwrite: true);
             w.SelectTab("Situatieplan");
             File.Copy(w.Screenshot("doc-dark-plan"), Path.Combine(target, "dark-floor-plan.png"), overwrite: true);
         }
@@ -371,44 +365,6 @@ public class AppFlowTests
             sketch.SelectTab("Schema");
             File.Copy(sketch.Screenshot("doc-plan-first-schema"), Path.Combine(target, "plan-first-schema.png"), overwrite: true);
         }
-    }
-
-    [AvaloniaFact]
-    public void DiagramZoomsWithButtonsWheelAndShortcutsAndStillSelectsNodes()
-    {
-        var w = Ui.OpenApp(Ui.WriteSample());
-        var view = w.Find<DiagramView>("View");
-        var z0 = view.Zoom;
-
-        w.Click(w.Find<Button>("DiagramZoomIn"));
-        Assert.True(view.Zoom > z0 * 1.2);
-        w.Click(w.Find<Button>("DiagramZoomOut")); w.Click(w.Find<Button>("DiagramZoomOut"));
-        Assert.True(view.Zoom < z0);
-        Assert.Equal($"{view.Zoom * 100:0}%", w.Find<TextBlock>("DiagramZoomLabel").Text);
-
-        var before = view.Zoom;
-        w.MouseWheel(view.CenterIn(w), new Vector(0, 1), RawInputModifiers.Control);
-        Ui.Settle();
-        Assert.True(view.Zoom > before);                 // Ctrl + wheel
-
-        before = view.Zoom;
-        w.KeyPress(Key.OemPlus, RawInputModifiers.Control, PhysicalKey.Equal, "=");
-        Ui.Settle();
-        Assert.True(view.Zoom > before);                 // Ctrl + "+"
-        w.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, "-");
-        Ui.Settle();
-        Assert.True(view.Zoom < before * 1.2);           // Ctrl + "-"
-
-        w.Click(w.Find<Button>("DiagramZoomFit"));
-        var fit = view.Zoom;
-        w.KeyPress(Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "0");
-        Ui.Settle();
-        Assert.Equal(fit, view.Zoom, 3);                 // Ctrl + 0 = fit
-
-        // Hit-testing follows the zoom: a node can still be clicked at the new scale.
-        w.Click(w.Find<Button>("DiagramZoomIn"));
-        w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
-        Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
     }
 
     [AvaloniaFact]
@@ -715,8 +671,7 @@ public class AppFlowTests
 
     static void SelectNode(MainWindow w, string id)
     {
-        var view = w.Find<DiagramView>("View");
-        w.Click(view.PointIn(view.PointOfNode(id)!.Value, w));
+        w.Select(id); Ui.Settle();
     }
 
     static void Choose(ComboBox box, string display)
@@ -1065,22 +1020,6 @@ public class AppFlowTests
     }
 
     [AvaloniaFact]
-    public void DiagramPansByDraggingEmptySpace()
-    {
-        var w = Ui.OpenApp(Ui.WriteSample());
-        var view = w.Find<DiagramView>("View");
-        var scroll = w.Find<ScrollViewer>("DiagramScroll");
-        view.ZoomBy(3); Ui.Settle();
-        scroll.Offset = new Avalonia.Vector(400, 100); Ui.Settle();
-        var before = scroll.Offset;
-        var empty = new Avalonia.Point(view.Bounds.Width - 30, view.Bounds.Height - 30);
-        if (!view.IsEmptyAt(empty)) return;                                    // layout leaves no empty corner: nothing to pan
-        var from = view.PointIn(empty, w);
-        w.Drag(from, new Avalonia.Point(from.X - 80, from.Y - 40));
-        Assert.NotEqual(before, scroll.Offset);
-    }
-
-    [AvaloniaFact]
     public void DocumentTab_ShowsGroupsAsCardsSideBySide()
     {
         var w = Ui.OpenApp(Ui.WriteSample());
@@ -1103,7 +1042,7 @@ public class AppFlowTests
     {
         var w = Ui.OpenApp(Ui.WriteSample());
         var panel = w.Find<NodePanel>("SidePanel");
-        foreach (var (tab, visible, adds) in new[] { ("Schema", true, true), ("Diagram", true, true), ("Floor plan", true, false), ("Checks", false, false), ("Document", false, false) })
+        foreach (var (tab, visible, adds) in new[] { ("Schema", true, true), ("Floor plan", true, false), ("Checks", false, false), ("Document", false, false) })
         {
             w.SelectTab(tab);
             Assert.Equal(visible, panel.IsVisible);
@@ -1114,7 +1053,7 @@ public class AppFlowTests
     [AvaloniaFact]
     public void SymbolListIsGroupedLabelledAndSearchable()
     {
-        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Diagram");
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
         var socketRow = w.Find<Button>("Symbol_" + SymbolGallery.All.ToList().FindIndex(v => v.Title == "Socket x2"));
         Assert.Contains("Socket x2", socketRow.Descendants<TextBlock>().Select(t => t.Text));   // a name next to the picture
         Assert.Equal(4, w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Count());
@@ -1165,8 +1104,9 @@ public class AppFlowTests
 
         list.SelectedIndex = index; Ui.Settle();
 
-        Assert.Equal("Diagram", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Header);
+        Assert.Equal("Schema", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Header);
         Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
+        Assert.True(w.Descendants<SchemaTab>().First().SelectionOutline.Visible);      // and the breaker is outlined on the page
         Assert.Equal(-1, list.SelectedIndex);                                         // can be clicked again
     }
 
@@ -1216,9 +1156,8 @@ public class AppFlowTests
             Assert.NotNull(w.Find<ComboBox>("SortBox").SelectedItem);                      // the selection survived the translation
 
             // property labels and findings
-            w.SelectTab("Diagram");
-            var view = w.Find<DiagramView>("View");
-            w.Click(view.PointIn(view.PointOfNode("c1")!.Value, w));
+            w.SelectTab("Eendraadschema");
+            w.Select("c1"); Ui.Settle();
             Assert.Contains("Aantal contactdozen", w.Find<StackPanel>("Props").Descendants<TextBlock>().Select(t => t.Text));
             w.Editor!.SetAttribute("b1", "NominaleStroomsterkte", "40");
             w.SelectTab("Controles");
@@ -1731,5 +1670,79 @@ public class AppFlowTests
             Assert.False(w.Editor.Dirty);
         }
         finally { PdfImport.Rasterizer = before; }
+    }
+
+    // ---- the schema is the editor: the Diagram tab is gone
+
+    [AvaloniaFact]
+    public void ThereIsNoDiagramTab_TheSchemaIsTheFirstTab()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var tabs = w.Descendants<TabControl>().First().Items.OfType<TabItem>().Select(t => (string?)t.Tag).ToList();
+        Assert.Equal(["Schema", "Floor plan", "Checks", "Document"], tabs);
+    }
+
+    [AvaloniaFact]
+    public void Schema_TheBusbarIsTheDistributionBoardAndCanBeClicked()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        var bus = PdfExport.ItemBoxes(spec).Where(b => b.NodeId == "v2").OrderByDescending(b => b.Rect.Width).First().Rect;
+        var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
+        w.Click(img.PointIn(new Avalonia.Point(bus.MidX * z, bus.MidY * z), w));
+        Assert.Equal("Bord", w.Find<TextBlock>("SelTitle").Text);
+        Assert.True(w.Descendants<SchemaTab>().First().SelectionOutline.Visible);
+    }
+
+    [AvaloniaFact]
+    public void Schema_ABlankSchemaCanBeBuiltWithNewCircuitAndThenAddedTo()
+    {
+        var w = Ui.OpenApp(BlankFile(), tab: "Schema");
+        var flyout = (Flyout)w.Find<Button>("SchemaNewCircuit").Flyout!;
+        var form = (StackPanel)flyout.Content!;
+        form.Descendants<TextBox>().First(t => t.Name == "SchemaCircuitName").Text = "Keuken";
+        form.Descendants<ComboBox>().First(t => t.Name == "SchemaCircuitPreset").SelectedIndex = 1;                  // sockets, 20 A
+        form.Descendants<Button>().First(b => b.Name == "SchemaCircuitAdd").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Ui.Settle();
+
+        var circuit = Assert.Single(Assert.Single(ArelOf(w).Boards).Circuits);
+        Assert.Equal(("A", "Keuken", "2P - C 20A"), (circuit.Letter, circuit.Name, circuit.BreakerText));
+        Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);                      // the new breaker is selected, ready to add below it
+        Assert.Equal("Keuken", w.Find<TextBox>("Prop_NaamKring").Text);
+
+        w.Click(w.Find<Button>("Symbol_" + SymbolIndex("Socket")));                         // "Add below the selected node" works on it straight away
+        Assert.Contains(w.Editor!.Document.Root.Descendants("Contactdoos"), e => true);
+    }
+
+    [AvaloniaFact]
+    public void Structure_ListsEveryNodeIncludingThoseThePageDoesNotDraw_AndSelectsThem()
+    {
+        var w = Ui.OpenApp(Ui.WriteWithNotesFile(), tab: "Schema");
+        var expander = w.Find<Expander>("StructureExpander");
+        expander.IsExpanded = true; Ui.Settle();
+        var tree = w.Find<TreeView>("StructureTree");
+
+        var ids = w.Descendants<TreeViewItem>().Select(i => i.Tag as string).Where(t => t != null).ToHashSet();
+        var all = w.Editor!.Document.Root.Element("RootNodes")!.Descendants().Where(e => e.Attribute("Id") != null).Select(e => e.Attribute("Id")!.Value).ToHashSet();
+        Assert.Equal(all.Count, ids.Count);                                                  // every node, notes included
+        Assert.Contains("s", ids);                                                           // the start node has nothing on the page: only the list reaches it
+
+        // choosing an entry selects the node; the side panel follows
+        var cable = w.Descendants<TreeViewItem>().First(i => (string?)i.Tag == "l1");
+        tree.SelectedItem = cable; Ui.Settle();
+        Assert.NotNull(w.Find<ComboBox>("Prop_GeleiderType"));
+
+        // and selecting on the page moves the mark in the list
+        w.Select("c1"); Ui.Settle();
+        Assert.Equal("c1", (tree.SelectedItem as TreeViewItem)?.Tag);
+    }
+
+    [AvaloniaFact]
+    public void Structure_OnlyShowsOnTheSchemaTab()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        Assert.True(w.Find<StackPanel>("StructureSection").IsVisible);
+        w.SelectTab("Floor plan");
+        Assert.False(w.Find<StackPanel>("StructureSection").IsVisible);
     }
 }

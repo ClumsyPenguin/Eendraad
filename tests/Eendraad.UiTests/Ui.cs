@@ -71,6 +71,9 @@ public static class Ui
         return path;
     }
 
+    public static string WriteWithNotesFile() => WriteXml(SampleXml.Replace("<Contactdoos Id=\"c1\" Aantal=\"Twee\"/>",
+        "<Contactdoos Id=\"c1\" Aantal=\"Twee\"><Satellites><Nota Id=\"n1\" Tekst=\"Keuken\"/></Satellites></Contactdoos><Nota Id=\"bn\" Tekst=\"Bord garage\"/>"));
+
     public static string WriteXml(string xml)
     {
         var path = Path.Combine(Path.GetTempPath(), $"eendraad-ui-{Guid.NewGuid():N}.draad");
@@ -85,7 +88,7 @@ public static class Ui
         return path;
     }
 
-    public static MainWindow OpenApp(string? file = null, string tab = "Diagram")
+    public static MainWindow OpenApp(string? file = null, string tab = "Schema")
     {
         var w = new MainWindow { Width = 1300, Height = 800 };
         w.Show();

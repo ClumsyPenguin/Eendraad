@@ -115,6 +115,7 @@ public partial class SchemaTab : UserControl, IZoomTab
         _session = session; _includeParts = includeParts;
         SchemaOverlay.Children.Add(_selection);
         SchemaOverlay.Children.Add(_ghost);
+        BuildNewCircuitFlyout();
         SchemaPageBox.SelectionChanged += (_, _) => Render();
         SchemaZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
         SchemaZoomOut.Click += (_, _) => ZoomBy(1 / ZoomSupport.Step);
@@ -122,6 +123,49 @@ public partial class SchemaTab : UserControl, IZoomTab
         ZoomSupport.WireWheelAndPinch(SchemaScroll, ZoomBy, (p, t) => { var page = p / Zoom; return t != PointerType.Pen && LabelAt(page) == null && ItemAt(page) == null; });
         WireLabelDragging();
         UpdateLabel();
+    }
+
+    /// <summary>"New circuit" on the schema: name and kind, then the circuit (and, on a blank document, the board above it) is created and selected.</summary>
+    void BuildNewCircuitFlyout()
+    {
+        var name = new TextBox { Name = "SchemaCircuitName", Width = 220 };
+        var preset = new ComboBox { Name = "SchemaCircuitPreset", ItemsSource = CircuitPresets.Labels, SelectedIndex = 1, Width = 220 };
+        var add = new Button { Name = "SchemaCircuitAdd", Content = Loc.T("Add") };
+        var flyout = new Flyout
+        {
+            Content = new StackPanel
+            {
+                Spacing = 8, MinWidth = 240,
+                Children = { PropertyEditors.Labelled(Loc.T("Circuit name"), name), PropertyEditors.Labelled(Loc.T("Type"), preset), add },
+            },
+        };
+        add.Click += (_, _) =>
+        {
+            if (_session.Editor is not { } editor) return;
+            var id = editor.AddCircuit(string.IsNullOrWhiteSpace(name.Text) ? CircuitPresets.NextName(editor) : name.Text.Trim(), CircuitPresets.AmpsAt(preset.SelectedIndex));
+            name.Text = "";
+            flyout.Hide();
+            _session.Select(id);
+        };
+        SchemaNewCircuit.Flyout = flyout;
+    }
+
+    /// <summary>Shows the page that draws a node, scrolled to it (used when a check finding is clicked).</summary>
+    public void Reveal(string nodeId)
+    {
+        for (var i = 0; i < _pages.Count; i++)
+        {
+            if (_pages[i].Schema == null) continue;
+            var parts = PdfExport.ItemBoxes(_pages[i]).Where(b => b.NodeId == nodeId).Select(b => b.Rect).ToList();
+            if (parts.Count == 0 && PdfExport.LabelBoxes(_pages[i]).FirstOrDefault(l => TargetOf(l) == nodeId) is { } label) parts.Add(label.Rect);
+            if (parts.Count == 0) continue;
+            if (SchemaPageBox.SelectedIndex != i) SchemaPageBox.SelectedIndex = i;             // draws that page
+            var r = parts.Aggregate(SKRect.Union);
+            var z = Zoom;
+            SchemaImage.BringIntoView(new Rect(r.Left * z - 80, r.Top * z - 80, r.Width * z + 160, r.Height * z + 160));
+            ShowSelection();
+            return;
+        }
     }
 
     public void ZoomBy(double factor) { _zoom = Math.Clamp(Zoom * factor, 0.3, 6); Render(); }

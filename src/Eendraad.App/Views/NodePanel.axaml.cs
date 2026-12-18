@@ -15,7 +15,6 @@ public partial class NodePanel : UserControl
 
     DocumentSession _session = null!;
     EditCommits _commits = null!;
-    DiagramTab _diagram = null!;
     PlanTab _plan = null!;
     bool _planMode;
 
@@ -23,9 +22,11 @@ public partial class NodePanel : UserControl
 
     DraadEditor? Editor => _session.Editor;
 
-    public void Bind(DocumentSession session, EditCommits commits, DiagramTab diagram, PlanTab plan)
+    public void Bind(DocumentSession session, EditCommits commits, PlanTab plan)
     {
-        _session = session; _commits = commits; _diagram = diagram; _plan = plan;
+        _session = session; _commits = commits; _plan = plan;
+        StructureExpander.PropertyChanged += (_, e) => { if (e.Property == Expander.IsExpandedProperty && StructureExpander.IsExpanded) RefreshStructure(); };
+        StructureTree.SelectionChanged += OnStructureSelected;
         KindBox.ItemsSource = Kinds;
         KindBox.SelectedIndex = 0;
 
@@ -41,7 +42,6 @@ public partial class NodePanel : UserControl
         FavBox.SelectionChanged += (_, _) => FavInsertButton.IsEnabled = FavDeleteButton.IsEnabled = FavBox.SelectedItem != null && session.SelectedNodeId != null && Editor != null;
         FavName.TextChanged += (_, _) => FavSaveButton.IsEnabled = session.SelectedNodeId != null && !string.IsNullOrWhiteSpace(FavName.Text);
 
-        diagram.NodeClicked += _ => { _planMode = false; Refresh(); };
         plan.SelectionChanged += () => { _planMode = plan.SelectedElement != null; Refresh(); };
         RefreshFavorites();
     }
@@ -104,10 +104,11 @@ public partial class NodePanel : UserControl
         Refresh();
     }
 
-    /// <summary>Which tab is showing: adding symbols below a node only makes sense on the schema and diagram tabs (the plan has its own palette).</summary>
+    /// <summary>Which tab is showing: adding symbols below a node, and the structure list, belong to the schema tab (the plan has its own palette).</summary>
     public void SetTab(string header)
     {
-        AddSection.IsVisible = header is "Schema" or "Diagram";
+        AddSection.IsVisible = StructureSection.IsVisible = header == "Schema";
+        if (header != "Floor plan" && _planMode) { _planMode = false; Refresh(); }
     }
 
     void AddSymbol(SymbolVariant v)
@@ -125,10 +126,63 @@ public partial class NodePanel : UserControl
     void DeleteSelected()
     {
         if (Editor == null || _session.SelectedNodeId == null) return;
-        var node = _diagram.Placed.FirstOrDefault(p => p.Node.Id == _session.SelectedNodeId);
-        if (node == null) return;
-        _session.Select(node.Parent?.Node.Id);
-        Editor.Delete(node.Node.Id);
+        if (_session.FindNode(_session.SelectedNodeId) is not { } found) return;
+        _session.Select(found.Parent?.Id);
+        Editor.Delete(found.Node.Id);
+    }
+
+    // ------------------------------------------------------------------ the structure list
+
+    readonly Dictionary<string, TreeViewItem> _structureItems = new();
+    readonly HashSet<string> _collapsed = new();
+    bool _syncingStructure;
+
+    /// <summary>
+    /// Rebuilds the list of every node of the installation (indented by what contains what) when it is open. It is the way to reach
+    /// a node that the page does not draw as something clickable.
+    /// </summary>
+    public void RefreshStructure()
+    {
+        if (!StructureExpander.IsExpanded || Editor == null) return;
+        _syncingStructure = true;
+        _structureItems.Clear();
+        var roots = DiagramReader.Read(Editor.Document);
+        int Count(IEnumerable<DiagramNode> nodes) => nodes.Sum(n => 1 + Count(n.Children) + Count(n.Satellites));
+        // a small installation is shown in full; a big one opens down to the circuits and the rest unfolds on demand
+        var openDepth = Count(roots) <= 120 ? int.MaxValue : 5;
+        TreeViewItem Build(DiagramNode n, int depth)
+        {
+            var label = n.Label.Length > 0 ? $"{n.DisplayName}  {n.Label}" : n.DisplayName;
+            var item = new TreeViewItem
+            {
+                Name = "Struct_" + n.Id, Tag = n.Id, Header = new TextBlock { Text = label, FontSize = 12 },
+                IsExpanded = depth < openDepth && !_collapsed.Contains(n.Id),
+            };
+            foreach (var c in n.Children.Concat(n.Satellites)) item.Items.Add(Build(c, depth + 1));
+            _structureItems[n.Id] = item;
+            return item;
+        }
+        StructureTree.ItemsSource = roots.Select(r => Build(r, 0)).ToList();
+        _syncingStructure = false;
+        SyncStructureSelection();
+    }
+
+    /// <summary>Marks the selected node in the structure list.</summary>
+    public void SyncStructureSelection()
+    {
+        if (!StructureExpander.IsExpanded) return;
+        _syncingStructure = true;
+        var id = _session.SelectedNodeId;
+        StructureTree.SelectedItem = id != null && _structureItems.TryGetValue(id, out var item) ? item : null;
+        if (StructureTree.SelectedItem is TreeViewItem selected)
+            for (var p = selected.Parent as TreeViewItem; p != null; p = p.Parent as TreeViewItem) p.IsExpanded = true;       // show where it is
+        _syncingStructure = false;
+    }
+
+    void OnStructureSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingStructure || StructureTree.SelectedItem is not TreeViewItem { Tag: string id }) return;
+        _session.Select(id);
     }
 
     // ------------------------------------------------------------------ showing the selection
@@ -138,7 +192,7 @@ public partial class NodePanel : UserControl
         Props.Children.Clear();
         if (_planMode && _plan.SelectedElement != null) { ShowPlanElement(_plan.SelectedElement); return; }
         var selected = _session.SelectedNodeId;
-        var node = selected == null ? null : _diagram.Placed.FirstOrDefault(p => p.Node.Id == selected)?.Node;
+        var node = _session.FindNode(selected)?.Node;
         AddButton.IsEnabled = node != null;
         SymbolGroups.IsEnabled = SymbolSearch.IsEnabled = node != null;
         AddHint.IsVisible = node == null;

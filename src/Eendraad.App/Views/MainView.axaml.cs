@@ -24,10 +24,9 @@ public partial class MainView : UserControl
         _session.Prompts = new ViewPrompts(this, AskInViewAsync);
 
         SchemaTabView.Bind(_session, () => DocumentTabView.IncludePartsList);
-        DiagramTabView.Bind(_session);
         PlanTabView.Bind(_session);
         DocumentTabView.Bind(_session, _commits);
-        SidePanel.Bind(_session, _commits, DiagramTabView, PlanTabView);
+        SidePanel.Bind(_session, _commits, PlanTabView);
         Tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, Tabs)) UpdateTabContext(); };
         ChecksTabView.FindingActivated += JumpTo;
         UpdateTabContext();
@@ -38,7 +37,7 @@ public partial class MainView : UserControl
         Translator.Apply(this);
 
         _session.Changed += RefreshAll;
-        _session.SelectionChanged += () => { DiagramTabView.ShowSelection(); SchemaTabView.ShowSelection(); SidePanel.Refresh(); };
+        _session.SelectionChanged += () => { SchemaTabView.ShowSelection(); SidePanel.Refresh(); SidePanel.SyncStructureSelection(); };
         _session.RecentChanged += RefreshRecent;
         _session.FavoritesChanged += SidePanel.RefreshFavorites;
         _session.Notice += message => Status.Text = message;
@@ -83,7 +82,7 @@ public partial class MainView : UserControl
             if (_loadingRecent || RecentBox.SelectedItem is not string file) return;
             _ = OpenRecentAsync(file);
         };
-        SvgButton.Click += async (_, _) => await ExportAsync("svg", "diagram", path => File.WriteAllText(path, SvgExport.Render(DiagramTabView.Placed)));
+        SvgButton.Click += async (_, _) => await ExportAsync("svg", "diagram", path => File.WriteAllText(path, SvgExport.Render(DiagramLayout.Layout(DiagramReader.Read(_session.Editor!.Document)))));
         PdfButton.Click += async (_, _) => await ExportAsync("pdf", null, path =>
         {
             var editor = _session.Editor!;
@@ -299,7 +298,7 @@ public partial class MainView : UserControl
     void UpdateTabContext()
     {
         var header = TabId(Tabs.SelectedItem as TabItem);
-        SidePanel.IsVisible = header is "Schema" or "Diagram" or "Floor plan";
+        SidePanel.IsVisible = header is "Schema" or "Floor plan";
         SidePanel.SetTab(header);
         if (_stale.Contains(header) && _session.Editor != null) RefreshTab(header);          // it changed while it was hidden
     }
@@ -319,13 +318,18 @@ public partial class MainView : UserControl
         if (f.NodeId != null && _diagramHas(f.NodeId))
         {
             _session.Select(f.NodeId);
-            ShowTab("Diagram");
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => DiagramTabView.Reveal(f.NodeId), Avalonia.Threading.DispatcherPriority.Loaded);
+            ShowTab("Schema");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => SchemaTabView.Reveal(f.NodeId), Avalonia.Threading.DispatcherPriority.Loaded);
         }
-        else if (f.Tab != null) ShowTab(f.Tab);
+        else if (f.Tab != null) ShowTab(f.Tab == "Diagram" ? "Schema" : f.Tab);
     }
 
-    bool _diagramHas(string id) => DiagramTabView.Placed.Any(p => p.Node.Id == id);
+    bool _diagramHas(string id) => _session.FindNode(id) != null;
+
+    /// <summary>Selects a node of the installation (its properties show in the side panel); used by the command line and by tests.</summary>
+    public void Select(string? nodeId) => _session.Select(nodeId);
+
+    static int CountNodes(IEnumerable<DiagramNode> nodes) => nodes.Sum(n => 1 + CountNodes(n.Children) + CountNodes(n.Satellites));
 
     // ------------------------------------------------------------------ refreshing
 
@@ -352,7 +356,7 @@ public partial class MainView : UserControl
         {
             // The diagram and the side panel are needed by everything else and are cheap. The tabs that cost something to draw
             // (schema preview, floor plan, checks, document) are only brought up to date when they are shown.
-            Perf.Measure("  diagram tab", DiagramTabView.Refresh);
+            Perf.Measure("  structure", SidePanel.RefreshStructure);
             Perf.Measure("  side panel", SidePanel.Refresh);
             var shown = TabId(Tabs.SelectedItem as TabItem);
             foreach (var id in LazyTabs)
@@ -364,7 +368,7 @@ public partial class MainView : UserControl
         SaveButton.IsEnabled = editor.Dirty;
         SaveAsButton.IsEnabled = SvgButton.IsEnabled = PdfButton.IsEnabled = XlsxButton.IsEnabled = true;
         var star = editor.Dirty ? " *" : "";
-        Status.Text = $"{_session.Name}{star} — " + Loc.T("{0} nodes", DiagramTabView.Placed.Count);
+        Status.Text = $"{_session.Name}{star} — " + Loc.T("{0} nodes", CountNodes(DiagramReader.Read(editor.Document)));
         UpdateTitle();
     }
 

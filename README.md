@@ -17,8 +17,9 @@ It is not affiliated with the makers of any compatible software.
 - **Labels:** placed automatically around the symbols so they do not overlap them, the wires, the circuit names or each
   other. In the Schema tab, drag a label to move it (the position is saved in the document, in the note's `Position`
   where there is one) and double-click it to go back to automatic placement.
-- **Diagram:** tree layout of the single-line diagram, 40 original symbols, zoom, select,
-  edit properties, add and delete nodes.
+- **Editing:** everything the schema page draws can be clicked and edited right there: symbols, notes, breakers, cables, the
+  differential, the meter and the busbar. Add below the selected node from the symbol list in the side panel, add circuits with
+  *New circuit*, and reach anything the page does not draw from the *Structure* list.
 - **Floor plan:** walls, windows, doors (left/right/opening, mirrored), stairs, furniture images,
   diagram nodes placed on the plan; draw, drag, rotate, delete; multiple pages.
 - **Document:** installer, client, site, inspection body, paper size (A4/A3), circuit-list sorting.

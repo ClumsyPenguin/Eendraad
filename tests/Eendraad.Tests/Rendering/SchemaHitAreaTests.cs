@@ -29,7 +29,7 @@ public class SchemaHitAreaTests
     [InlineData("b1")]    // the circuit breaker (symbol, letter, ratings and the circuit name)
     [InlineData("l1")]    // the cable of the circuit
     [InlineData("d")]     // the differential
-    [InlineData("t")]     // the meter
+    [InlineData("v2")]    // the distribution board: the busbar
     public void EveryPartThePageDrawsCanBeClicked(string nodeId) =>
         Assert.Contains(Boxes(), b => b.NodeId == nodeId && b.Rect.Width > 4 && b.Rect.Height > 4);
 

@@ -23,7 +23,6 @@
     <views:NodePanel x:Name="SidePanel" DockPanel.Dock="Right"/>
     <TabControl Name="Tabs">
       <TabItem Header="Schema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
-      <TabItem Header="Diagram" Tag="Diagram"><tabs:DiagramTab x:Name="DiagramTabView"/></TabItem>
       <TabItem Header="Floor plan" Tag="Floor plan"><tabs:PlanTab x:Name="PlanTabView"/></TabItem>
       <TabItem Header="Checks" Tag="Checks"><tabs:ChecksTab x:Name="ChecksTabView"/></TabItem>
       <TabItem Header="Document" Tag="Document"><tabs:DocumentTab x:Name="DocumentTabView"/></TabItem>
