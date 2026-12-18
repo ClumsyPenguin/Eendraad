@@ -69,3 +69,13 @@ Variants are chosen in `SymbolLibrary.Get(DiagramNode)` (generic icons) or `Item
 - Dragging symbols from the schema side panel onto the plan.
 - Verify and fix the GitHub workflows (`.github/workflows`); a GitHub Pages deployment of the browser build (not set up on purpose).
 - Trikker round-trip test by the maintainer.
+
+## What cannot be drawn without leaving Trikker's format (decided, not forgotten)
+
+Trikker has no node kind for these AREI symbols, so adding them would write files Trikker cannot read. Do it only as a deliberate extension
+(new kinds, or a documented attribute on an existing kind), and say so in `docs/FORMAT.md`:
+- time switch, clock switch, impulse switch, thermostat (AREI section E);
+- the AREI domotics control box with its control-type row (Trikker's `DomoticaModule` is an AC/DC converter-style box, which we already draw);
+- breaker kinds `Schemerschakelaar`, `Contact`, `Draaischakelaar`, `Zekeringscheider`, `Noodstop`, `Drukknop` exist in Trikker's `AutomatischeSchakelaar.Type`
+  but their drawing is unverified here (open Trikker and compare before drawing); the M/O tripping letters likewise (`MaximumstroomBeveiliging`,
+  `NormaalGesloten`, `Selectief` are stored but their meaning on the page is unconfirmed).
