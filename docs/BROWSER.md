@@ -63,4 +63,12 @@ size as the desktop one for the same document); the floor plan, schema and palet
 - testing on a real iPad (Safari): memory limits, the Pencil, pinch zoom and two-finger pan (the gesture code exists but was not tried
   with real touch input), downloads, rejecting a resting palm while the pen is in use
 - the 9 px (mouse) resize handles are 18 px for fingers, but the schema and floor plan have no touch-specific layout otherwise
-- installable offline web app (PWA) and hosting
+- installable offline web app (PWA)
+
+## Demo on GitHub Pages
+
+`.github/workflows/pages.yml` builds the AOT browser app and publishes `out/wwwroot` to GitHub Pages
+(`https://<owner>.github.io/<repo>/`). Everything the page loads uses relative paths, so it works under the repository sub-path.
+
+One-time setup: Settings > Pages > Source: **GitHub Actions**. Then run the workflow from the Actions tab. Pages on a private repository
+needs a paid GitHub plan, and the published site is public either way. Files are saved in each visitor's own browser storage only.
