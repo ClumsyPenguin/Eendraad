@@ -256,7 +256,7 @@ public static class FurnitureLibrary
         using var bmp = new SKBitmap(cols * cell, rows * (cell + label), SKColorType.Rgba8888, SKAlphaType.Premul);
         using var c = new SKCanvas(bmp);
         c.Clear(SKColors.White);
-        using var font = new SKFont(SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default, 11);
+        using var font = new SKFont(Fonts.Regular, 11);
         using var ink = new SKPaint { Color = new SKColor(0x55, 0x55, 0x60), IsAntialias = true };
         for (var i = 0; i < All.Count; i++)
         {

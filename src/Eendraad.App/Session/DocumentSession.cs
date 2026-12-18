@@ -8,6 +8,9 @@ public interface IUserPrompts
     Task<UnsavedChoice> AskUnsavedAsync(string documentName);
     Task<string?> PickOpenPathAsync();
     Task<string?> PickSavePathAsync(string suggestedFileName, string extension);
+
+    /// <summary>Called after a file was written to a path from <see cref="PickSavePathAsync"/> (or saved in place); a browser uses it to hand the file to the user.</summary>
+    Task FinishWriteAsync(string path) => Task.CompletedTask;
 }
 
 /// <summary>
@@ -105,6 +108,7 @@ public sealed class DocumentSession
         _recent.Add(Path);
         RecentChanged?.Invoke();
         Changed?.Invoke();
+        await Prompts.FinishWriteAsync(Path);
         return true;
     }
 
@@ -119,6 +123,7 @@ public sealed class DocumentSession
         _recent.Add(path);
         RecentChanged?.Invoke();
         Changed?.Invoke();
+        await Prompts.FinishWriteAsync(path);
         return true;
     }
 

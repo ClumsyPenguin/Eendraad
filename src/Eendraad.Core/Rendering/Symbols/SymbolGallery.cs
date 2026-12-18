@@ -38,8 +38,8 @@ public static class SymbolGallery
         const int cols = 5, cellW = 150, cellH = 78, margin = 12;
         var rows = (Entries.Length + cols - 1) / cols;
         var w = cols * cellW + margin * 2; var h = rows * cellH + margin * 2;
-        var regular = SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default;
-        var bold = SKTypeface.FromFamilyName("Helvetica", SKFontStyle.Bold) ?? SKTypeface.Default;
+        var regular = Fonts.Regular;
+        var bold = Fonts.Bold;
         var cx = new Ctx(regular, bold);
         using var bmp = new SKBitmap((int)(w * pixelsPerPoint), (int)(h * pixelsPerPoint));
         using var c = new SKCanvas(bmp);
@@ -67,8 +67,7 @@ public static class SymbolGallery
     /// <summary>A small preview PNG of one variant, <paramref name="width"/> x <paramref name="height"/> pixels at the given scale.</summary>
     public static byte[] Thumbnail(SymbolVariant v, int width = 76, int height = 40, float scale = 2f)
     {
-        var regular = SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default;
-        var cx = new Ctx(regular, SKTypeface.FromFamilyName("Helvetica", SKFontStyle.Bold) ?? SKTypeface.Default);
+        var cx = new Ctx(Fonts.Regular, Fonts.Bold);
         using var bmp = new SKBitmap((int)(width * scale), (int)(height * scale), SKColorType.Rgba8888, SKAlphaType.Premul);
         using var c = new SKCanvas(bmp);
         c.Clear(SKColors.Transparent);

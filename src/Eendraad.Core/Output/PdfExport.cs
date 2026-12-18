@@ -7,14 +7,12 @@ public static class PdfExport
     /// <summary>One page of the document: its type (for the title block) and how to draw its content.</summary>
     public sealed record PageSpec(string Type, Action<SKCanvas> Draw, SchemaPage? Schema = null);
 
-    static (SKTypeface Regular, SKTypeface Bold) Fonts() =>
-        (SKTypeface.FromFamilyName("Helvetica") ?? SKTypeface.Default,
-         SKTypeface.FromFamilyName("Helvetica", SKFontStyle.Bold) ?? SKTypeface.Default);
+    static (SKTypeface Regular, SKTypeface Bold) FontPair() => (Rendering.Fonts.Regular, Rendering.Fonts.Bold);
 
     /// <summary>The ordered pages of the AREI document: schema, situation plans, circuit list, parts list.</summary>
     public static List<PageSpec> BuildPages(IReadOnlyList<DiagramNode> roots, DocumentInfo? info, FloorPlan? plan, bool includePartsList = false)
     {
-        var (regular, bold) = Fonts();
+        var (regular, bold) = FontPair();
         var arei = AreiBuilder.Build(roots, info?.Poles ?? AreiBuilder.Poles);
         var byId = PlanRenderer.IndexById(roots);
         var pages = new List<PageSpec>();
@@ -45,7 +43,7 @@ public static class PdfExport
     {
         var boxes = new List<LabelBox>();
         if (page.Schema == null) return boxes;
-        var (regular, bold) = Fonts();
+        var (regular, bold) = FontPair();
         using var bmp = new SKBitmap(8, 8);
         using var canvas = new SKCanvas(bmp);
         SchemaRenderer.Draw(canvas, regular, bold, page.Schema, boxes);
@@ -57,7 +55,7 @@ public static class PdfExport
     {
         var items = new List<(string, SKRect)>();
         if (page.Schema == null) return items;
-        var (regular, bold) = Fonts();
+        var (regular, bold) = FontPair();
         using var bmp = new SKBitmap(8, 8);
         using var canvas = new SKCanvas(bmp);
         SchemaRenderer.ItemsOut = items;
@@ -69,7 +67,7 @@ public static class PdfExport
     /// <summary>Draws a finished page (content, frame and title block) onto a canvas in A4-landscape points.</summary>
     public static void DrawPage(SKCanvas canvas, PageSpec page, int number, int total, DocumentInfo? info)
     {
-        var (regular, bold) = Fonts();
+        var (regular, bold) = FontPair();
         page.Draw(canvas);
         PageFrame.Draw(canvas, regular, bold, info, page.Type, number, total);
     }
