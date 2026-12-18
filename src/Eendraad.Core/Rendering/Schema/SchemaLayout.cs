@@ -63,6 +63,7 @@ public static class SchemaLayout
             "Schakelaar" => 24,
             "Lichtpunt" => A("Type") == "TL" ? 38 : 26,
             "Toestel" => KnownAppliance(n) ? 40 : 32,
+            "Smeltveiligheid" => 32,
             "Nota" => 0,
             _ => 24,
         };

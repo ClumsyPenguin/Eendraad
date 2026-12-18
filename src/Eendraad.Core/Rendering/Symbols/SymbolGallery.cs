@@ -40,7 +40,7 @@ public static class SymbolGallery
         E("Storage heater + fan", "Verwarmingstoestel", ("Accumulatie", "Ja"), ("Ventilator", "Ja")),
         E("Boiler", "Boiler"), E("Storage boiler", "Boiler", ("Accumulatie", "Ja")),
         E("Motion sensor", "Bewegingsdetector"), E("Key switch", "Slot"), E("Time lock", "Slot", ("Type", "Tijdslot")),
-        E("Ballast", "Voorschakelapparaat"), E("Transformer", "Transformator"),
+        E("Ballast", "Voorschakelapparaat"), E("Fuse", "Smeltveiligheid", ("Type", "gG"), ("NominaleStroomsterkte", "16")), E("Transformer", "Transformator"),
         E("Solar panel", "Zonnepaneel"), E("Domotics module", "DomoticaModule"), E("Meter", "Teller"),
     ];
 
