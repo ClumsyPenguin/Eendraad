@@ -38,7 +38,7 @@ public sealed class DiagramNode
                 "Leiding" => AreiBuilder.CableText(this),
                 "Nota" => A("Tekst").Replace("\\n", " "),
                 "Toestel" => A("Type"),
-                _ => "",
+                _ => A("Tekst").Replace("\\n", " "),            // sockets, switches, lights ...: their own label, if they have one
             };
         }
     }
