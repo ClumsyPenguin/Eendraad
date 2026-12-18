@@ -53,7 +53,7 @@ public static class FloorPlanSvg
         foreach (var n in page.Nodes)
         {
             var rot = n.RotationRad * 180 / Math.PI;
-            var paths = string.Join("", SymbolLibrary.Get(n.Kind).Select(d => $"<path d=\"{d}\"/>"));
+            var paths = string.Join("", SymbolLibrary.Get(n).Select(d => $"<path d=\"{d}\"/>"));
             sb.AppendLine($"<g transform=\"translate({N(n.Position.X)},{N(n.Position.Y)}) rotate({N(rot)}) scale({N(SymbolScale)}) translate(-12,-12)\" fill=\"white\" stroke=\"#a00\" stroke-width=\"{N(2.0 / 1.0)}\" stroke-linecap=\"round\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"24\" stroke=\"none\"/>{paths}</g>");
         }
         sb.AppendLine("</svg>");

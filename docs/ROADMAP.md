@@ -58,7 +58,8 @@ Variants are chosen in `SymbolLibrary.Get(DiagramNode)` (generic icons) or `Item
 - `Schakelaar`: VertraagdeOpening, InBord, Signalisatielamp, Rolluikschakelaar, AantalPolen, HalfWaterdicht.
 - `Bewegingsdetector`: Type, Infrarood, Ultrasoon, Radar. `Slot`: Type. `Transformator`: Beschermingstransformator, Kortsluitvast, Veiligheidstransformator.
 - `Drukknop`: HalfWaterdicht, Rolluikdrukknop, CompactSymbool, Schaal. `Aftakkast`/`Omvormer`: CompactSymbool. `Zonnepaneel`: Symbool. `Omvormer`: SymboolIngang/SymboolUitgang.
-- Plan view uses `SymbolLibrary.Get(kind)` (no attributes: `PlanNode` does not carry the node); variants there fall back to the base icon.
+- Plan view: `PlanNode.Attributes` carries the schema node's attributes, so generic icon variants show on the plan too (`SymbolLibrary.Get(PlanNode)`).
+  Hand-drawn kinds (`ItemSymbols`) are still drawn from the schema node.
 
 ## Other ideas, in no particular order
 

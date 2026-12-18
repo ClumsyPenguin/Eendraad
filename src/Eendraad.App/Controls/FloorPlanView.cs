@@ -519,7 +519,7 @@ public sealed class FloorPlanView : Control
                     * Matrix.CreateRotation(n.RotationRad) * Matrix.CreateTranslation(pos.X, pos.Y);
             using var __ = ctx.PushTransform(m);
             ctx.DrawRectangle(Brushes.White, n.NodeId == SelectedNodeId ? sel : null, new Rect(0, 0, 24, 24));
-            foreach (var geo in Geometries(n.Kind)) ctx.DrawGeometry(null, red, geo);
+            foreach (var geo in Geometries(n)) ctx.DrawGeometry(null, red, geo);
         }
 
         // labels, in millimetre space: their size is the printed size, so they grow and shrink with the plan
@@ -582,9 +582,11 @@ public sealed class FloorPlanView : Control
         return _bitmaps[data] = b;
     }
 
-    static Geometry[] Geometries(string kind)
+    static Geometry[] Geometries(PlanNode n)
     {
-        if (!Geo.TryGetValue(kind, out var g)) Geo[kind] = g = SymbolLibrary.Get(kind).Select(Geometry.Parse).ToArray();
+        var paths = SymbolLibrary.Get(n);
+        var key = string.Join("|", paths);       // variants of one kind (a siren, a storage heater) have their own drawing
+        if (!Geo.TryGetValue(key, out var g)) Geo[key] = g = paths.Select(Geometry.Parse).ToArray();
         return g;
     }
 }
