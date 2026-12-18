@@ -38,6 +38,13 @@ public sealed class DiagramView : Control
         _nodes.Count == 0 ? new Size(10, 10)
             : new Size((_nodes.Max(n => n.X + n.W) + 20) * _scale, (_nodes.Max(n => n.Y + n.H) + 20) * _scale);
 
+    /// <summary>True when a point of this control (control coordinates) is not on any node.</summary>
+    public bool IsEmptyAt(Point pt)
+    {
+        double x = pt.X / _scale - 10, y = pt.Y / _scale - 10;
+        return !_nodes.Any(n => x >= n.X && x <= n.X + n.W && y >= n.Y && y <= n.Y + n.H);
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         var pt = e.GetPosition(this);

@@ -1,23 +1,28 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Eendraad.App.Views.Tabs.DocumentTab">
-  <ScrollViewer>
-    <StackPanel Margin="12" Spacing="6" Width="420" HorizontalAlignment="Left">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock VerticalAlignment="Center" Text="Paper"/>
-        <ComboBox Name="PaperBox" Width="80"/>
-        <TextBlock VerticalAlignment="Center" Text="Circuit list"/>
-        <ComboBox Name="SortBox" Width="150"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock VerticalAlignment="Center" Text="Supply"/>
-        <ComboBox Name="CurrentBox" Width="170"/>
-        <TextBlock VerticalAlignment="Center" Text="Network"/>
-        <ComboBox Name="NetBox" Width="70"/>
-        <CheckBox Name="NetPrintCheck" Content="Print"/>
-      </StackPanel>
-      <CheckBox Name="PartsCheck" Content="Include the parts list in the PDF and the preview"/>
-      <StackPanel Name="DocFieldsPanel" Spacing="4"/>
-    </StackPanel>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <!-- cards flow left to right and wrap, so the tab uses the whole width -->
+    <WrapPanel Name="DocFieldsPanel" Margin="12" Orientation="Horizontal">
+      <Border Name="SettingsCard" Width="380" Margin="0,0,12,12" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="#40808080">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Print settings" FontWeight="Bold"/>
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+            <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="Paper"/>
+            <ComboBox Grid.Row="0" Grid.Column="1" Name="PaperBox" Width="100"/>
+            <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Circuit list"/>
+            <ComboBox Grid.Row="1" Grid.Column="1" Name="SortBox" Width="180"/>
+            <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Supply"/>
+            <ComboBox Grid.Row="2" Grid.Column="1" Name="CurrentBox" Width="180"/>
+            <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Network"/>
+            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="10">
+              <ComboBox Name="NetBox" Width="80"/>
+              <CheckBox Name="NetPrintCheck" Content="Print on the schema"/>
+            </StackPanel>
+          </Grid>
+          <CheckBox Name="PartsCheck" Content="Include the parts list in the PDF and the preview"/>
+        </StackPanel>
+      </Border>
+    </WrapPanel>
   </ScrollViewer>
 </UserControl>

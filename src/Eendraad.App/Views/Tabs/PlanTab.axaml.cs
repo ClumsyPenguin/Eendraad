@@ -71,7 +71,7 @@ public partial class PlanTab : UserControl, IZoomTab
         PlanZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
         PlanZoomOut.Click += (_, _) => ZoomBy(1 / ZoomSupport.Step);
         PlanZoomFit.Click += (_, _) => Fit();
-        ZoomSupport.WireWheelAndPinch(PlanScroll, ZoomBy);
+        ZoomSupport.WireWheelAndPinch(PlanScroll, ZoomBy, Plan.IsEmptyAt);
         UpdateLabel();
     }
 

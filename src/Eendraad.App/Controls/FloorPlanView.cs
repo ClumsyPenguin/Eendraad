@@ -189,6 +189,10 @@ public sealed class FloorPlanView : Control
 
     static Pt Snap(Point p, double scale) => new(Math.Round(p.X / scale / 50) * 50, Math.Round(p.Y / scale / 50) * 50);
 
+    /// <summary>True when the Select tool is active and nothing (symbol, label, handle, wall, figure) is under the point.</summary>
+    public bool IsEmptyAt(Point p) =>
+        Tool == PlanTool.Select && _plan != null && HitHandle(p) == null && HitLabel(p) == null && HitNode(p) == null && HitElement(p) == null;
+
     PlanNode? HitNode(Point p)
     {
         if (_plan == null || _page >= _plan.Pages.Count) return null;

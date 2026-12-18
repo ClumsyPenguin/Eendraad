@@ -79,7 +79,7 @@ public class AppFlowTests
     {
         var w = Ui.OpenApp(Ui.WriteSample());
         w.SelectTab("Document");
-        var panel = w.Find<StackPanel>("DocFieldsPanel");
+        var panel = w.Find<WrapPanel>("DocFieldsPanel");
         var client = panel.Descendants<TextBox>().First(t => t.Text == "Jan");
         w.TypeInto(client, "Piet", leaveTo: w.Find<ComboBox>("PaperBox"));
         Assert.Equal("Piet", DocumentInfo.Get(w.Editor!.Document, "Klant/Naam"));
@@ -131,7 +131,7 @@ public class AppFlowTests
 
         // Edit the client in the Document tab; the preview must rebuild without errors.
         w.SelectTab("Document");
-        var client = w.Find<StackPanel>("DocFieldsPanel").Descendants<TextBox>().First(t => t.Text == "Jan");
+        var client = w.Find<WrapPanel>("DocFieldsPanel").Descendants<TextBox>().First(t => t.Text == "Jan");
         w.TypeInto(client, "Piet Pieters", leaveTo: w.Find<ComboBox>("PaperBox"));
         w.SelectTab("Schema");
         var after = w.Screenshot("schema-after");
@@ -246,7 +246,7 @@ public class AppFlowTests
         // Fill in the site address on the Document tab; the warning must go away.
         w.SelectTab("Document");
         // Street boxes appear for installer, client, then site: take the client's.
-        var street = w.Find<StackPanel>("DocFieldsPanel").Descendants<TextBox>().Where(t => t.PlaceholderText == "Street").ElementAt(1);
+        var street = w.Find<WrapPanel>("DocFieldsPanel").Descendants<TextBox>().Where(t => t.PlaceholderText == "Street").ElementAt(1);
         w.TypeInto(street, "Dorpstraat", leaveTo: w.Find<ComboBox>("PaperBox"));
         w.SelectTab("Checks");
         Assert.DoesNotContain(list.Items.Cast<string>(), i => i.Contains("No address for the installation site"));
@@ -298,6 +298,8 @@ public class AppFlowTests
         w.SelectTab("Diagram");
         SelectNode(w, "c1");
         File.Copy(w.Screenshot("doc-properties"), Path.Combine(target, "properties.png"), overwrite: true);
+        w.SelectTab("Document");
+        File.Copy(w.Screenshot("doc-document"), Path.Combine(target, "document.png"), overwrite: true);
         w.SelectTab("Floor plan");
         w.Click(w.Find<Button>("Furn_sofa2"));
         File.Copy(w.Screenshot("doc-plan-palette"), Path.Combine(target, "plan-palette.png"), overwrite: true);
@@ -929,5 +931,95 @@ public class AppFlowTests
         var r = OnlyFigure(w);
         Assert.InRange(r.Width, 2550, 2650);
         Assert.Equal(1400, r.Height, 1);                                       // height untouched
+    }
+
+    // ---- panning with the middle mouse button
+
+    [AvaloniaFact]
+    public void MiddleMouseDragPansAZoomedInPlan_WithoutSelectingOrMovingAnything()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        var scroll = w.Find<ScrollViewer>("PlanScroll");
+        plan.ZoomBy(3); Ui.Settle();
+        Assert.True(scroll.Extent.Width > scroll.Viewport.Width, "zoomed in, so it can scroll");
+        scroll.Offset = new Avalonia.Vector(300, 200); Ui.Settle();
+        var before = scroll.Offset;
+        var nodesBefore = FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes.Select(n => n.Position).ToList();
+
+        var from = scroll.CenterIn(w);
+        var to = new Avalonia.Point(from.X - 120, from.Y - 80);                 // drag left/up: the picture follows the hand, so the view moves right/down
+        w.MouseMove(from); w.MouseDown(from, Avalonia.Input.MouseButton.Middle);
+        for (var i = 1; i <= 4; i++) w.MouseMove(new Avalonia.Point(from.X + (to.X - from.X) * i / 4, from.Y + (to.Y - from.Y) * i / 4));
+        w.MouseUp(to, Avalonia.Input.MouseButton.Middle); Ui.Settle();
+
+        Assert.Equal(before.X + 120, scroll.Offset.X, 0);
+        Assert.Equal(before.Y + 80, scroll.Offset.Y, 0);
+        Assert.Equal(nodesBefore, FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes.Select(n => n.Position).ToList());
+        Assert.Equal(0, w.Editor.Document.Root.Descendants("Figuur").Count());
+    }
+
+    [AvaloniaFact]
+    public void LeftDragOnEmptyCanvasPans_ButDraggingASymbolStillMovesIt()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        var scroll = w.Find<ScrollViewer>("PlanScroll");
+        plan.ZoomBy(3); Ui.Settle();
+        scroll.Offset = new Avalonia.Vector(300, 200); Ui.Settle();
+        var before = scroll.Offset;
+
+        // empty spot (well outside the building): dragging pans
+        var empty = plan.ToControl(7500, 5500);
+        Assert.True(plan.IsEmptyAt(empty));
+        var from = plan.PointIn(empty, w);
+        w.Drag(from, new Avalonia.Point(from.X - 100, from.Y - 60));
+        Assert.True(scroll.Offset.X > before.X + 50, $"x {before.X} -> {scroll.Offset.X}");
+        Assert.True(scroll.Offset.Y > before.Y + 30, $"y {before.Y} -> {scroll.Offset.Y}");
+
+        // dragging a symbol still moves the symbol, not the view
+        var symbol = plan.ToControl(3000, 2500);
+        Assert.False(plan.IsEmptyAt(symbol));
+        var start = plan.PointIn(symbol, w);                                   // may scroll the symbol into view
+        var end = plan.PointIn(plan.ToControl(3600, 2900), w);
+        start = plan.PointIn(symbol, w);
+        var offset = scroll.Offset;
+        w.Drag(start, end);
+        Assert.Equal(offset, scroll.Offset);
+        Assert.InRange(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes[0].Position.X, 3500, 3700);
+    }
+
+    [AvaloniaFact]
+    public void DiagramPansByDraggingEmptySpace()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var view = w.Find<DiagramView>("View");
+        var scroll = w.Find<ScrollViewer>("DiagramScroll");
+        view.ZoomBy(3); Ui.Settle();
+        scroll.Offset = new Avalonia.Vector(400, 100); Ui.Settle();
+        var before = scroll.Offset;
+        var empty = new Avalonia.Point(view.Bounds.Width - 30, view.Bounds.Height - 30);
+        if (!view.IsEmptyAt(empty)) return;                                    // layout leaves no empty corner: nothing to pan
+        var from = view.PointIn(empty, w);
+        w.Drag(from, new Avalonia.Point(from.X - 80, from.Y - 40));
+        Assert.NotEqual(before, scroll.Offset);
+    }
+
+    [AvaloniaFact]
+    public void DocumentTab_ShowsGroupsAsCardsSideBySide()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Document");
+        var panel = w.Find<WrapPanel>("DocFieldsPanel");
+        Ui.Settle();
+        var cards = panel.Children.OfType<Border>().ToList();
+        Assert.True(cards.Count >= 5, "print settings plus one card per group");
+        // at the window width more than one card sits on the same row
+        var firstRowY = cards[0].Bounds.Y;
+        Assert.True(cards.Count(c => Math.Abs(c.Bounds.Y - firstRowY) < 1) >= 2, "cards share a row");
+        // street + number share a row inside an address card
+        Assert.Contains(panel.Descendants<Grid>(), g => g.Children.Count == 2);
     }
 }

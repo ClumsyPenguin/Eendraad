@@ -25,7 +25,7 @@ public partial class DiagramTab : UserControl, IZoomTab
         DiagramZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
         DiagramZoomOut.Click += (_, _) => ZoomBy(1 / ZoomSupport.Step);
         DiagramZoomFit.Click += (_, _) => Fit();
-        ZoomSupport.WireWheelAndPinch(DiagramScroll, ZoomBy);
+        ZoomSupport.WireWheelAndPinch(DiagramScroll, ZoomBy, View.IsEmptyAt);
         UpdateLabel();
     }
 

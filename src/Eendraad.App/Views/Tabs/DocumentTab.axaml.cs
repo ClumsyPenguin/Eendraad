@@ -72,16 +72,12 @@ public partial class DocumentTab : UserControl
         _building = false;
 
         // Rebuild the field list only when nothing inside it has focus (avoids fighting the user's typing).
-        if (DocFieldsPanel.Children.Count > 0 && DocFieldsPanel.GetVisualDescendants().OfType<TextBox>().Any(t => t.IsFocused)) return;
-        DocFieldsPanel.Children.Clear();
-        string? group = null;
-        foreach (var f in DocFields.All)
+        if (DocFieldsPanel.Children.Count > 1 && DocFieldsPanel.GetVisualDescendants().OfType<TextBox>().Any(t => t.IsFocused)) return;
+        // keep the settings card (the first child); rebuild one card per group of fields
+        while (DocFieldsPanel.Children.Count > 1) DocFieldsPanel.Children.RemoveAt(1);
+
+        TextBox Field(DocField f)
         {
-            if (f.Group != group)
-            {
-                group = f.Group;
-                DocFieldsPanel.Children.Add(new TextBlock { Text = group, FontWeight = Avalonia.Media.FontWeight.Bold, Margin = new Avalonia.Thickness(0, 10, 0, 0) });
-            }
             var box = new TextBox { Text = DocumentInfo.Get(editor.Document, f.Path), PlaceholderText = f.Label };
             var path = f.Path;
             _commits.Hook(box, () =>
@@ -89,7 +85,35 @@ public partial class DocumentTab : UserControl
                 if (Editor != null && box.Text != DocumentInfo.Get(Editor.Document, path))
                     Editor.SetField(path, box.Text ?? "");
             });
-            DocFieldsPanel.Children.Add(new StackPanel { Children = { new TextBlock { Text = f.Label, FontSize = 11, Opacity = 0.7 }, box } });
+            return box;
+        }
+        Control Labelled(string label, Control c) => new StackPanel { Children = { new TextBlock { Text = label, FontSize = 11, Opacity = 0.7 }, c } };
+
+        foreach (var group in DocFields.All.GroupBy(f => f.Group))
+        {
+            var fields = group.ToList();
+            var body = new StackPanel { Spacing = 6 };
+            body.Children.Add(new TextBlock { Text = group.Key, FontWeight = Avalonia.Media.FontWeight.Bold });
+            for (var i = 0; i < fields.Count; i++)
+            {
+                var f = fields[i];
+                var next = i + 1 < fields.Count ? fields[i + 1] : null;
+                // street + number and postcode + town sit side by side, like on an address label
+                var pair = next != null && ((f.Label == "Street" && next.Label == "Number") || (f.Label == "Postcode" && next.Label == "Town"));
+                if (!pair) { body.Children.Add(Labelled(f.Label, Field(f))); continue; }
+                var wide = f.Label == "Street";
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions(wide ? "2*,*" : "110,*"), ColumnSpacing = 8 };
+                var left = Labelled(f.Label, Field(f)); var right = Labelled(next!.Label, Field(next));
+                Grid.SetColumn(right, 1);
+                row.Children.Add(left); row.Children.Add(right);
+                body.Children.Add(row);
+                i++;
+            }
+            DocFieldsPanel.Children.Add(new Border
+            {
+                Width = 380, Margin = new Avalonia.Thickness(0, 0, 12, 12), Padding = new Avalonia.Thickness(14), CornerRadius = new Avalonia.CornerRadius(8),
+                BorderThickness = new Avalonia.Thickness(1), BorderBrush = Avalonia.Media.Brush.Parse("#40808080"), Child = body,
+            });
         }
     }
 }
