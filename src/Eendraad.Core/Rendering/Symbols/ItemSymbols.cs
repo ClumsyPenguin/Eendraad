@@ -211,6 +211,12 @@ internal static class ItemSymbols
                 c.Save(); c.Translate(x + 6, y - 7); c.Scale(0.58f);
                 foreach (var d in SymbolLibrary.Get(n)) using (var p = SKPath.ParseSvgPathData(d)) c.DrawPath(p, s);
                 c.Restore();
+                if (n.Kind == "Smeltveiligheid" && !plan)
+                {
+                    // the rating above the fuse, like "gG 16A"
+                    var rating = string.Join(" ", new[] { A("Type"), A("NominaleStroomsterkte").Length > 0 ? A("NominaleStroomsterkte") + "A" : "" }.Where(t => t.Length > 0));
+                    if (rating.Length > 0) c.DrawText(rating, x + 6, y - 9, cx.Font(6f), f);
+                }
                 return x + 24;
             }
         }

@@ -197,6 +197,7 @@ public static partial class Loc
         ["Radar"] = "Radar",
         ["Isolating transformer"] = "Scheidingstransformator",
         ["Short-circuit proof"] = "Kortsluitvast",
+        ["Fuse"] = "Smeltveiligheid",
         ["Sockets"] = "Contactdozen",
         ["Switches"] = "Schakelaars",
         ["Lights"] = "Verlichting",
