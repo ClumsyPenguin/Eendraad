@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 
@@ -25,6 +26,7 @@ internal static partial class PersistentFiles
     static readonly Dictionary<string, (long Length, DateTime Written)> Known = new();
 
     /// <summary>Writes the stored files back into the in-memory file system. Call once, before the application starts.</summary>
+    [RequiresUnreferencedCode("Calls System.Text.Json.JsonSerializer.Deserialize<TValue>(String, JsonSerializerOptions)")]
     public static async Task RestoreAsync()
     {
         try
@@ -34,7 +36,7 @@ internal static partial class PersistentFiles
             {
                 var bytes = Convert.FromBase64String(await Get(key));
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(key))!);
-                File.WriteAllBytes(key, bytes);
+                await File.WriteAllBytesAsync(key, bytes);
                 var info = new FileInfo(key);
                 Known[key] = (info.Length, info.LastWriteTimeUtc);
             }

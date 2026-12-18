@@ -71,6 +71,13 @@ public static class Ui
         return path;
     }
 
+    public static string WriteXml(string xml)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"eendraad-ui-{Guid.NewGuid():N}.draad");
+        File.WriteAllText(path, xml);
+        return path;
+    }
+
     public static string WriteSample()
     {
         var path = Path.Combine(Path.GetTempPath(), $"eendraad-ui-{Guid.NewGuid():N}.draad");

@@ -1309,4 +1309,33 @@ public class AppFlowTests
         w.Click(w.Find<Button>("RotateButton"));
         Assert.Equal(0, FloorPlanReader.Read(w.Editor.Document).Pages[0].Elements.Single(e => e.Kind == PlanElementKind.Figure).AngleDeg, 1);   // four turns: back to the start
     }
+
+    // ---- selecting free text in the schema
+
+    static string WriteWithNotes() =>
+        Ui.WriteXml(Ui.SampleXml.Replace("<Contactdoos Id=\"c1\" Aantal=\"Twee\"/>",
+            "<Contactdoos Id=\"c1\" Aantal=\"Twee\"><Satellites><Nota Id=\"n1\" Tekst=\"Keuken\"/></Satellites></Contactdoos><Nota Id=\"bn\" Tekst=\"Bord garage\"/>"));
+
+    [AvaloniaFact]
+    public void Schema_ClickingANoteThatLabelsAComponentSelectsTheNote()
+    {
+        var w = Ui.OpenApp(WriteWithNotes(), tab: "Schema");
+        var label = w.SchemaLabels.First(l => l.NoteId == "n1");
+        var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
+        w.Click(img.PointIn(new Avalonia.Point(label.Rect.MidX * z, label.Rect.MidY * z), w));
+        Assert.Equal("Keuken", w.Find<TextBox>("Prop_Tekst").Text);               // the note's own text is what the panel edits
+        Assert.True(w.Descendants<SchemaTab>().First().SelectionOutline.Visible);   // and it is outlined on the page
+    }
+
+    [AvaloniaFact]
+    public void Schema_ClickingANoteUnderACableSelectsIt()
+    {
+        var w = Ui.OpenApp(WriteWithNotes(), tab: "Schema");
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        var box = PdfExport.ItemBoxes(spec).Where(i => i.NodeId == "bn").OrderByDescending(i => i.Rect.Width).First();   // the printed text
+        Assert.True(box.Rect.Width > 20, "the text has a clickable area");
+        var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
+        w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
+        Assert.Equal("Bord garage", w.Find<TextBox>("Prop_Tekst").Text);
+    }
 }

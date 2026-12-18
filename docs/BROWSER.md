@@ -37,6 +37,22 @@ fails to build, which is why the CI builds the desktop app and the tests instead
   tabs are taller in the browser. A symbol's centre wins over a nearby label.
 - Release build: about 29 MB uncompressed, 7.5 MB with brotli.
 
+## Speed
+
+The drawing code is the heavy part, and where it runs matters most. Measured in Chrome with a real 185-node house document:
+
+| | interpreter (debug, release, `dotnet run`) | AOT (`dotnet publish -c Release`) |
+|---|---|---|
+| floor plan frame while dragging | about 19-21 ms | about 2 ms |
+| open the document | about 107-158 ms | about 53 ms |
+| floor plan tab refresh | about 65-107 ms | about 10 ms |
+| download (brotli) / publish time | 7.5 MB / seconds | 14.6 MB / about 3.5 min |
+
+- `dotnet run` and the Rider run configuration use the interpreter, so panning and dragging feel heavier there than in a published build.
+- To try the fast build: `dotnet publish src/Eendraad.Browser -c Release -o out` and serve `out/wwwroot` with any static web server.
+- The code is also kept cheap for the interpreter: only the visible part of the diagram is drawn, laid-out text and brushes are
+  cached, hidden tabs are refreshed when they are shown, and `?perf=1` on the address prints timings to the browser console.
+
 ## Checked in Chrome (not yet on an iPad)
 
 Open, edit with a pen-type pointer, reload and get the work back; PDF and Excel export as downloads (the Excel file is the same

@@ -47,11 +47,17 @@ public partial class SchemaTab : UserControl, IZoomTab
     public void ShowSelection()
     {
         var id = _session?.SelectedNodeId;
-        var hit = id == null ? default : _items.FirstOrDefault(i => i.NodeId == id);
-        if (id == null || hit.NodeId == null) { _selection.IsVisible = false; return; }
+        SKRect? rect = null;
+        if (id != null)
+        {
+            var item = _items.FirstOrDefault(i => i.NodeId == id);
+            if (item.NodeId != null) rect = item.Rect;
+            else if (_labels.FirstOrDefault(l => TargetOf(l) == id) is { } label) rect = label.Rect;     // a note that labels something
+        }
+        if (rect is not { } r) { _selection.IsVisible = false; return; }
         var z = Zoom;
-        _selection.Width = hit.Rect.Width * z; _selection.Height = hit.Rect.Height * z;
-        Canvas.SetLeft(_selection, hit.Rect.Left * z); Canvas.SetTop(_selection, hit.Rect.Top * z);
+        _selection.Width = r.Width * z; _selection.Height = r.Height * z;
+        Canvas.SetLeft(_selection, r.Left * z); Canvas.SetTop(_selection, r.Top * z);
         _selection.IsVisible = true;
     }
 
@@ -130,6 +136,9 @@ public partial class SchemaTab : UserControl, IZoomTab
 
     List<(string NodeId, SKRect Rect)> _items = [];
 
+    /// <summary>What a click on a label selects: the note that holds the text, or the component whose own text it is.</summary>
+    static string TargetOf(LabelBox l) => l.NoteId.Length > 0 ? l.NoteId : l.NodeId;
+
     string? ItemAt(Point p) =>
         _items.Where(i => new Rect(i.Rect.Left, i.Rect.Top, i.Rect.Width, i.Rect.Height).Contains(p))
               .OrderBy(i => i.Rect.Width * i.Rect.Height).Select(i => i.NodeId).FirstOrDefault();
@@ -183,7 +192,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             e.Pointer.Capture(null);
             _ghost.IsVisible = false;
             var d = e.GetPosition(SchemaImage) / Zoom - _dragFrom;
-            if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) { _session.Select(drag.NodeId); return; }   // a click selects, a drag moves
+            if (Math.Abs(d.X) < 1 && Math.Abs(d.Y) < 1) { _session.Select(TargetOf(drag)); return; }   // a click selects, a drag moves
             var moved = new SKRect(drag.Rect.Left + (float)d.X, drag.Rect.Top + (float)d.Y, drag.Rect.Right + (float)d.X, drag.Rect.Bottom + (float)d.Y);
             var (nx, ny) = drag.ToOffset(moved);
             _session.Editor?.SetLabelOffset(drag.NodeId, drag.NoteId, nx, ny);

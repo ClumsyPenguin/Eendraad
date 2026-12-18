@@ -173,7 +173,12 @@ public static class SchemaRenderer
             }
             // A bare note directly under the cable has no symbol: print its text beside the point.
             if (p.Items.All(i => i.Node.Kind == "Nota") && p.Label.Length > 0)
-                c.DrawText(Clip(p.Label, 24), x + 6, y - 4, lab, f);
+            {
+                var text = Clip(p.Label, 24);
+                c.DrawText(text, x + 6, y - 4, lab, f);
+                // the text itself is what is clicked to select the note
+                ItemsOut?.Add((p.Items[0].Node.Id, new SKRect(x + 4, y - 14, x + 8 + lab.MeasureText(text), y + 4)));
+            }
         }
         // circuit name, wrapped and set vertically above the wire
         var lines = Wrap(circ.Name, 15).Take(5).ToList();

@@ -8,7 +8,7 @@ using Eendraad.Browser;
 
 [assembly: SupportedOSPlatform("browser")]
 
-internal sealed partial class Program
+internal static partial class Program
 {
     private static async Task Main(string[] args)
     {
