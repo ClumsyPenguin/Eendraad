@@ -1,11 +1,11 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.PageGeometry;
+using static Eendraad.Core.Rendering.Page.DrawHelpers;
+using static Eendraad.Core.Rendering.Symbols.ItemSymbols;
+using static Eendraad.Core.Rendering.Schema.SchemaLayout;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Schema;
 
 /// <summary>A label as placed on the page, for hit testing and dragging.</summary>
 public sealed record LabelBox(string NodeId, string NoteId, string Text, SKRect Rect, bool Manual, float AnchorX, float AnchorY)

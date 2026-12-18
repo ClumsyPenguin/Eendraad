@@ -1,22 +1,21 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Model;
 
 public class AreiModelTests
 {
     const string Xml = """
-        <Document><RootNodes><StartNode Id="s"><Children><Teller Id="t"><Children><Verdeelbord Id="v"><Children>
-        <AutomatischeSchakelaar Id="d" VerliesStroomsterkte="300" VerliesstroomschakelaarType="Type A" NominaleStroomsterkte="40"><Children><Verdeelbord Id="v2"><Children>
-          <AutomatischeSchakelaar Id="b1" NaamKring="Stopcontacten" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children>
-            <Leiding Id="l1" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
-              <Contactdoos Id="c1" Aantal="Twee"><Satellites><Nota Id="n1" Tekst="Hal"/></Satellites></Contactdoos>
-              <Schakelaar Id="s1"><Children><Lichtpunt Id="p1"><Satellites><Nota Id="n2" Tekst="Keuken"/></Satellites></Lichtpunt></Children></Schakelaar>
-            </Children></Leiding></Children></AutomatischeSchakelaar>
-          <AutomatischeSchakelaar Id="b2" NaamKring="Oven" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
-            <Leiding Id="l2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="6"><Children><Toestel Id="o"/></Children></Leiding>
-          </Children></AutomatischeSchakelaar>
-        </Children></Verdeelbord></Children></AutomatischeSchakelaar>
-        </Children></Verdeelbord></Children></Teller></Children></StartNode></RootNodes></Document>
-        """;
+                       <Document><RootNodes><StartNode Id="s"><Children><Teller Id="t"><Children><Verdeelbord Id="v"><Children>
+                       <AutomatischeSchakelaar Id="d" VerliesStroomsterkte="300" VerliesstroomschakelaarType="Type A" NominaleStroomsterkte="40"><Children><Verdeelbord Id="v2"><Children>
+                         <AutomatischeSchakelaar Id="b1" NaamKring="Stopcontacten" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children>
+                           <Leiding Id="l1" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
+                             <Contactdoos Id="c1" Aantal="Twee"><Satellites><Nota Id="n1" Tekst="Hal"/></Satellites></Contactdoos>
+                             <Schakelaar Id="s1"><Children><Lichtpunt Id="p1"><Satellites><Nota Id="n2" Tekst="Keuken"/></Satellites></Lichtpunt></Children></Schakelaar>
+                           </Children></Leiding></Children></AutomatischeSchakelaar>
+                         <AutomatischeSchakelaar Id="b2" NaamKring="Oven" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
+                           <Leiding Id="l2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="6"><Children><Toestel Id="o"/></Children></Leiding>
+                         </Children></AutomatischeSchakelaar>
+                       </Children></Verdeelbord></Children></AutomatischeSchakelaar>
+                       </Children></Verdeelbord></Children></Teller></Children></StartNode></RootNodes></Document>
+                       """;
 
     [Fact]
     public void BuildsBoardsCircuitsAndPoints()

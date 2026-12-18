@@ -1,6 +1,7 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Plan;
 
 /// <summary>How a plan page is fitted onto the printed page: the visible area in millimetres and the scale in points per millimetre.</summary>
 public sealed record PlanView(double X0, double Y0, double X1, double Y1, float Scale, float OffX, float OffY)
@@ -16,7 +17,7 @@ public static class PlanGeometry
     public static PlanView? For(PlanPage page)
     {
         var pts = page.Elements.Where(e => e.Kind != PlanElementKind.Figure).SelectMany(e => new[] { e.P1, e.P2 })
-            .Concat(page.Elements.Where(e => e.Kind == PlanElementKind.Figure).SelectMany(e => new[]
+            .Concat(page.Elements.Where(e => e.Kind == PlanElementKind.Figure && !e.IsBackground).SelectMany(e => new[]
                 { new Pt(e.P1.X - e.Width / 2, e.P1.Y - e.Height / 2), new Pt(e.P1.X + e.Width / 2, e.P1.Y + e.Height / 2) }))
             .Concat(page.Nodes.SelectMany(n => new[] { new Pt(n.Position.X - 300, n.Position.Y - 300), new Pt(n.Position.X + 300, n.Position.Y + 300) })).ToList();
         if (pts.Count == 0) return null;

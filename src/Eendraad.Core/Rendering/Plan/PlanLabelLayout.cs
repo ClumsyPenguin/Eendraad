@@ -1,6 +1,7 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Plan;
 
 /// <summary>
 /// A label on a situation plan, positioned relative to its symbol in millimetres.
@@ -29,7 +30,6 @@ public static class PlanLabelLayout
 
         // Everything below is measured in printed points, relative to the plan origin (millimetres x scale).
         var occupied = new RectGrid();
-        SKPoint At(Pt p) => new((float)(p.X * s), (float)(p.Y * s));
 
         foreach (var n in page.Nodes)
         {
@@ -101,6 +101,8 @@ public static class PlanLabelLayout
                 n.TextOffset is { } to ? ((float)(to.X * s), (float)(to.Y * s), true) : null);
         }
         return result;
+
+        SKPoint At(Pt p) => new((float)(p.X * s), (float)(p.Y * s));
     }
 
     /// <summary>A note placed on the plan is a room name, printed large and centred; it has no labels of its own.</summary>

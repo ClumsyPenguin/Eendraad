@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Page;
 
 /// <summary>
 /// The typefaces used for everything drawn with Skia (the preview, the PDF, label measuring). On a desktop these are the system's

@@ -1,4 +1,4 @@
-using Xunit;
+namespace Eendraad.Tests.Model;
 
 public class PropertyCatalogTests
 {
@@ -6,11 +6,11 @@ public class PropertyCatalogTests
     public void EveryChoiceListHasDistinctNonEmptyValues()
     {
         foreach (var kind in new[] { "Contactdoos", "Schakelaar", "Lichtpunt", "Toestel", "Leiding", "AutomatischeSchakelaar", "DomoticaModule", "Nota" })
-            foreach (var def in PropertyCatalog.For(kind).Where(d => d.Choices != null))
-            {
-                Assert.All(def.Choices!, c => Assert.False(string.IsNullOrWhiteSpace(c), $"{kind}.{def.Attribute}"));
-                Assert.Equal(def.Choices!.Count, def.Choices.Distinct().Count());
-            }
+        foreach (var def in PropertyCatalog.For(kind).Where(d => d.Choices != null))
+        {
+            Assert.All(def.Choices!, c => Assert.False(string.IsNullOrWhiteSpace(c), $"{kind}.{def.Attribute}"));
+            Assert.Equal(def.Choices!.Count, def.Choices.Distinct().Count());
+        }
     }
 
     [Fact]

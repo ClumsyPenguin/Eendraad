@@ -1,5 +1,7 @@
-using Eendraad.Core;
-using Xunit;
+using Eendraad.Core.Rendering.Page;
+using Eendraad.Core.Rendering.Symbols;
+
+namespace Eendraad.Tests.Rendering;
 
 public class SymbolTests
 {
@@ -8,13 +10,13 @@ public class SymbolTests
     {
         Assert.True(SymbolLibrary.Known.Count >= 40);
         foreach (var kind in SymbolLibrary.Known)
-            foreach (var d in SymbolLibrary.Get(kind))
-            {
-                using var path = SkiaSharp.SKPath.ParseSvgPathData(d);
-                Assert.True(path != null, $"{kind}: {d}");
-                var b = path!.Bounds;
-                Assert.True(b.Left >= -0.5 && b.Top >= -0.5 && b.Right <= 24.5 && b.Bottom <= 24.5, $"{kind} out of box: {b}");
-            }
+        foreach (var d in SymbolLibrary.Get(kind))
+        {
+            using var path = SkiaSharp.SKPath.ParseSvgPathData(d);
+            Assert.True(path != null, $"{kind}: {d}");
+            var b = path!.Bounds;
+            Assert.True(b.Left >= -0.5 && b.Top >= -0.5 && b.Right <= 24.5 && b.Bottom <= 24.5, $"{kind} out of box: {b}");
+        }
     }
 }
 
@@ -40,7 +42,7 @@ public class VariantDrawingTests
     {
         Assert.True(Width("Contactdoos", ("Aantal", "Zes")) > Width("Contactdoos", ("Aantal", "Twee")));
         foreach (var type in new[] { "Gewoon", "Wissel", "Kruis", "DubbeleAansteking", "DubbeleWissel" })
-            foreach (var poles in new[] { "Enkelpolig", "Dubbelpolig", "Driepolig", "Vierpolig" })
-                Assert.True(Width("Schakelaar", ("Type", type), ("AantalPolen", poles)) > 0, $"{type}/{poles}");
+        foreach (var poles in new[] { "Enkelpolig", "Dubbelpolig", "Driepolig", "Vierpolig" })
+            Assert.True(Width("Schakelaar", ("Type", type), ("AantalPolen", poles)) > 0, $"{type}/{poles}");
     }
 }

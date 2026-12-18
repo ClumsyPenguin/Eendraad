@@ -5,6 +5,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Eendraad.Core;
+using Eendraad.Core.Rendering.Page;
+using Eendraad.Core.Rendering.Plan;
+using Eendraad.Core.Rendering.Symbols;
 using Xunit;
 
 namespace Eendraad.UiTests;
@@ -314,6 +317,24 @@ public class AppFlowTests
         w.Click(w.Find<Button>("Furn_sofa2"));
         File.Copy(w.Screenshot("doc-plan-palette"), Path.Combine(target, "plan-palette.png"), overwrite: true);
 
+        // a background picture (a made-up "architect's plan") under the drawing
+        {
+            using var bmp = new SkiaSharp.SKBitmap(800, 600);
+            using (var c = new SkiaSharp.SKCanvas(bmp))
+            {
+                c.Clear(SkiaSharp.SKColors.White);
+                using var line = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0x30, 0x60, 0xB0), StrokeWidth = 4, Style = SkiaSharp.SKPaintStyle.Stroke };
+                c.DrawRect(40, 40, 720, 520, line);
+                c.DrawLine(400, 40, 400, 330, line); c.DrawLine(40, 330, 760, 330, line);
+                using var font = new SkiaSharp.SKFont(SkiaSharp.SKTypeface.Default, 28);
+                using var ink = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0x30, 0x60, 0xB0) };
+                c.DrawText("architect's plan", 70, 90, font, ink);
+            }
+            using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+            w.Editor!.AddBackgroundImage(FloorPlanReader.Read(w.Editor.Document).Pages[0], img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray(), new Pt(4200, 3000), 8400);
+            File.Copy(w.Screenshot("doc-plan-background"), Path.Combine(target, "plan-background.png"), overwrite: true);
+        }
+
         // Dutch interface, and the dark theme
         try
         {
@@ -329,6 +350,27 @@ public class AppFlowTests
             File.Copy(w.Screenshot("doc-dark-plan"), Path.Combine(target, "dark-floor-plan.png"), overwrite: true);
         }
         finally { w.SetTheme("light"); w.SetLanguage("en"); }
+
+        // a sketch started from the plan: symbols dropped on a blank plan, the schema follows
+        {
+            var sketch = Ui.OpenApp(BlankFile());
+            sketch.SelectTab("Floor plan");
+            var plan = sketch.Find<FloorPlanView>("Plan");
+            sketch.Editor!.AddPlanElement(FloorPlanReader.Read(sketch.Editor.Document).Pages[0], PlanElementKind.Wall, new Pt(1000, 1000), new Pt(9000, 1000));
+            sketch.Editor.AddPlanElement(FloorPlanReader.Read(sketch.Editor.Document).Pages[0], PlanElementKind.Wall, new Pt(9000, 1000), new Pt(9000, 6000));
+            sketch.Editor.AddPlanElement(FloorPlanReader.Read(sketch.Editor.Document).Pages[0], PlanElementKind.Wall, new Pt(9000, 6000), new Pt(1000, 6000));
+            sketch.Editor.AddPlanElement(FloorPlanReader.Read(sketch.Editor.Document).Pages[0], PlanElementKind.Wall, new Pt(1000, 6000), new Pt(1000, 1000));
+            plan.DropPayload("sym:" + SymbolIndex("Socket x2"), plan.ToControl(2000, 1600));
+            plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(8200, 3500));
+            sketch.Click(sketch.Find<Button>("PlanNewCircuitButton"));
+            sketch.TypeInto(sketch.Find<TextBox>("PlanCircuitName"), "Verlichting", leaveTo: sketch.Find<TextBlock>("PlanHint"));
+            sketch.Click(sketch.Find<Button>("PlanCircuitAdd"));
+            plan.DropPayload("sym:" + SymbolIndex("Light point"), plan.ToControl(5000, 3500));
+            plan.DropPayload("sym:" + SymbolIndex("Switch"), plan.ToControl(1600, 5300));
+            File.Copy(sketch.Screenshot("doc-plan-first"), Path.Combine(target, "plan-first.png"), overwrite: true);
+            sketch.SelectTab("Schema");
+            File.Copy(sketch.Screenshot("doc-plan-first-schema"), Path.Combine(target, "plan-first-schema.png"), overwrite: true);
+        }
     }
 
     [AvaloniaFact]
@@ -829,7 +871,7 @@ public class AppFlowTests
         var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false)
             .First(p => p.Schema != null);
         var box = PdfExport.ItemBoxes(spec).First(i => i.NodeId == "c1");
-        var z = img.Width / Eendraad.Core.Rendering.PageGeometry.W;
+        var z = img.Width / PageGeometry.W;
         w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
         Assert.Equal("Stopcontact", w.Find<TextBlock>("SelTitle").Text);
         Assert.NotNull(w.Find<ComboBox>("Prop_Aantal"));
@@ -1337,5 +1379,294 @@ public class AppFlowTests
         var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
         w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
         Assert.Equal("Bord garage", w.Find<TextBox>("Prop_Tekst").Text);
+    }
+
+    [AvaloniaFact]
+    public void Schema_EverythingDrawnCanBeClickedAndEditedFromThePage()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        var boxes = PdfExport.ItemBoxes(spec);
+        var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
+        var schema = w.Descendants<SchemaTab>().First();
+
+        void ClickPart(string nodeId, int part = 0)
+        {
+            var r = boxes.Where(b => b.NodeId == nodeId).OrderByDescending(b => b.Rect.Width * b.Rect.Height).ElementAt(part).Rect;
+            w.Click(img.PointIn(new Avalonia.Point(r.MidX * z, r.MidY * z), w));
+        }
+
+        ClickPart("l1");                                                                  // the cable
+        Assert.NotNull(w.Find<ComboBox>("Prop_GeleiderType"));
+        ClickPart("d");                                                                   // the differential
+        Assert.NotNull(w.Find<ComboBox>("Prop_VerliesStroomsterkte"));
+        ClickPart("b1");                                                                  // a circuit breaker
+        Assert.NotNull(w.Find<TextBox>("Prop_NaamKring"));
+        Assert.True(schema.OutlineParts >= 2, "the breaker's symbol, ratings and name are all outlined");
+
+        // the circuit name can be edited and the page follows
+        var name = w.Find<TextBox>("Prop_NaamKring");
+        w.TypeInto(name, "Keuken", leaveTo: w.Find<TextBlock>("SelTitle"));
+        Assert.Equal("Keuken", w.Editor!.Find("b1")!.Attribute("NaamKring")!.Value);
+    }
+
+    // ---- background picture (an architect's plan) with a calibrated scale
+
+    static byte[] TestPicture(int w = 400, int h = 300)
+    {
+        using var bmp = new SkiaSharp.SKBitmap(w, h);
+        using (var c = new SkiaSharp.SKCanvas(bmp)) c.Clear(SkiaSharp.SKColors.LightGray);
+        using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+        return img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
+    }
+
+    static PlanElement Bg(MainWindow w) =>
+        FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements.Single(e => e.IsBackground);
+
+    [AvaloniaFact]
+    public void Background_ControlsAppearOnceThereIsOne_AndALockedBackgroundIsNotClickable()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        Assert.NotNull(w.Find<Button>("BgImportButton"));
+        Assert.Empty(w.Descendants<Slider>().Where(x => x.Name == "BgOpacity"));              // nothing to adjust yet
+
+        w.Editor!.AddBackgroundImage(FloorPlanReader.Read(w.Editor.Document).Pages[0], TestPicture());
+        Ui.Settle();
+
+        Assert.NotNull(w.Find<Slider>("BgOpacity"));
+        Assert.True(w.Find<CheckBox>("BgLocked").IsChecked);
+        Assert.NotNull(w.Find<ToggleButton>("BgScaleButton"));
+        var inside = plan.ToControl(7000, 5000);                                             // well inside the 10 m wide picture, away from the sample's drawing
+        Assert.True(plan.IsEmptyAt(inside, PointerType.Mouse));                              // locked: a drag there pans, it does not grab the picture
+
+        w.Find<CheckBox>("BgLocked").IsChecked = false; Ui.Settle();
+        Assert.False(Bg(w).IsLocked);
+        Assert.False(plan.IsEmptyAt(inside, PointerType.Mouse));                             // unlocked: it can be selected, moved and resized
+    }
+
+    [AvaloniaFact]
+    public void Background_SetScaleByClickingTwoPointsAndTypingTheirDistance()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        w.Editor!.AddBackgroundImage(FloorPlanReader.Read(w.Editor.Document).Pages[0], TestPicture());
+        Ui.Settle();
+        var before = Bg(w).Width;                                                            // 10000 mm until the scale is set
+
+        w.Click(w.Find<ToggleButton>("BgScaleButton"));
+        Assert.Equal(FloorPlanView.PlanTool.Calibrate, plan.Tool);
+        Assert.Contains("two points", w.Find<TextBlock>("PlanHint").Text);
+
+        w.Click(plan.PointIn(plan.ToControl(1000, 1500), w));
+        Assert.False(w.Find<StackPanel>("BgScalePanel").IsVisible);                          // one point is not enough
+        w.Click(plan.PointIn(plan.ToControl(3000, 1500), w));                                // about 2 m apart on screen
+        Assert.True(w.Find<StackPanel>("BgScalePanel").IsVisible);
+
+        w.TypeInto(w.Find<TextBox>("BgDistance"), "5", leaveTo: w.Find<TextBlock>("PlanHint"));
+        w.Click(w.Find<Button>("BgApply"));
+
+        // they really are 5 m apart now: the picture is 5000 / 2000 = 2.5 times as large (the clicks are only as exact as a pixel)
+        Assert.InRange(Bg(w).Width / before, 2.35, 2.65);
+        Assert.Equal(FloorPlanView.PlanTool.Select, plan.Tool);                              // back to the normal tool
+        Assert.False(w.Find<StackPanel>("BgScalePanel").IsVisible);
+        Assert.Equal(Bg(w).Width / Bg(w).Height, before / (before * 0.75), 2);               // the proportions are kept
+
+        w.Editor.Undo();                                                                     // one undo step
+        Assert.Equal(before, Bg(w).Width, 1);
+    }
+
+    [AvaloniaFact]
+    public void Background_NonsenseDistancesAreRefusedWithAMessage()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        w.Editor!.AddBackgroundImage(FloorPlanReader.Read(w.Editor.Document).Pages[0], TestPicture());
+        Ui.Settle();
+        var before = Bg(w).Width;
+        w.Click(w.Find<ToggleButton>("BgScaleButton"));
+        w.Click(plan.PointIn(plan.ToControl(1000, 1500), w));
+        w.Click(plan.PointIn(plan.ToControl(3000, 1500), w));
+
+        foreach (var text in new[] { "", "abc", "0", "-3" })
+        {
+            w.TypeInto(w.Find<TextBox>("BgDistance"), text, leaveTo: w.Find<TextBlock>("PlanHint"));
+            w.Click(w.Find<Button>("BgApply"));
+            Assert.Equal(before, Bg(w).Width, 1);                                            // nothing changed
+        }
+        Assert.Contains("metres", w.Find<TextBlock>("Status").Text);                         // and the user is told what to type
+        w.Click(w.Find<Button>("BgCancel"));
+        Assert.False(w.Find<StackPanel>("BgScalePanel").IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void Background_OpacityIsOneUndoStep_AndRemovingItClearsTheControls()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        w.Editor!.AddBackgroundImage(FloorPlanReader.Read(w.Editor.Document).Pages[0], TestPicture());
+        Ui.Settle();
+        var tab = w.Descendants<PlanTab>().First();
+
+        tab.SetBackgroundOpacity(30);
+        Assert.Equal(0.3, Bg(w).Opacity, 2);
+        tab.SetBackgroundOpacity(30);                                                        // the same value again does not add an undo step
+        w.Editor.Undo();
+        Assert.Equal(0.5, Bg(w).Opacity, 2);
+
+        w.Click(w.Find<Button>("BgRemove"));
+        Assert.Empty(FloorPlanReader.Read(w.Editor.Document).Pages[0].Elements.Where(e => e.IsBackground));
+        Assert.Empty(w.Descendants<Slider>().Where(x => x.Name == "BgOpacity"));
+        Assert.Equal("Import image…", (string)w.Find<Button>("BgImportButton").Content!);
+    }
+
+    // ---- plan first: create symbols on the plan, on a circuit
+
+    static string BlankFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"blank-{Guid.NewGuid():N}.draad");
+        DraadDocument.CreateNew().Save(path);
+        return path;
+    }
+
+    static int SymbolIndex(string title) => SymbolGallery.All.ToList().FindIndex(v => v.Title == title);
+
+    static AreiDocument ArelOf(MainWindow w) =>
+        AreiBuilder.Build(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document).Poles);
+
+    [AvaloniaFact]
+    public void PlanFirst_DroppingASymbolOnABlankPlanCreatesTheCircuitTheCableAndThePoint()
+    {
+        var w = Ui.OpenApp(BlankFile());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        Assert.Contains("No circuit yet", w.Descendants<TextBlock>().First(t => t.Text?.StartsWith("No circuit yet") == true).Text);
+
+        plan.DropPayload("sym:" + SymbolIndex("Socket x2"), plan.ToControl(3000, 2000));
+
+        var arei = ArelOf(w);
+        var circuit = Assert.Single(Assert.Single(arei.Boards).Circuits);
+        Assert.Equal(("A", "Kring 1"), (circuit.Letter, circuit.Name));
+        Assert.Equal("VOB 3G2,5", circuit.CableText);                                       // a socket circuit gets 20 A and a 2,5 mm² cable
+        var point = Assert.Single(circuit.Points);
+        Assert.Equal(("Contactdoos", "Twee"), (point.Items[0].Node.Kind, point.Items[0].Node.Attributes["Aantal"]));
+        var onPlan = Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes);
+        Assert.InRange(onPlan.Position.X, 2950, 3050);
+        Assert.InRange(onPlan.Position.Y, 1950, 2050);
+        Assert.Equal("Stopcontact", w.Find<TextBlock>("SelTitle").Text);                     // the new symbol is selected, its properties show
+        Assert.Contains("A  Kring 1", w.Find<ComboBox>("PlanCircuitBox").Items.Cast<object>().Select(i => i.ToString()));
+
+        w.Editor.Undo();                                                                     // the circuit, cable, symbol and position go together
+        Assert.Empty(ArelOf(w).Boards);
+        Assert.Empty(FloorPlanReader.Read(w.Editor.Document).Pages[0].Nodes);
+    }
+
+    [AvaloniaFact]
+    public void PlanFirst_NewCircuitsAreChosenAndEachSymbolGoesToTheChosenOne()
+    {
+        var w = Ui.OpenApp(BlankFile());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(2000, 2000));                // circuit A is made on the way
+
+        w.Click(w.Find<Button>("PlanNewCircuitButton"));
+        Assert.NotNull(w.Find<TextBox>("PlanCircuitName"));                                         // the new-circuit form is open
+        w.TypeInto(w.Find<TextBox>("PlanCircuitName"), "Verlichting", leaveTo: w.Find<TextBlock>("PlanHint"));
+        w.Find<ComboBox>("PlanCircuitPreset").SelectedIndex = 0;                                    // lighting, 16 A
+        Ui.Settle();
+        w.Click(w.Find<Button>("PlanCircuitAdd"));
+        Assert.Contains("B  Verlichting", w.Find<ComboBox>("PlanCircuitBox").Items.Cast<object>().Select(i => i.ToString()));
+
+        plan.DropPayload("sym:" + SymbolIndex("Light point"), plan.ToControl(4000, 2000));          // goes to the new circuit, which is chosen now
+        plan.DropPayload("sym:" + SymbolIndex("Switch"), plan.ToControl(5000, 2000));
+
+        var circuits = ArelOf(w).Boards[0].Circuits.OrderBy(c => c.Letter).ToList();
+        Assert.Equal(1, circuits[0].Points.Count);                                                  // A still has only its socket
+        Assert.Equal("Verlichting", circuits[1].Name);
+        Assert.Equal(2, circuits[1].Points.Count);
+        Assert.Equal("VOB 3G1,5", circuits[1].CableText);                                           // 16 A: a 1,5 mm² cable
+
+        // choose circuit A again: the next symbol goes there
+        var box = w.Find<ComboBox>("PlanCircuitBox");
+        box.SelectedItem = box.Items.Cast<object>().First(i => i.ToString()!.StartsWith("A")); Ui.Settle();
+        plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(2500, 3000));
+        Assert.Equal(2, ArelOf(w).Boards[0].Circuits.First(c => c.Letter == "A").Points.Count);
+    }
+
+    [AvaloniaFact]
+    public void PlanFirst_ClickingASymbolButtonPlacesItInTheMiddleAndTheSchemaFollows()
+    {
+        var w = Ui.OpenApp(BlankFile());
+        w.SelectTab("Floor plan");
+        w.Click(w.Find<Button>("PlanSym_" + SymbolIndex("Socket")));
+        Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes);
+        Assert.Single(ArelOf(w).Boards[0].Circuits[0].Points);
+
+        w.SelectTab("Schema");                                                              // the printed schema has the new circuit and point
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        Assert.NotEmpty(PdfExport.ItemBoxes(spec).Where(b => b.NodeId == ArelOf(w).Boards[0].Circuits[0].Points[0].Items[0].Node.Id));
+    }
+
+    [AvaloniaFact]
+    public void PlanFirst_NonsensePayloadsAreIgnored()
+    {
+        var w = Ui.OpenApp(BlankFile());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        foreach (var payload in new[] { "sym:", "sym:abc", "sym:-1", "sym:9999", "other:1" })
+            plan.DropPayload(payload, plan.ToControl(1000, 1000));
+        Assert.Empty(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes);
+        Assert.Empty(ArelOf(w).Boards);                                                      // and no circuit was made for nothing
+    }
+
+    [AvaloniaFact]
+    public void PlanFirst_ALightAfterItsSwitchJoinsThePoint_AndSelectingASymbolSwitchesTheCircuit()
+    {
+        var w = Ui.OpenApp(BlankFile());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        var chain = w.Find<CheckBox>("PlanChainCheck");
+        Assert.False(chain.IsEnabled);                                                           // nothing selected: nothing to connect to
+
+        w.Click(w.Find<Button>("PlanSym_" + SymbolIndex("Switch")));                             // the switch is placed and selected
+        Assert.True(chain.IsEnabled);
+        Assert.True(chain.IsChecked);                                                            // after a switch, connecting is what you want
+
+        plan.DropPayload("sym:" + SymbolIndex("Light point"), plan.ToControl(5000, 3000));
+        var circuit = ArelOf(w).Boards[0].Circuits[0];
+        var point = Assert.Single(circuit.Points);
+        Assert.Equal(["Schakelaar", "Lichtpunt"], point.Items.Select(i => i.Node.Kind));
+        Assert.False(chain.IsChecked);                                                           // the light is selected now: the next one starts a new point
+
+        plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(2000, 2000));
+        Assert.Equal(2, ArelOf(w).Boards[0].Circuits[0].Points.Count);
+
+        // one undo takes away just the last symbol
+        w.Editor!.Undo();
+        Assert.Single(ArelOf(w).Boards[0].Circuits[0].Points);
+    }
+
+    [AvaloniaFact]
+    public void PlanFirst_UntickingKeepsASymbolOnItsOwnPoint_AndClickingASymbolActivatesItsCircuit()
+    {
+        var w = Ui.OpenApp(BlankFile());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(2000, 2000));            // circuit A
+        w.Click(w.Find<Button>("PlanNewCircuitButton"));
+        w.Click(w.Find<Button>("PlanCircuitAdd"));                                               // circuit B ("Kring 2"), chosen now
+        plan.DropPayload("sym:" + SymbolIndex("Switch"), plan.ToControl(6000, 2000));            // on B
+        w.Find<CheckBox>("PlanChainCheck").IsChecked = false; Ui.Settle();
+        plan.DropPayload("sym:" + SymbolIndex("Light point"), plan.ToControl(7000, 2000));
+        Assert.Equal(2, ArelOf(w).Boards[0].Circuits.First(c => c.Letter == "B").Points.Count);  // not chained: two separate points
+
+        // clicking the socket (circuit A) on the plan makes A the circuit new symbols go to
+        w.Click(plan.PointIn(plan.ToControl(2000, 2000), w));
+        Assert.StartsWith("A", w.Find<ComboBox>("PlanCircuitBox").SelectedItem!.ToString());
+        plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(3000, 3000));
+        Assert.Equal(2, ArelOf(w).Boards[0].Circuits.First(c => c.Letter == "A").Points.Count);
     }
 }

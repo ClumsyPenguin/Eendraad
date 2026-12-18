@@ -1,5 +1,4 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Rendering;
 
 public class DoorTypeTests
 {

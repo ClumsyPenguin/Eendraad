@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.Core.Rendering;
 
@@ -21,7 +22,7 @@ public static class FloorPlanSvg
             var rgb = (e.Color ?? unchecked((int)0xFF808080)) & 0xFFFFFF;
             sb.AppendLine($"<rect x=\"{N(e.P1.X - e.Width / 2)}\" y=\"{N(e.P1.Y - e.Height / 2)}\" width=\"{N(e.Width)}\" height=\"{N(e.Height)}\" fill=\"#{rgb:X6}\" fill-opacity=\"{N(1 - e.Transparency / 100)}\" transform=\"rotate({N(e.AngleDeg)} {N(e.P1.X)} {N(e.P1.Y)})\"/>");
         }
-        foreach (var e in page.Elements.Where(e => e.Kind == PlanElementKind.Figure && e.Image != null))
+        foreach (var e in page.Elements.Where(e => e.Kind == PlanElementKind.Figure && e.Image != null && !e.IsBackground))
         {
             var b64 = Convert.ToBase64String(e.Image!);
             sb.AppendLine($"<image href=\"data:image/png;base64,{b64}\" x=\"{N(e.P1.X - e.Width / 2)}\" y=\"{N(e.P1.Y - e.Height / 2)}\" width=\"{N(e.Width)}\" height=\"{N(e.Height)}\" transform=\"rotate({N(e.AngleDeg)} {N(e.P1.X)} {N(e.P1.Y)})\" opacity=\"0.9\"/>");

@@ -1,17 +1,24 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.PageGeometry;
+using static Eendraad.Core.Rendering.Page.DrawHelpers;
+using static Eendraad.Core.Rendering.Symbols.ItemSymbols;
+using static Eendraad.Core.Rendering.Schema.SchemaLayout;
+using static Eendraad.Core.Rendering.Schema.LabelPlacement;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Schema;
 
 /// <summary>Draws the AREI schema page: busbars, circuits, differentials and feeders.</summary>
 public static class SchemaRenderer
 {
     /// <summary>Where each drawn component sits on the page (node id and rectangle); filled while drawing when set. Used to select by clicking.</summary>
     [ThreadStatic] internal static List<(string NodeId, SKRect Rect)>? ItemsOut;
+
+    /// <summary>A clickable area for a node (several areas may belong to one node: its symbol, its text ...).</summary>
+    static void Hit(DiagramNode? n, SKRect rect)
+    {
+        if (n != null && n.Id.Length > 0) ItemsOut?.Add((n.Id, rect));
+    }
 
     static void Record(DiagramNode n, float x0, float x1, float y) => ItemsOut?.Add((n.Id, new SKRect(x0 - 2, y - 14, x1 + 2, y + 14)));
 
@@ -62,6 +69,9 @@ public static class SchemaRenderer
         c.DrawText(board.Feeder, left + 2, y + 14, font, f);
         c.DrawText(board.DifferentialLine1, bx - 8, y + 14, font, f);
         if (board.DifferentialLine2.Length > 0) c.DrawText(board.DifferentialLine2, bx + 4, y + 25, font, f);
+        Hit(board.FeederCable, new SKRect(left, y - 5, bx - 8, y + 5));                                              // the cable along the feeder line
+        Hit(board.FeederCable, new SKRect(left, y + 5, Math.Max(left + 12, left + 2 + font.MeasureText(board.Feeder)), y + 17));
+        Hit(board.Differential, new SKRect(bx - 10, y - 12, bx + 70, y + 28));                                       // the differential and its ratings
         // earth at the busbar's left end
         c.DrawLine(busLeft + 2, BusY, busLeft + 2, BusY + 10, s);
         c.DrawLine(busLeft - 4, BusY + 10, busLeft + 8, BusY + 10, s);
@@ -78,6 +88,7 @@ public static class SchemaRenderer
         Breaker(c, s, x, top + 30);
         VText(c, board.DifferentialLine1, x + 9, top + 78, font, f);
         if (board.DifferentialLine2.Length > 0) VText(c, board.DifferentialLine2, x + 17, top + 78, font, f);
+        Hit(board.Differential, new SKRect(x - 12, top + 6, x + 26, top + 84));                                       // the differential, its symbol and ratings
         // supply line: the full width on the page that shows the meter, a short stub elsewhere
         c.DrawLine(busLeft, bottom, meter ? Right : Math.Min(busLeft + 70, busRight), bottom, thick);
         c.DrawLine(x - 12, bottom, x - 12, bottom + 14, s);
@@ -91,6 +102,7 @@ public static class SchemaRenderer
         c.DrawRect(r, white); c.DrawRect(r, s);
         using var kwh = cx.Font(7);
         c.DrawText("kWh", r.Left + 10, r.Bottom - 7, kwh, f);
+        Hit(board.Meter, r);
     }
 
     internal static void DrawCircuit(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
@@ -110,6 +122,11 @@ public static class SchemaRenderer
         c.DrawText(circ.Letter, x - 4 - letter.MeasureText(circ.Letter) / 2 - 8, BusY - 8, letter, f);
         VText(c, circ.BreakerText, x + 10, BusY - 6, font, f);
         VText(c, circ.CableText, x + 10, BusY - 44, font, f);
+        // clickable: the breaker with its letter and ratings, the cable (its text and the wire), the circuit name
+        Hit(circ.Breaker, new SKRect(x - 24, BusY - 44, x + 8, BusY));
+        Hit(circ.Breaker, new SKRect(x + 6, BusY - 8 - font.MeasureText(circ.BreakerText), x + 19, BusY));
+        if (circ.CableText.Length > 0) Hit(circ.Cable, new SKRect(x + 6, BusY - 46 - font.MeasureText(circ.CableText), x + 19, BusY - 42));
+        Hit(circ.Cable, new SKRect(x - 3, topY, x + 3, BusY - 46));
         if (circ.ShortCircuit.Length > 0)
         {
             using var box = Ctx.Stroke(0.8f);
@@ -184,6 +201,12 @@ public static class SchemaRenderer
         var lines = Wrap(circ.Name, 15).Take(5).ToList();
         for (var i = 0; i < lines.Count; i++)
             VText(c, lines[i], x - 6 + (i - lines.Count + 1) * 9.5f + 9.5f * (lines.Count - 1) / 2 + 4, topY - 10, bold, f);
+        if (lines.Count > 0)
+        {
+            var nameWidth = lines.Max(l => bold.MeasureText(l));
+            var w = lines.Count * 9.5f;
+            Hit(circ.Breaker, new SKRect(x - 2 - w / 2 - 3, topY - 12 - nameWidth, x - 2 + w / 2 + 7, topY - 8));
+        }
     }
 
     internal static void DrawStack(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
@@ -195,6 +218,8 @@ public static class SchemaRenderer
         Breaker(c, s, x, BusY - 21);
         c.DrawText(circ.Letter, x - 4 - letter.MeasureText(circ.Letter) / 2 - 8, BusY - 8, letter, f);
         VText(c, circ.BreakerText, x + 10, BusY - 6, font, f);
+        Hit(circ.Breaker, new SKRect(x - 24, BusY - 44, x + 8, BusY));
+        Hit(circ.Breaker, new SKRect(x + 6, BusY - 8 - font.MeasureText(circ.BreakerText), x + 19, BusY));
 
         // devices from the bottom up
         var heights = circ.Points.Select(p => p.Items[0].Node.Kind switch { "Teller" => 34f, "DomoticaModule" or "Omvormer" => 26f, "Zonnepaneel" => 52f, _ => 24f }).ToList();
@@ -215,6 +240,7 @@ public static class SchemaRenderer
                     c.DrawRect(r, white); c.DrawRect(r, heavy);
                     c.DrawLine(x - 5, t, x - 5, t + h, s);
                     c.Save(); c.Translate(x + 5, t + h - 5); c.RotateDegrees(-90); c.DrawText("kWh", 0, 0, cx.Font(7), f); c.Restore();
+                    Hit(n, r);
                     break;
                 }
                 case "DomoticaModule": case "Omvormer":
@@ -224,6 +250,7 @@ public static class SchemaRenderer
                     c.DrawLine(r.Left, r.Bottom, r.Right, r.Top, s);
                     ElectricalKind(c, cx, A("SymboolUitgangen"), r.Left + 8, r.Top + 7);
                     ElectricalKind(c, cx, A("SymboolIngang"), r.Right - 9, r.Bottom - 7);
+                    Hit(n, r);
                     break;
                 }
                 case "Zonnepaneel":
@@ -237,6 +264,7 @@ public static class SchemaRenderer
                     c.DrawCircle(sx, sy, 4.5f, white); c.DrawCircle(sx, sy, 4.5f, s);
                     for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; c.DrawLine(sx + (float)Math.Cos(a) * 6.5f, sy + (float)Math.Sin(a) * 6.5f, sx + (float)Math.Cos(a) * 9.5f, sy + (float)Math.Sin(a) * 9.5f, s); }
                     if (p.Label.Length > 0) c.DrawText(p.Label, x + 14, t + h / 2 + 3, lab, f);
+                    Hit(n, new SKRect(x - 34, t - 2, x + 16, t + h + 2));
                     break;
                 }
                 default:

@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Eendraad.Core;
+using Eendraad.Core.Rendering.Plan;
+using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.App.Controls;
 
@@ -34,13 +36,29 @@ public sealed class FloorPlanView : Control
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            e.DragEffects = e.DataTransfer.TryGetText() is { } t && (t.StartsWith("furn:") || t.StartsWith("node:")) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.DragEffects = e.DataTransfer.TryGetText() is { } t && (t.StartsWith("furn:") || t.StartsWith("node:") || t.StartsWith("sym:")) ? DragDropEffects.Copy : DragDropEffects.None;
         });
         AddHandler(DragDrop.DropEvent, (_, e) =>
         {
-            if (e.DataTransfer.TryGetText() is { } t && (t.StartsWith("furn:") || t.StartsWith("node:")))
+            if (e.DataTransfer.TryGetText() is { } t && (t.StartsWith("furn:") || t.StartsWith("node:") || t.StartsWith("sym:")))
             { DropPayload(t, e.GetPosition(this)); e.Handled = true; }
         });
+    }
+
+    // ---- setting the scale of a background: click two points whose real distance is known
+    Pt? _calA, _calB, _calHover;
+
+    /// <summary>Both points of the measurement have been clicked: the two points in plan millimetres.</summary>
+    public event Action<Pt, Pt>? CalibrationPicked;
+
+    public void ClearCalibration() { _calA = _calB = _calHover = null; InvalidateVisual(); }
+
+    void PickCalibrationPoint(Point p)
+    {
+        var q = new Pt(p.X / _scale, p.Y / _scale);
+        if (_calA == null || _calB != null) { _calA = q; _calB = null; }
+        else { _calB = q; CalibrationPicked?.Invoke(_calA.Value, q); }
+        InvalidateVisual();
     }
 
     // ---- symbol labels (reference "T1" and note text): drawn from the shared layout, draggable, double-click resets
@@ -81,8 +99,26 @@ public sealed class FloorPlanView : Control
         InvalidateMeasure(); InvalidateVisual();
     }
 
-    protected override Size MeasureOverride(Size availableSize) =>
-        _plan == null ? new Size(10, 10) : new Size(_plan.Width * _scale, _plan.Height * _scale);
+    /// <summary>The size of the plan in millimetres: the page size from the file, or more when a picture reaches beyond it.</summary>
+    (double Width, double Height) ContentSize()
+    {
+        if (_plan == null) return (10, 10);
+        double w = _plan.Width, h = _plan.Height;
+        if (_page < _plan.Pages.Count)
+            foreach (var f in _plan.Pages[_page].Elements.Where(f => f.Kind == PlanElementKind.Figure))
+            {
+                w = Math.Max(w, f.P1.X + f.Width / 2 + 200);
+                h = Math.Max(h, f.P1.Y + f.Height / 2 + 200);
+            }
+        return (w, h);
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (_plan == null) return new Size(10, 10);
+        var (w, h) = ContentSize();
+        return new Size(w * _scale, h * _scale);
+    }
 
     public double Zoom => _scale;
 
@@ -122,7 +158,7 @@ public sealed class FloorPlanView : Control
     /// <summary>Converts a plan position in millimetres to control coordinates.</summary>
     public Point ToControl(double xMm, double yMm) => new(xMm * _scale, yMm * _scale);
 
-    public enum PlanTool { Select, Wall, Window, Door, Stairs }
+    public enum PlanTool { Select, Wall, Window, Door, Stairs, Calibrate }
 
     public PlanTool Tool { get; set; } = PlanTool.Select;
     public PlanElement? SelectedElement { get; private set; }
@@ -201,8 +237,8 @@ public sealed class FloorPlanView : Control
     {
         _coarse = type != PointerType.Mouse;
         if (type == PointerType.Pen || _plan == null) return false;
-        if (type == PointerType.Touch && Tool != PlanTool.Select) return true;
-        return IsEmptyAt(p);
+        if (type == PointerType.Touch && Tool is not (PlanTool.Select or PlanTool.Calibrate)) return true;
+        return Tool != PlanTool.Calibrate && IsEmptyAt(p);
     }
 
     public bool IsEmptyAt(Point p) =>
@@ -232,7 +268,7 @@ public sealed class FloorPlanView : Control
         if (wall != null) return wall;
         return elements.LastOrDefault(e =>
         {
-            if (e.Kind != PlanElementKind.Figure) return false;
+            if (e.Kind != PlanElementKind.Figure || (e.IsBackground && e.IsLocked)) return false;          // a locked background is not there for the pointer
             double a = -e.AngleDeg * Math.PI / 180, ox = x - e.P1.X, oy = y - e.P1.Y;
             double lx = ox * Math.Cos(a) - oy * Math.Sin(a), ly = ox * Math.Sin(a) + oy * Math.Cos(a);
             return Math.Abs(lx) <= e.Width / 2 && Math.Abs(ly) <= e.Height / 2;
@@ -243,6 +279,7 @@ public sealed class FloorPlanView : Control
     {
         var pt = e.GetPosition(this);
         _coarse = e.Pointer.Type != PointerType.Mouse;
+        if (Tool == PlanTool.Calibrate) { PickCalibrationPoint(pt); return; }
         if (Tool != PlanTool.Select)
         {
             if (e.Pointer.Type == PointerType.Touch) return;          // a finger pans (the scroll area handles it); it does not draw
@@ -289,6 +326,7 @@ public sealed class FloorPlanView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         var p = e.GetPosition(this);
+        if (Tool == PlanTool.Calibrate && _calA != null && _calB == null) { _calHover = new Pt(p.X / _scale, p.Y / _scale); InvalidateVisual(); }
         if (_resizeFig != null) { ResizeTo(p, !e.KeyModifiers.HasFlag(KeyModifiers.Shift)); InvalidateVisual(); return; }
         if (Tool == PlanTool.Select && _resizeFig == null && HitHandle(p) is { } hover)
         {
@@ -395,11 +433,14 @@ public sealed class FloorPlanView : Control
     {
         if (_plan == null || _page >= _plan.Pages.Count) return;
         var family = Avalonia.Controls.Documents.TextElement.GetFontFamily(this);
-        ctx.DrawRectangle(Brushes.White, null, new Rect(0, 0, _plan.Width * _scale, _plan.Height * _scale));
+        var (contentW, contentH) = ContentSize();
+        ctx.DrawRectangle(Brushes.White, null, new Rect(0, 0, contentW * _scale, contentH * _scale));
         using var _ = ctx.PushTransform(Matrix.CreateScale(_scale, _scale));
         var page = _plan.Pages[_page];
         var dark = DarkBrush;
 
+        // a background (an architect's plan, say) lies under everything else, the areas included
+        foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null && f.IsBackground)) DrawFigure(f);
         foreach (var area in page.Elements.Where(a => a.Kind == PlanElementKind.Area))
         {
             var argb = (uint)(area.Color ?? unchecked((int)0xFF808080));
@@ -407,16 +448,17 @@ public sealed class FloorPlanView : Control
             using var __a = ctx.PushTransform(Matrix.CreateTranslation(-area.P1.X, -area.P1.Y) * Matrix.CreateRotation(area.AngleDeg * Math.PI / 180) * Matrix.CreateTranslation(area.P1.X, area.P1.Y));
             ctx.DrawRectangle(new SolidColorBrush(col), null, new Rect(area.P1.X - area.Width / 2, area.P1.Y - area.Height / 2, area.Width, area.Height));
         }
-        foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null))
+        void DrawFigure(PlanElement f)
         {
             var bmp = Bitmap(f.Image!);
-            if (bmp == null) continue;
+            if (bmp == null) return;
             var resizing = _resizeFig != null && ReferenceEquals(_resizeFig.Source, f.Source);
             var c = resizing ? _resizeCenter : _dragFig != null && ReferenceEquals(_dragFig.Source, f.Source) ? _figPos : f.P1;
             double fw = resizing ? _resizeW : f.Width, fh = resizing ? _resizeH : f.Height;
             using var __ = ctx.PushTransform(Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(f.AngleDeg * Math.PI / 180) * Matrix.CreateTranslation(c.X, c.Y));
             var rect = new Rect(c.X - fw / 2, c.Y - fh / 2, fw, fh);
-            ctx.DrawImage(bmp, rect);
+            using (f.IsBackground ? ctx.PushOpacity(f.Opacity) : default)
+                ctx.DrawImage(bmp, rect);
             if (SelectedElement != null && ReferenceEquals(SelectedElement.Source, f.Source))
             {
                 var accent = AccentBrush;
@@ -427,6 +469,8 @@ public sealed class FloorPlanView : Control
                     ctx.DrawRectangle(Brushes.White, new Pen(accent, 2 / _scale), new Rect(c.X + dx * fw / 2 - hs / 2, c.Y + dy * fh / 2 - hs / 2, hs, hs));
             }
         }
+        // ordinary pictures such as furniture come after the areas
+        foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null && !f.IsBackground)) DrawFigure(f);
 
         foreach (var e in page.Elements)
         {
@@ -495,6 +539,20 @@ public sealed class FloorPlanView : Control
             }
             if (ReferenceEquals(l, _hoverLabel) || ReferenceEquals(l, _dragLabel))
                 ctx.DrawRectangle(null, orange, new Rect(l.RectMm.Left + shift.X, l.RectMm.Top + shift.Y, l.RectMm.Width, l.RectMm.Height));
+        }
+
+        // the two points being measured to set the scale of a background
+        if (_calA is { } ca)
+        {
+            var mark = 12 / _scale;
+            var calPen = new Pen(DrawingBrush, 2 / _scale);
+            void Cross(Pt q) { ctx.DrawLine(calPen, new Point(q.X - mark, q.Y), new Point(q.X + mark, q.Y)); ctx.DrawLine(calPen, new Point(q.X, q.Y - mark), new Point(q.X, q.Y + mark)); }
+            Cross(ca);
+            if ((_calB ?? _calHover) is { } cb)
+            {
+                ctx.DrawLine(new Pen(DrawingBrush, 2 / _scale, new DashStyle([4, 3], 0)), new Point(ca.X, ca.Y), new Point(cb.X, cb.Y));
+                if (_calB != null) Cross(cb);
+            }
         }
     }
 

@@ -1,11 +1,9 @@
+using Eendraad.Core.Rendering.Page;
+using Eendraad.Core.Rendering.Symbols;
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.DrawHelpers;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Lists;
 
 /// <summary>The parts list page (optional).</summary>
 public static class PartsListPage

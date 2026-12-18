@@ -9,7 +9,19 @@ public enum PlanElementKind { Wall, Window, Door, Stairs, Figure, Area, GarageDo
 
 public sealed record PlanElement(PlanElementKind Kind, string Tag, Pt P1, Pt P2, double Thickness,
     string? DoorType, bool Mirrored, byte[]? Image, double Width, double Height, double AngleDeg, XElement? Source = null,
-    int? Color = null, double Transparency = 0);
+    int? Color = null, double Transparency = 0)
+{
+    // A background is a picture (an architect's plan, say) that lies under the drawing, is not printed, and can be locked.
+    // These are attributes of our own on the figure; the rest of the file is unchanged.
+    public bool IsBackground => Source?.Attribute("Achtergrond")?.Value == "Ja";
+
+    /// <summary>A locked background cannot be selected or moved by accident (the default for a new one).</summary>
+    public bool IsLocked => Source?.Attribute("Vergrendeld")?.Value != "Nee";
+
+    /// <summary>0.05 (almost invisible) to 1 (solid); a new background is half transparent so the drawing on top stays readable.</summary>
+    public double Opacity => double.TryParse(Source?.Attribute("Dekking")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var o)
+        ? Math.Clamp(o / 100, 0.05, 1) : 0.5;
+}
 
 /// <summary>Which of a plan symbol's two labels: its circuit reference ("T1") or its text (a note, e.g. "Slpk 1").</summary>
 public enum PlanLabelKind { Reference, Text }

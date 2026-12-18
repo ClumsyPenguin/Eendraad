@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Eendraad.App.Views;
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
 
 namespace Eendraad.App;
@@ -66,7 +67,7 @@ public partial class App : Application
             }
             var regular = Load("Regular") ?? Load("Inter");
             var bold = Load("Bold") ?? regular;
-            if (regular != null) Eendraad.Core.Rendering.Fonts.Use(regular, bold!);
+            if (regular != null) Fonts.Use(regular, bold!);
         }
         catch (Exception) { /* keep the default typeface */ }
     }

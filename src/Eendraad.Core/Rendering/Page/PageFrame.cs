@@ -1,11 +1,7 @@
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.PageGeometry;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Page;
 
 /// <summary>Frame and title block drawn on every page.</summary>
 public static class PageFrame

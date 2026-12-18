@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Page;
 
 internal sealed class Ctx(SKTypeface regular, SKTypeface bold)
 {

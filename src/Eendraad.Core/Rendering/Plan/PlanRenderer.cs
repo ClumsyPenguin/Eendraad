@@ -1,11 +1,10 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.PageGeometry;
+using static Eendraad.Core.Rendering.Page.DrawHelpers;
+using static Eendraad.Core.Rendering.Symbols.ItemSymbols;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Plan;
 
 /// <summary>Draws a situation plan page: walls, doors, symbols and their labels.</summary>
 public static class PlanRenderer
@@ -40,7 +39,7 @@ public static class PlanRenderer
             c.DrawRect((float)(area.P1.X - area.Width / 2), (float)(area.P1.Y - area.Height / 2), (float)area.Width, (float)area.Height, fill);
             c.Restore();
         }
-        foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null))
+        foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null && !f.IsBackground))
         {
             using var bmp = SKBitmap.Decode(f.Image!);
             if (bmp == null) continue;

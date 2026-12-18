@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Xunit;
+using Eendraad.Core.Rendering.Plan;
+using Eendraad.Core.Rendering.Symbols;
+
+namespace Eendraad.Tests.Services;
 
 public class LocTests
 {
@@ -24,8 +27,8 @@ public class LocTests
         // Loc.T("...") calls with a literal
         var call = new Regex(@"Loc\.T\(\s*""((?:[^""\\]|\\.)*)""");
         foreach (var file in SourceFiles("*.cs").Where(f => !Path.GetFileName(f).StartsWith("Loc")))
-            foreach (Match m in call.Matches(File.ReadAllText(file)))
-                needed.Add(m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\"));
+        foreach (Match m in call.Matches(File.ReadAllText(file)))
+            needed.Add(m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\"));
 
         // texts written in XAML
         var xamlAttr = new Regex(@"(?:Text|Content|Header|PlaceholderText|ToolTip\.Tip)=""([^""{][^""]*)""");
@@ -40,7 +43,7 @@ public class LocTests
 
         // texts that reach Loc.T through a variable or a condition
         foreach (var w in new[] { "Warning", "Note", "Wall thickness (mm)", "Stair width (mm)", "Thickness (mm)", "Appliances & equipment", "(default)",
-                                  "Select", "Wall", "Window", "Door", "Stairs", "Sockets", "Switches", "Lights", "Light", "Dark", "System" })
+                     "Select", "Wall", "Window", "Door", "Stairs", "Sockets", "Switches", "Lights", "Light", "Dark", "System" })
             needed.Add(w);
         foreach (var f in FurnitureLibrary.All) { needed.Add(f.Name); needed.Add(f.Category); }
         foreach (var c in FurnitureLibrary.Categories) needed.Add(c);

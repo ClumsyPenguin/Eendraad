@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Eendraad.App.Dialogs;
 using Eendraad.App.Views.Tabs;
+using Eendraad.Core.Rendering.Schema;
 
 namespace Eendraad.App.Views;
 

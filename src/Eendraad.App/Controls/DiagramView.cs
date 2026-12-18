@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Eendraad.Core;
+using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.App.Controls;
 

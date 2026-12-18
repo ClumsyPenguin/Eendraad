@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.Core.Rendering;
 

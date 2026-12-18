@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Eendraad.App.Dialogs;
+using Eendraad.Core.Rendering.Schema;
 
 namespace Eendraad.App.Views;
 

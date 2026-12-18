@@ -1,6 +1,7 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Plan;
 
 /// <summary>One piece of furniture or a fixture for the floor plan, drawn top-down in a rectangle of <see cref="WidthMm"/> x <see cref="HeightMm"/>.</summary>
 public sealed record FurnitureItem(string Id, string Name, string Category, double WidthMm, double HeightMm, Action<SKCanvas, FurnitureItem, FurniturePaints> Draw);
@@ -18,21 +19,21 @@ public static class FurnitureLibrary
     public static IReadOnlyList<FurnitureItem> All { get; } = Build();
     public static FurnitureItem? Find(string id) => All.FirstOrDefault(i => i.Id == id);
 
-    static FurnitureItem I(string id, string name, string cat, double w, double h, Action<SKCanvas, FurnitureItem, FurniturePaints> draw) => new(id, name, cat, w, h, draw);
+    private static FurnitureItem I(string id, string name, string cat, double w, double h, Action<SKCanvas, FurnitureItem, FurniturePaints> draw) => new(id, name, cat, w, h, draw);
 
-    static SKRect R(FurnitureItem f, float inset = 0) => new(inset, inset, (float)f.WidthMm - inset, (float)f.HeightMm - inset);
+    private static SKRect R(FurnitureItem f, float inset = 0) => new(inset, inset, (float)f.WidthMm - inset, (float)f.HeightMm - inset);
 
-    static void Box(SKCanvas c, FurniturePaints p, SKRect r, float radius = 0)
+    private static void Box(SKCanvas c, FurniturePaints p, SKRect r, float radius = 0)
     {
         if (radius > 0) { c.DrawRoundRect(r, radius, radius, p.Fill); c.DrawRoundRect(r, radius, radius, p.Line); }
         else { c.DrawRect(r, p.Fill); c.DrawRect(r, p.Line); }
     }
 
-    static void Ellipse(SKCanvas c, FurniturePaints p, SKRect r) { c.DrawOval(r, p.Fill); c.DrawOval(r, p.Line); }
+    private static void Ellipse(SKCanvas c, FurniturePaints p, SKRect r) { c.DrawOval(r, p.Fill); c.DrawOval(r, p.Line); }
 
-    static void Pillow(SKCanvas c, FurniturePaints p, float x, float y, float w, float h) => Box(c, p, new SKRect(x, y, x + w, y + h), Math.Min(w, h) / 4);
+    private static void Pillow(SKCanvas c, FurniturePaints p, float x, float y, float w, float h) => Box(c, p, new SKRect(x, y, x + w, y + h), Math.Min(w, h) / 4);
 
-    static List<FurnitureItem> Build() =>
+    private static List<FurnitureItem> Build() =>
     [
         // ---------------------------------------------------------------- living
         I("sofa2", "Sofa 2-seat", "Living", 1800, 900, (c, f, p) =>
@@ -227,13 +228,13 @@ public static class FurnitureLibrary
         return img.Encode(SKEncodedImageFormat.Png, 100).ToArray();
     }
 
-    static void DrawFitted(SKCanvas c, FurnitureItem item, int w, int h)
+    private static void DrawFitted(SKCanvas c, FurnitureItem item, int w, int h)
     {
         c.Scale((float)(w / item.WidthMm), (float)(h / item.HeightMm));
         DrawShape(c, item, strokeMm: 20);
     }
 
-    static void DrawShape(SKCanvas c, FurnitureItem item, float strokeMm)
+    private static void DrawShape(SKCanvas c, FurnitureItem item, float strokeMm)
     {
         var grey = new SKColor(0x8A, 0x8A, 0x8A);
         using var line = new SKPaint { Color = grey, Style = SKPaintStyle.Stroke, StrokeWidth = strokeMm, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };

@@ -1,5 +1,4 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Document;
 
 public class SupplyTypeTests
 {
@@ -12,13 +11,13 @@ public class SupplyTypeTests
     public void PolesFollowTheSupplyType(string current, int poles) => Assert.Equal(poles, DocFields.PolesFor(current));
 
     const string Xml = """
-        <Document Stroomtype="3N x 400V ~ 50Hz" NetSysteem="TT" PrintNetSysteem="true" Datum="2026-01-02T00:00:00"><RootNodes><StartNode Id="s"><Children>
-        <AutomatischeSchakelaar Id="d" VerliesStroomsterkte="30" NominaleStroomsterkte="40"><Children><Verdeelbord Id="v"><Children>
-          <AutomatischeSchakelaar Id="b" NaamKring="Laadpaal" NominaleStroomsterkte="32" Uitschakelcurve="C"><Children>
-            <Leiding Id="l" GeleiderType="XVB" AantalGeleiders="5" GeleiderDoorsnede="6"><Children><Toestel Id="ev" Type="LaadpuntAuto"/></Children></Leiding>
-          </Children></AutomatischeSchakelaar>
-        </Children></Verdeelbord></Children></AutomatischeSchakelaar></Children></StartNode></RootNodes></Document>
-        """;
+                       <Document Stroomtype="3N x 400V ~ 50Hz" NetSysteem="TT" PrintNetSysteem="true" Datum="2026-01-02T00:00:00"><RootNodes><StartNode Id="s"><Children>
+                       <AutomatischeSchakelaar Id="d" VerliesStroomsterkte="30" NominaleStroomsterkte="40"><Children><Verdeelbord Id="v"><Children>
+                         <AutomatischeSchakelaar Id="b" NaamKring="Laadpaal" NominaleStroomsterkte="32" Uitschakelcurve="C"><Children>
+                           <Leiding Id="l" GeleiderType="XVB" AantalGeleiders="5" GeleiderDoorsnede="6"><Children><Toestel Id="ev" Type="LaadpuntAuto"/></Children></Leiding>
+                         </Children></AutomatischeSchakelaar>
+                       </Children></Verdeelbord></Children></AutomatischeSchakelaar></Children></StartNode></RootNodes></Document>
+                       """;
 
     [Fact]
     public void ThreePhaseDocumentGives4PolesEverywhere()

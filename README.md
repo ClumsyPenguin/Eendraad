@@ -88,3 +88,20 @@ MIT, see `LICENSE`.
 The interface is available in **English and Dutch** and in a **light (default), dark or system theme**: use *Settings* in the toolbar. The language follows a Dutch-speaking system on first run. Only the interface changes; the printed documents always follow the Dutch AREI forms.
 
 To translate a new text, write it in English (`Loc.T("...")` in code, plain text in XAML) and add its Dutch version to `src/Eendraad.Core/Services/Loc.Nl.cs`. A unit test reads the source and fails when a text has no translation.
+
+## Drawing over an architect's plan
+
+On the Floor plan tab, *Background* imports a picture (PNG or JPG) of the building, for example an architect's plan, and puts it under
+the drawing. *Set scale* asks for two points on the picture and their real distance, and the picture is resized to true size, so
+walls, doors and symbols can be drawn and placed where they really are. The background is half transparent, locked by default,
+and is not printed. Symbols that exist in the schema but are not on the plan yet are listed under *Not on plan yet*.
+
+## Starting from the floor plan
+
+You can also start with the plan instead of the schema. On the Floor plan tab, *Draw the installation* has the symbols (sockets, switches,
+lights, appliances) and a circuit chooser. Click a symbol, or drag it to where it sits, and it is created on the chosen circuit and
+placed on the plan in one step; the schema gets the circuit, the cable (sized for the breaker) and the numbered point. The first
+symbol on a blank document also creates the distribution board with a 30 mA differential and a first circuit; *New circuit* adds
+more. One undo removes the symbol, its cable and its place on the plan together. Selecting a symbol on the plan makes its
+circuit the active one, and *Connect after the selected symbol* (on by default after a switch) puts the next symbol on the same point,
+so a light placed after its switch forms one switch-and-light point in the schema.

@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Xml.Linq;
+using Eendraad.Core.Rendering.Plan;
 
 namespace Eendraad.Core.Document;
 
@@ -34,6 +36,117 @@ public sealed class DraadEditor
         var el = new XElement(kind, new XAttribute("Id", id));
         foreach (var (k, v) in attrs ?? new Dictionary<string, string>()) el.SetAttributeValue(k, v);
         Do(new AddNode(parent, el, satellite ? "Satellites" : "Children"));
+        return id;
+    }
+
+    // ------------------------------------------------------------------ building the installation from the floor plan
+
+    /// <summary>
+    /// Adds a circuit (a circuit breaker with a name) to the distribution board, and returns its id. A document that has no board
+    /// yet gets one, with a 30 mA differential above it, so the first circuit can simply be asked for.
+    /// </summary>
+    public string AddCircuit(string name, int amps = 16, string curve = "C")
+    {
+        var id = "";
+        Batch(() =>
+        {
+            var board = FindOrCreateCircuitBoard();
+            id = AddChild(board, "AutomatischeSchakelaar", new Dictionary<string, string>
+            {
+                ["NaamKring"] = name, ["NominaleStroomsterkte"] = amps.ToString(CultureInfo.InvariantCulture), ["Uitschakelcurve"] = curve,
+            });
+        });
+        return id;
+    }
+
+    /// <summary>The board the circuits hang on: the one that already holds circuits, else the one below the differential, else a new one.</summary>
+    string FindOrCreateCircuitBoard()
+    {
+        bool InDiagram(XElement e) => e.Ancestors("RootNodes").Any();
+        var circuit = Document.Root.Descendants("AutomatischeSchakelaar")
+            .FirstOrDefault(e => InDiagram(e) && !string.IsNullOrWhiteSpace(e.Attribute("NaamKring")?.Value));
+        if (circuit?.Parent?.Parent is { Name.LocalName: "Verdeelbord" } holder) return holder.Attribute("Id")!.Value;
+
+        var differential = Document.Root.Descendants("AutomatischeSchakelaar").FirstOrDefault(e => InDiagram(e) && e.Attribute("VerliesStroomsterkte") != null);
+        if (differential == null)
+        {
+            var start = Document.Root.Element("RootNodes")?.Elements("StartNode").FirstOrDefault() ?? throw new InvalidOperationException("The document has no start node.");
+            var supplyBoard = AddChild(start.Attribute("Id")!.Value, "Verdeelbord");
+            var diffId = AddChild(supplyBoard, "AutomatischeSchakelaar", new Dictionary<string, string>
+            {
+                ["VerliesStroomsterkte"] = "30", ["VerliesstroomschakelaarType"] = "Type A", ["NominaleStroomsterkte"] = "40",
+            });
+            return AddChild(diffId, "Verdeelbord");
+        }
+        var below = differential.Element("Children")?.Elements("Verdeelbord").FirstOrDefault();
+        return below != null ? below.Attribute("Id")!.Value : AddChild(differential.Attribute("Id")!.Value, "Verdeelbord");
+    }
+
+    /// <summary>
+    /// Adds a component (a socket, a light ...) to a circuit as a new point, below the circuit's cable; a circuit without a cable
+    /// gets one first, with a cross-section that suits the breaker. Returns the id of the new node.
+    /// </summary>
+    public string AddNodeToCircuit(string breakerId, string kind, IDictionary<string, string>? attrs = null)
+    {
+        var breaker = Find(breakerId) ?? throw new KeyNotFoundException(breakerId);
+        var id = "";
+        Batch(() =>
+        {
+            var cable = breaker.Element("Children")?.Elements("Leiding").FirstOrDefault();
+            string cableId;
+            if (cable != null) cableId = cable.Attribute("Id")!.Value;
+            else
+            {
+                int.TryParse(breaker.Attribute("NominaleStroomsterkte")?.Value, out var amps);
+                cableId = AddChild(breakerId, "Leiding", new Dictionary<string, string>
+                {
+                    ["GeleiderType"] = "VOB", ["AantalGeleiders"] = "3", ["GeleiderDoorsnede"] = AreiChecks.MinimumSectionFor(amps > 0 ? amps : 16),
+                });
+            }
+            id = AddChild(cableId, kind, attrs);
+        });
+        return id;
+    }
+
+    /// <summary>
+    /// Adds a component after another one on the same point, at the end of its chain (a light after its switch, a second light after
+    /// the first), and returns its id. Notes hanging on a component are not part of the chain.
+    /// </summary>
+    public string AddNodeAfter(string nodeId, string kind, IDictionary<string, string>? attrs = null)
+    {
+        var node = Find(nodeId) ?? throw new KeyNotFoundException(nodeId);
+        var last = node;
+        for (var next = NextInChain(last); next != null; next = NextInChain(last)) last = next;
+        return AddChild(last.Attribute("Id")!.Value, kind, attrs);
+
+        static XElement? NextInChain(XElement e) => e.Element("Children")?.Elements().FirstOrDefault(c => c.Name.LocalName != "Nota");
+    }
+
+    /// <summary>Creates a component after another one (see <see cref="AddNodeAfter"/>) and puts it on the plan, as one undo step.</summary>
+    public string PlaceNewSymbolAfter(PlanPage page, string afterNodeId, string kind, IDictionary<string, string>? attrs, Pt at)
+    {
+        var id = "";
+        Batch(() =>
+        {
+            id = AddNodeAfter(afterNodeId, kind, attrs);
+            PlaceNodeOnPlan(page, id, at.X, at.Y);
+        });
+        return id;
+    }
+
+    /// <summary>The circuit breaker that a node belongs to (the closest circuit-named breaker above it), or null.</summary>
+    public string? CircuitOf(string nodeId) =>
+        Find(nodeId)?.AncestorsAndSelf("AutomatischeSchakelaar").FirstOrDefault(a => !string.IsNullOrWhiteSpace(a.Attribute("NaamKring")?.Value))?.Attribute("Id")?.Value;
+
+    /// <summary>Creates a component on a circuit and puts it on the plan at a spot, as one undo step: the plan-first way of working.</summary>
+    public string PlaceNewSymbol(PlanPage page, string breakerId, string kind, IDictionary<string, string>? attrs, Pt at)
+    {
+        var id = "";
+        Batch(() =>
+        {
+            id = AddNodeToCircuit(breakerId, kind, attrs);
+            PlaceNodeOnPlan(page, id, at.X, at.Y);
+        });
         return id;
     }
 
@@ -102,6 +215,39 @@ public sealed class DraadEditor
             PtEl("Center", center.X, center.Y));
         Do(new AddNode(src, el, "GrondplanElementen"));
         return el;
+    }
+
+    /// <summary>
+    /// Adds a picture (an architect's plan, a photo) as a background: under everything else, half transparent, locked, not printed.
+    /// Any common image format is accepted; it is stored as PNG, scaled down when very large. Until the scale is set it is given a
+    /// size of <paramref name="longSideMm"/> on its longer side.
+    /// </summary>
+    public XElement AddBackgroundImage(PlanPage page, byte[] image, Pt? center = null, double longSideMm = 10000)
+    {
+        var src = page.Source ?? throw new ArgumentException("Page has no source.");
+        var (png, w, h) = PlanImages.Prepare(image);
+        var k = longSideMm / Math.Max(w, h);
+        var el = new XElement("Figuur",
+            new XAttribute("Breedte", F(w * k)), new XAttribute("Hoek", "0"), new XAttribute("Hoogte", F(h * k)),
+            new XAttribute("Achtergrond", "Ja"), new XAttribute("Vergrendeld", "Ja"), new XAttribute("Dekking", "50"),
+            new XAttribute("ImageAsBase64", Convert.ToBase64String(png)),
+            PtEl("Center", center?.X ?? w * k / 2, center?.Y ?? h * k / 2));        // by default its top-left corner is the origin of the plan
+        Do(new AddNode(src, el, "GrondplanElementen", first: true));
+        return el;
+    }
+
+    /// <summary>
+    /// Sets the true scale of a picture from a known distance: <paramref name="a"/> and <paramref name="b"/> are two points on the
+    /// picture (in plan millimetres) that are really <paramref name="realMm"/> apart. The picture is enlarged or reduced about the
+    /// first point, so that point stays where it is. One undo step.
+    /// </summary>
+    public void CalibrateFigure(PlanElement fig, Pt a, Pt b, double realMm)
+    {
+        var shown = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+        if (shown < 1) throw new ArgumentException("The two points are the same.");
+        if (realMm <= 0) throw new ArgumentException("The distance must be more than zero.");
+        var k = realMm / shown;
+        ResizeFigure(fig, fig.Width * k, fig.Height * k, a.X + (fig.P1.X - a.X) * k, a.Y + (fig.P1.Y - a.Y) * k);
     }
 
     /// <summary>Puts a library furniture item on a plan page, centred at the given point (millimetres).</summary>
@@ -229,9 +375,32 @@ public sealed class DraadEditor
     /// <summary>Marks the document as having unsaved changes (for a document restored from an autosave).</summary>
     public void MarkDirty() { Dirty = true; Changed?.Invoke(); }
 
+    List<IEdit>? _batch;
+
     void Do(IEdit e)
     {
-        e.Apply(); _undo.Push(e); _redo.Clear(); Dirty = true; Changed?.Invoke();
+        e.Apply();
+        if (_batch != null) { _batch.Add(e); return; }          // inside Batch: collected, announced once at the end
+        _undo.Push(e); _redo.Clear(); Dirty = true; Changed?.Invoke();
+    }
+
+    /// <summary>Runs several edits as one undo step (and one change notification).</summary>
+    public void Batch(Action work)
+    {
+        if (_batch != null) { work(); return; }                // already inside a batch
+        _batch = new List<IEdit>();
+        try { work(); }
+        finally
+        {
+            var done = _batch; _batch = null;
+            if (done.Count > 0) { _undo.Push(new Composite(done)); _redo.Clear(); Dirty = true; Changed?.Invoke(); }
+        }
+    }
+
+    sealed class Composite(List<IEdit> edits) : IEdit
+    {
+        public void Apply() { foreach (var e in edits) e.Apply(); }
+        public void Revert() { for (var i = edits.Count - 1; i >= 0; i--) edits[i].Revert(); }
     }
 
     sealed class SetAttr(XElement el, string name, string? value) : IEdit
@@ -241,7 +410,7 @@ public sealed class DraadEditor
         public void Revert() => el.SetAttributeValue(name, _old);
     }
 
-    sealed class AddNode(XElement parent, XElement child, string container) : IEdit
+    sealed class AddNode(XElement parent, XElement child, string container, bool first = false) : IEdit
     {
         bool _createdContainer;
         public void Apply()
@@ -255,7 +424,7 @@ public sealed class DraadEditor
                 else parent.AddFirst(c);
                 _createdContainer = true;
             }
-            c.Add(child);
+            if (first) c.AddFirst(child); else c.Add(child);
         }
         public void Revert()
         {

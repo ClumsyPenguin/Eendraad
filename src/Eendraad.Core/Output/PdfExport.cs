@@ -1,3 +1,7 @@
+using Eendraad.Core.Rendering.Lists;
+using Eendraad.Core.Rendering.Page;
+using Eendraad.Core.Rendering.Plan;
+using Eendraad.Core.Rendering.Schema;
 using SkiaSharp;
 
 namespace Eendraad.Core.Output;
@@ -7,7 +11,7 @@ public static class PdfExport
     /// <summary>One page of the document: its type (for the title block) and how to draw its content.</summary>
     public sealed record PageSpec(string Type, Action<SKCanvas> Draw, SchemaPage? Schema = null);
 
-    static (SKTypeface Regular, SKTypeface Bold) FontPair() => (Rendering.Fonts.Regular, Rendering.Fonts.Bold);
+    static (SKTypeface Regular, SKTypeface Bold) FontPair() => (Fonts.Regular, Fonts.Bold);
 
     /// <summary>The ordered pages of the AREI document: schema, situation plans, circuit list, parts list.</summary>
     public static List<PageSpec> BuildPages(IReadOnlyList<DiagramNode> roots, DocumentInfo? info, FloorPlan? plan, bool includePartsList = false)

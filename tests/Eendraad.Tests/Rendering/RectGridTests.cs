@@ -1,5 +1,7 @@
+using Eendraad.Core.Rendering.Plan;
 using SkiaSharp;
-using Xunit;
+
+namespace Eendraad.Tests.Rendering;
 
 public class RectGridTests
 {

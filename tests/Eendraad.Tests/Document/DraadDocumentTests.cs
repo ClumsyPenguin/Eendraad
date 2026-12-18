@@ -1,14 +1,13 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Document;
 
 public class DraadDocumentTests
 {
     const string Sample = """
-        <?xml version="1.0"?>
-        <Document Version="1.0.0.0"><RootNodes><StartNode Id="1"><Children>
-        <AutomatischeSchakelaar Id="2" NaamKring="K1" Foo="bar"/><Leiding Id="3"/>
-        </Children></StartNode></RootNodes><Grondplan><GrondplanPage/></Grondplan></Document>
-        """;
+                          <?xml version="1.0"?>
+                          <Document Version="1.0.0.0"><RootNodes><StartNode Id="1"><Children>
+                          <AutomatischeSchakelaar Id="2" NaamKring="K1" Foo="bar"/><Leiding Id="3"/>
+                          </Children></StartNode></RootNodes><Grondplan><GrondplanPage/></Grondplan></Document>
+                          """;
 
     [Fact]
     public void CountsNodes()

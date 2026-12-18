@@ -1,15 +1,14 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Output;
 
 public class ReportTests
 {
     const string Xml = """
-        <Document><RootNodes><StartNode Id="s"><Children>
-        <AutomatischeSchakelaar Id="b1" NaamKring="Stopcontacten" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
-        <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
-        <Contactdoos Id="c1"/><Contactdoos Id="c2"/></Children></Leiding></Children></AutomatischeSchakelaar>
-        </Children></StartNode></RootNodes></Document>
-        """;
+                       <Document><RootNodes><StartNode Id="s"><Children>
+                       <AutomatischeSchakelaar Id="b1" NaamKring="Stopcontacten" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
+                       <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
+                       <Contactdoos Id="c1"/><Contactdoos Id="c2"/></Children></Leiding></Children></AutomatischeSchakelaar>
+                       </Children></StartNode></RootNodes></Document>
+                       """;
 
     [Fact]
     public void CircuitSummary()

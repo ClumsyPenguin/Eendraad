@@ -1,11 +1,6 @@
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Page;
 
 /// <summary>Small drawing helpers shared by all page renderers.</summary>
 internal static class DrawHelpers

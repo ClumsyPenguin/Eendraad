@@ -43,7 +43,7 @@ internal static class PaletteBuilder
     }
 
     /// <summary>Format of the text a palette button carries when dragged: "furn:&lt;id&gt;" or "node:&lt;id&gt;".</summary>
-    public const string FurniturePrefix = "furn:", NodePrefix = "node:";
+    public const string FurniturePrefix = "furn:", NodePrefix = "node:", SymbolPrefix = "sym:";
 
     /// <summary>Lets a palette button be dragged onto a drop target; a plain click still works because a drag needs a few pixels of movement.</summary>
     public static void EnableDrag(Control c, string payload)

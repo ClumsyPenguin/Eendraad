@@ -1,22 +1,23 @@
-using Eendraad.Core;
-using Xunit;
+using Eendraad.Core.Rendering.Schema;
+
+namespace Eendraad.Tests.Rendering;
 
 public class LabelPlacementTests
 {
     // Several sockets with labels in neighbouring circuits, which used to overlap each other and the circuit names.
     const string Xml = """
-        <Document><RootNodes><StartNode Id="s"><Children>
-        <AutomatischeSchakelaar Id="d" VerliesStroomsterkte="30" NominaleStroomsterkte="40"><Children><Verdeelbord Id="v"><Children>
-          <AutomatischeSchakelaar Id="b1" NaamKring="Stopcontacten keuken en berging" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children>
-            <Leiding Id="l1" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
-              <Contactdoos Id="a1" Tekst="Keuken"/><Contactdoos Id="a2" Tekst="Keuken boven"/><Contactdoos Id="a3" Tekst="Quooker"/>
-            </Children></Leiding></Children></AutomatischeSchakelaar>
-          <AutomatischeSchakelaar Id="b2" NaamKring="Stopcontacten slaapkamers" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children>
-            <Leiding Id="l2" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
-              <Contactdoos Id="c1" Tekst="Badkamer boven"/><Contactdoos Id="c2" Tekst="Slpk 1"/><Contactdoos Id="c3" Tekst="Slpk 2"/>
-            </Children></Leiding></Children></AutomatischeSchakelaar>
-        </Children></Verdeelbord></Children></AutomatischeSchakelaar></Children></StartNode></RootNodes></Document>
-        """;
+                       <Document><RootNodes><StartNode Id="s"><Children>
+                       <AutomatischeSchakelaar Id="d" VerliesStroomsterkte="30" NominaleStroomsterkte="40"><Children><Verdeelbord Id="v"><Children>
+                         <AutomatischeSchakelaar Id="b1" NaamKring="Stopcontacten keuken en berging" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children>
+                           <Leiding Id="l1" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
+                             <Contactdoos Id="a1" Tekst="Keuken"/><Contactdoos Id="a2" Tekst="Keuken boven"/><Contactdoos Id="a3" Tekst="Quooker"/>
+                           </Children></Leiding></Children></AutomatischeSchakelaar>
+                         <AutomatischeSchakelaar Id="b2" NaamKring="Stopcontacten slaapkamers" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children>
+                           <Leiding Id="l2" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
+                             <Contactdoos Id="c1" Tekst="Badkamer boven"/><Contactdoos Id="c2" Tekst="Slpk 1"/><Contactdoos Id="c3" Tekst="Slpk 2"/>
+                           </Children></Leiding></Children></AutomatischeSchakelaar>
+                       </Children></Verdeelbord></Children></AutomatischeSchakelaar></Children></StartNode></RootNodes></Document>
+                       """;
 
     [Fact]
     public void AutomaticLabelsDoNotOverlapEachOther()
@@ -29,11 +30,11 @@ public class LabelPlacementTests
 
         Assert.Equal(6, boxes.Count);
         for (var i = 0; i < boxes.Count; i++)
-            for (var j = i + 1; j < boxes.Count; j++)
-            {
-                var inter = SkiaSharp.SKRect.Intersect(boxes[i].Rect, boxes[j].Rect);
-                Assert.True(inter.Width <= 0 || inter.Height <= 0, $"'{boxes[i].Text}' overlaps '{boxes[j].Text}'");
-            }
+        for (var j = i + 1; j < boxes.Count; j++)
+        {
+            var inter = SkiaSharp.SKRect.Intersect(boxes[i].Rect, boxes[j].Rect);
+            Assert.True(inter.Width <= 0 || inter.Height <= 0, $"'{boxes[i].Text}' overlaps '{boxes[j].Text}'");
+        }
     }
 
     [Fact]

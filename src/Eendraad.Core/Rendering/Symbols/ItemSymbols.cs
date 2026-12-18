@@ -1,11 +1,9 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.DrawHelpers;
+using static Eendraad.Core.Rendering.Schema.SchemaLayout;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Symbols;
 
 /// <summary>Drawing of single items (sockets, switches, lights, appliances) for the schema and the situation plan.</summary>
 internal static class ItemSymbols

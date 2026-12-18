@@ -1,30 +1,31 @@
-using Eendraad.Core;
-using Xunit;
+using Eendraad.Core.Rendering.Schema;
+
+namespace Eendraad.Tests.Model;
 
 public class ReferenceLayoutTests
 {
     // Mirrors a real installation: two boards fed by a cable, fixed letters, a solar stack, half-waterproof sockets.
     const string Xml = """
-        <Document><RootNodes><StartNode Id="s"><Children>
-        <Leiding Id="f1" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="10" Beschermingsgeleider="Nee"><Children>
-          <AutomatischeSchakelaar Id="d1" VerliesStroomsterkte="30" VerliesstroomschakelaarType="Type A" NominaleStroomsterkte="40" Uitschakelcurve="C"><Children><Verdeelbord Id="v1"><Children>
-            <AutomatischeSchakelaar Id="b1" NaamKring="Zonnepanelen" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
-              <Teller Id="t"><Children><DomoticaModule Id="inv" SymboolIngang="AC" SymboolUitgangen="DC"><Children><Zonnepaneel Id="pv"><Children><Nota Id="n" Tekst="x19"/></Children></Zonnepaneel></Children></DomoticaModule></Children></Teller>
-            </Children></AutomatischeSchakelaar>
-            <AutomatischeSchakelaar Id="b2" NaamKring="Stopcontacten" VasteLetter="C" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
-              <Leiding Id="l2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children><Contactdoos Id="c" HalfWaterdicht="Ja"/></Children></Leiding>
-            </Children></AutomatischeSchakelaar>
-          </Children></Verdeelbord></Children></AutomatischeSchakelaar>
-        </Children></Leiding>
-        <Leiding Id="f2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="10" Beschermingsgeleider="Nee"><Children>
-          <AutomatischeSchakelaar Id="d2" VerliesStroomsterkte="30" NominaleStroomsterkte="32"><Children><Verdeelbord Id="v2"><Children>
-            <AutomatischeSchakelaar Id="b3" NaamKring="Laadpaal" NominaleStroomsterkte="32" Uitschakelcurve="C"><Children>
-              <Leiding Id="l3" GeleiderType="XVB" AantalGeleiders="5" GeleiderDoorsnede="6"><Children><Toestel Id="ev" Type="LaadpuntAuto"/></Children></Leiding>
-            </Children></AutomatischeSchakelaar>
-          </Children></Verdeelbord></Children></AutomatischeSchakelaar>
-        </Children></Leiding>
-        </Children></StartNode></RootNodes></Document>
-        """;
+                       <Document><RootNodes><StartNode Id="s"><Children>
+                       <Leiding Id="f1" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="10" Beschermingsgeleider="Nee"><Children>
+                         <AutomatischeSchakelaar Id="d1" VerliesStroomsterkte="30" VerliesstroomschakelaarType="Type A" NominaleStroomsterkte="40" Uitschakelcurve="C"><Children><Verdeelbord Id="v1"><Children>
+                           <AutomatischeSchakelaar Id="b1" NaamKring="Zonnepanelen" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
+                             <Teller Id="t"><Children><DomoticaModule Id="inv" SymboolIngang="AC" SymboolUitgangen="DC"><Children><Zonnepaneel Id="pv"><Children><Nota Id="n" Tekst="x19"/></Children></Zonnepaneel></Children></DomoticaModule></Children></Teller>
+                           </Children></AutomatischeSchakelaar>
+                           <AutomatischeSchakelaar Id="b2" NaamKring="Stopcontacten" VasteLetter="C" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
+                             <Leiding Id="l2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children><Contactdoos Id="c" HalfWaterdicht="Ja"/></Children></Leiding>
+                           </Children></AutomatischeSchakelaar>
+                         </Children></Verdeelbord></Children></AutomatischeSchakelaar>
+                       </Children></Leiding>
+                       <Leiding Id="f2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="10" Beschermingsgeleider="Nee"><Children>
+                         <AutomatischeSchakelaar Id="d2" VerliesStroomsterkte="30" NominaleStroomsterkte="32"><Children><Verdeelbord Id="v2"><Children>
+                           <AutomatischeSchakelaar Id="b3" NaamKring="Laadpaal" NominaleStroomsterkte="32" Uitschakelcurve="C"><Children>
+                             <Leiding Id="l3" GeleiderType="XVB" AantalGeleiders="5" GeleiderDoorsnede="6"><Children><Toestel Id="ev" Type="LaadpuntAuto"/></Children></Leiding>
+                           </Children></AutomatischeSchakelaar>
+                         </Children></Verdeelbord></Children></AutomatischeSchakelaar>
+                       </Children></Leiding>
+                       </Children></StartNode></RootNodes></Document>
+                       """;
 
     static AreiDocument Doc() => AreiBuilder.Build(DiagramReader.Read(DraadDocument.Parse(Xml)));
 

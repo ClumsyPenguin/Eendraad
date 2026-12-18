@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Eendraad.App.Views.Tabs;
+using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.App.Views;
 
@@ -53,13 +54,7 @@ public partial class NodePanel : UserControl
         FavBox.SelectedItem = keep != null && names.Contains(keep) ? keep : null;
     }
 
-    static string CategoryOf(SymbolVariant v) => v.Kind switch
-    {
-        "Contactdoos" => "Sockets",
-        "Schakelaar" => "Switches",
-        "Lichtpunt" => "Lights",
-        _ => "Appliances",                       // appliances, motor, solar panel, domotics module, meter
-    };
+    static string CategoryOf(SymbolVariant v) => SymbolCategories.Of(v);
 
     readonly List<(Button Row, Expander Group, string Title)> _symbolRows = [];
 
@@ -67,12 +62,12 @@ public partial class NodePanel : UserControl
     {
         var open = SymbolGroups.Children.OfType<Expander>().ToDictionary(g => g.Name!, g => g.IsExpanded);
         SymbolGroups.Children.Clear(); _symbolRows.Clear();
-        foreach (var category in new[] { "Sockets", "Switches", "Lights", "Appliances" })
+        foreach (var category in SymbolCategories.Order)
         {
             var rows = new StackPanel { Spacing = 2 };
             var group = new Expander
             {
-                Name = "SymGroup_" + category, Header = Loc.T(category == "Appliances" ? "Appliances & equipment" : category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets" or "Switches" or "Lights",
+                Name = "SymGroup_" + category, Header = SymbolCategories.Title(category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets" or "Switches" or "Lights",
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Content = rows,
             };
             for (var i = 0; i < SymbolGallery.All.Count; i++)

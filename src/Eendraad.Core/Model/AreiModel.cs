@@ -14,6 +14,9 @@ public sealed class AreiCircuit
     public required DiagramNode Breaker { get; init; }
     public string BreakerText { get; init; } = "";
     public string CableText { get; init; } = "";
+
+    /// <summary>The cable (Leiding) node of this circuit, if there is one.</summary>
+    public DiagramNode? Cable { get; init; }
     public string ShortCircuit { get; init; } = "";
 
     /// <summary>
@@ -36,6 +39,10 @@ public sealed class AreiBoard
 
     /// <summary>True when a meter (Teller) sits above this board in the diagram.</summary>
     public bool MeterAbove { get; init; }
+
+    /// <summary>The meter (Teller) node above this board and the cable (Leiding) node above its differential, when there are any.</summary>
+    public DiagramNode? Meter { get; init; }
+    public DiagramNode? FeederCable { get; init; }
 
     public List<AreiCircuit> Circuits { get; } = new();
 
@@ -101,16 +108,18 @@ public static class AreiBuilder
         var pending = new List<(AreiBoard Board, DiagramNode Breaker)>();
         AreiBoard? current = null;
 
-        void Walk(DiagramNode n, DiagramNode? parent, bool meter)
+        void Walk(DiagramNode n, DiagramNode? parent, DiagramNode? meter)
         {
-            if (n.Kind == "Teller") meter = true;
+            if (n.Kind == "Teller") meter = n;
             if (n.Kind == "AutomatischeSchakelaar" && A(n, "VerliesStroomsterkte").Length > 0)
             {
                 current = new AreiBoard
                 {
                     Differential = n,
                     Feeder = parent?.Kind == "Leiding" ? CableText(parent) : "",
-                    MeterAbove = meter,
+                    MeterAbove = meter != null,
+                    Meter = meter,
+                    FeederCable = parent?.Kind == "Leiding" ? parent : null,
                     Poles = poles,
                 };
                 doc.Boards.Add(current);
@@ -123,7 +132,7 @@ public static class AreiBuilder
             }
             foreach (var c in n.Children.Concat(n.Satellites)) Walk(c, n, meter);
         }
-        foreach (var r in roots) Walk(r, null, false);
+        foreach (var r in roots) Walk(r, null, null);
 
         // Letters: a fixed letter (VasteLetter) is kept; every other circuit takes the first free letter.
         var taken = new HashSet<string>(pending.Select(p => A(p.Breaker, "VasteLetter")).Where(l => l.Length > 0), StringComparer.OrdinalIgnoreCase);
@@ -169,6 +178,7 @@ public static class AreiBuilder
                 $"{A(breaker, "Uitschakelcurve")} {A(breaker, "NominaleStroomsterkte")}A".Trim(),
             }),
             CableText = cable == null ? "" : CableText(cable),
+            Cable = cable,
             ShortCircuit = A(breaker, "Kortsluitstroom"),
             IsStack = stack,
         };

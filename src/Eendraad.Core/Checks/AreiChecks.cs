@@ -20,6 +20,13 @@ public static class AreiChecks
         [1.5] = 16, [2.5] = 20, [4] = 25, [6] = 32, [10] = 40, [16] = 63,
     };
 
+    /// <summary>The smallest usual cross-section (mm², written with a comma as in the cable text) for a breaker of this rating.</summary>
+    public static string MinimumSectionFor(int amps)
+    {
+        var section = MaxBreakerForSection.Where(p => p.Value >= amps).OrderBy(p => p.Key).Select(p => p.Key).DefaultIfEmpty(MaxBreakerForSection.Keys.Max()).First();
+        return section.ToString(CultureInfo.InvariantCulture).Replace('.', ',');
+    }
+
     /// <summary>Number of conductors in a cable text such as "XVB 5G6", or null when not stated.</summary>
     static int? ConductorCount(AreiCircuit c)
     {

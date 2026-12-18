@@ -1,17 +1,16 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Checks;
 
 public class ChecksTests
 {
     static AreiDocument Doc(string breakerA, string section, bool diff = true, string name = "Kring") => AreiBuilder.Build(DiagramReader.Read(DraadDocument.Parse($$"""
-        <Document><RootNodes><StartNode Id="s"><Children>
-        {{(diff ? """<AutomatischeSchakelaar Id="d" VerliesStroomsterkte="300" NominaleStroomsterkte="40"><Children>""" : "")}}
-        <AutomatischeSchakelaar Id="b" NaamKring="{{name}}" NominaleStroomsterkte="{{breakerA}}" Uitschakelcurve="C"><Children>
-          <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="{{section}}"><Children><Contactdoos Id="c"/></Children></Leiding>
-        </Children></AutomatischeSchakelaar>
-        {{(diff ? "</Children></AutomatischeSchakelaar>" : "")}}
-        </Children></StartNode></RootNodes></Document>
-        """)));
+          <Document><RootNodes><StartNode Id="s"><Children>
+          {{(diff ? """<AutomatischeSchakelaar Id="d" VerliesStroomsterkte="300" NominaleStroomsterkte="40"><Children>""" : "")}}
+          <AutomatischeSchakelaar Id="b" NaamKring="{{name}}" NominaleStroomsterkte="{{breakerA}}" Uitschakelcurve="C"><Children>
+            <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="{{section}}"><Children><Contactdoos Id="c"/></Children></Leiding>
+          </Children></AutomatischeSchakelaar>
+          {{(diff ? "</Children></AutomatischeSchakelaar>" : "")}}
+          </Children></StartNode></RootNodes></Document>
+          """)));
 
     [Fact]
     public void FlagsBreakerTooLargeForCable()

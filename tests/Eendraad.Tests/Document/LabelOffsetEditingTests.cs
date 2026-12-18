@@ -1,17 +1,18 @@
-using Eendraad.Core;
-using Xunit;
+using Eendraad.Core.Rendering.Schema;
+
+namespace Eendraad.Tests.Document;
 
 public class LabelOffsetEditingTests
 {
     const string Xml = """
-        <Document><RootNodes><StartNode Id="s"><Children>
-        <AutomatischeSchakelaar Id="b" NaamKring="K" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
-          <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
-            <Contactdoos Id="own" Tekst="Zolder"/>
-            <Lichtpunt Id="withNote"><Satellites><Nota Id="note" Tekst="Keuken"/></Satellites></Lichtpunt>
-          </Children></Leiding></Children></AutomatischeSchakelaar>
-        </Children></StartNode></RootNodes></Document>
-        """;
+                       <Document><RootNodes><StartNode Id="s"><Children>
+                       <AutomatischeSchakelaar Id="b" NaamKring="K" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children>
+                         <Leiding Id="l" GeleiderType="VOB" AantalGeleiders="3" GeleiderDoorsnede="2,5"><Children>
+                           <Contactdoos Id="own" Tekst="Zolder"/>
+                           <Lichtpunt Id="withNote"><Satellites><Nota Id="note" Tekst="Keuken"/></Satellites></Lichtpunt>
+                         </Children></Leiding></Children></AutomatischeSchakelaar>
+                       </Children></StartNode></RootNodes></Document>
+                       """;
 
     static AreiCircuit Circuit(DraadDocument d) => AreiBuilder.Build(DiagramReader.Read(d)).Circuits.Single();
 

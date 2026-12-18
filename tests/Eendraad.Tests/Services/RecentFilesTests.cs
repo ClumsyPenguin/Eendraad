@@ -1,5 +1,4 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Services;
 
 public class RecentFilesTests
 {

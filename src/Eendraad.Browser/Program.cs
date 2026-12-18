@@ -1,12 +1,12 @@
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Browser;
-using Eendraad.App;
 using Eendraad.App.Session;
 using Eendraad.Core.Services;
-using Eendraad.Browser;
 
 [assembly: SupportedOSPlatform("browser")]
+
+namespace Eendraad.Browser;
 
 internal static partial class Program
 {

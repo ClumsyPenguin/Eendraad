@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Eendraad.Core.Rendering.Page;
+using Eendraad.Core.Rendering.Schema;
 using SkiaSharp;
 
 namespace Eendraad.App.Views.Tabs;
@@ -43,26 +45,56 @@ public partial class SchemaTab : UserControl, IZoomTab
 
     public SchemaTab() => InitializeComponent();
 
-    /// <summary>Outlines the selected component on the page (when it is on the page being shown).</summary>
+    readonly List<Border> _extraOutlines = [];
+
+    Border NewOutline() => new()
+    {
+        BorderBrush = _selection.BorderBrush, BorderThickness = _selection.BorderThickness, CornerRadius = _selection.CornerRadius,
+        Background = _selection.Background, IsVisible = false,
+    };
+
+    /// <summary>Outlines the selected component on the page (when it is on the page being shown), each of its parts: symbol, text, wire.</summary>
     public void ShowSelection()
     {
         var id = _session?.SelectedNodeId;
-        SKRect? rect = null;
+        var parts = new List<SKRect>();
         if (id != null)
         {
-            var item = _items.FirstOrDefault(i => i.NodeId == id);
-            if (item.NodeId != null) rect = item.Rect;
-            else if (_labels.FirstOrDefault(l => TargetOf(l) == id) is { } label) rect = label.Rect;     // a note that labels something
+            parts.AddRange(_items.Where(i => i.NodeId == id).Select(i => i.Rect));
+            if (parts.Count == 0 && _labels.FirstOrDefault(l => TargetOf(l) == id) is { } label) parts.Add(label.Rect);     // a note that labels something
         }
-        if (rect is not { } r) { _selection.IsVisible = false; return; }
         var z = Zoom;
-        _selection.Width = r.Width * z; _selection.Height = r.Height * z;
-        Canvas.SetLeft(_selection, r.Left * z); Canvas.SetTop(_selection, r.Top * z);
-        _selection.IsVisible = true;
+        var boxes = new List<Border> { _selection };
+        boxes.AddRange(_extraOutlines);
+        while (boxes.Count < parts.Count)
+        {
+            var more = NewOutline();
+            _extraOutlines.Add(more); boxes.Add(more);
+            SchemaOverlay.Children.Add(more);
+        }
+        for (var i = 0; i < boxes.Count; i++)
+        {
+            if (i >= parts.Count) { boxes[i].IsVisible = false; continue; }
+            var r = parts[i];
+            boxes[i].Width = r.Width * z; boxes[i].Height = r.Height * z;
+            Canvas.SetLeft(boxes[i], r.Left * z); Canvas.SetTop(boxes[i], r.Top * z);
+            boxes[i].IsVisible = true;
+        }
     }
 
     /// <summary>The selection outline, for tests.</summary>
-    public (bool Visible, Rect Bounds) SelectionOutline => (_selection.IsVisible, new Rect(Canvas.GetLeft(_selection), Canvas.GetTop(_selection), _selection.Width, _selection.Height));
+    public (bool Visible, Rect Bounds) SelectionOutline
+    {
+        get
+        {
+            var shown = _extraOutlines.Prepend(_selection).Where(b => b.IsVisible).Select(b => new Rect(Canvas.GetLeft(b), Canvas.GetTop(b), b.Width, b.Height)).ToList();
+            if (shown.Count == 0) return (false, default);
+            return (true, shown.Aggregate((a, c) => a.Union(c)));
+        }
+    }
+
+    /// <summary>How many separate outline boxes are showing (for tests).</summary>
+    public int OutlineParts => _extraOutlines.Prepend(_selection).Count(b => b.IsVisible);
 
     /// <summary>Labels of the page being shown, in page points (for tests and dragging).</summary>
     public IReadOnlyList<LabelBox> Labels => _labels;

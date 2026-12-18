@@ -1,15 +1,14 @@
-using Eendraad.Core;
-using Xunit;
+namespace Eendraad.Tests.Model;
 
 public class DiagramTests
 {
     const string Xml = """
-        <Document><RootNodes><StartNode Id="1"><Children>
-        <Leiding Id="2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="10"><Children>
-        <AutomatischeSchakelaar Id="3" NaamKring="K1" NominaleStroomsterkte="16"/>
-        <AutomatischeSchakelaar Id="4" NaamKring="K2" NominaleStroomsterkte="20"/>
-        </Children></Leiding></Children></StartNode></RootNodes></Document>
-        """;
+                       <Document><RootNodes><StartNode Id="1"><Children>
+                       <Leiding Id="2" GeleiderType="XVB" AantalGeleiders="3" GeleiderDoorsnede="10"><Children>
+                       <AutomatischeSchakelaar Id="3" NaamKring="K1" NominaleStroomsterkte="16"/>
+                       <AutomatischeSchakelaar Id="4" NaamKring="K2" NominaleStroomsterkte="20"/>
+                       </Children></Leiding></Children></StartNode></RootNodes></Document>
+                       """;
 
     [Fact]
     public void ReadsTreeAndLabels()

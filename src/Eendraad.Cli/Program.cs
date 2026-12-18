@@ -1,18 +1,24 @@
 using Eendraad.Core;
+using Eendraad.Core.Rendering.Plan;
+using Eendraad.Core.Rendering.Symbols;
 
-if (args.Length == 3 && args[0] == "svg")
+switch (args)
 {
-    var d = DraadDocument.Load(args[1]);
-    File.WriteAllText(args[2], SvgExport.Render(DiagramLayout.Layout(DiagramReader.Read(d))));
-    return 0;
+    case ["svg", _, _]:
+    {
+        var d = DraadDocument.Load(args[1]);
+        File.WriteAllText(args[2], SvgExport.Render(DiagramLayout.Layout(DiagramReader.Read(d))));
+        return 0;
+    }
+    case ["plan", _, _, _]:
+    {
+        var d = DraadDocument.Load(args[1]);
+        var plan = FloorPlanReader.Read(d);
+        File.WriteAllText(args[3], FloorPlanSvg.Render(plan, int.Parse(args[2])));
+        return 0;
+    }
 }
-if (args.Length == 4 && args[0] == "plan")
-{
-    var d = DraadDocument.Load(args[1]);
-    var plan = FloorPlanReader.Read(d);
-    File.WriteAllText(args[3], FloorPlanSvg.Render(plan, int.Parse(args[2])));
-    return 0;
-}
+
 if (args.Length is 3 or 4 && args[0] is "xlsx" or "pdf")
 {
     var d = DraadDocument.Load(args[1]);
@@ -22,82 +28,86 @@ if (args.Length is 3 or 4 && args[0] is "xlsx" or "pdf")
     else PdfExport.Write(args[2], roots, Path.GetFileNameWithoutExtension(args[1]), info, FloorPlanReader.Read(d), includePartsList: args.Contains("--parts"));
     return 0;
 }
-if (args.Length == 2 && args[0] == "furniture")
+switch (args)
 {
-    File.WriteAllBytes(args[1], FurnitureLibrary.RenderSheetPng());
-    Console.WriteLine($"{FurnitureLibrary.All.Count} items -> {args[1]}");
-    return 0;
-}
-if (args.Length == 2 && args[0] == "gallery")
-{
-    File.WriteAllBytes(args[1], SymbolGallery.RenderPng());
-    Console.WriteLine($"{SymbolGallery.Count} symbols -> {args[1]}");
-    return 0;
-}
-if (args.Length == 2 && args[0] == "symbols")
-{
-    var kinds = SymbolLibrary.Known;
-    var sb = new System.Text.StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"900\" height=\"" + ((kinds.Count / 8 + 1) * 90) + "\" font-size=\"9\" font-family=\"sans-serif\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
-    for (var i = 0; i < kinds.Count; i++)
+    case ["furniture", _]:
+        File.WriteAllBytes(args[1], FurnitureLibrary.RenderSheetPng());
+        Console.WriteLine($"{FurnitureLibrary.All.Count} items -> {args[1]}");
+        return 0;
+    case ["gallery", _]:
+        File.WriteAllBytes(args[1], SymbolGallery.RenderPng());
+        Console.WriteLine($"{SymbolGallery.Count} symbols -> {args[1]}");
+        return 0;
+    case ["symbols", _]:
     {
-        int cx = i % 8 * 110 + 20, cy = i / 8 * 90 + 10;
-        sb.Append($"<g transform=\"translate({cx},{cy}) scale(2)\" fill=\"none\" stroke=\"#223\" stroke-width=\"1.3\">{string.Join("", SymbolLibrary.Get(kinds[i]).Select(d => $"<path d=\"{d}\"/>"))}</g><text x=\"{cx - 8}\" y=\"{cy + 64}\">{kinds[i]}</text>");
+        var kinds = SymbolLibrary.Known;
+        var sb = new System.Text.StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"900\" height=\"" + ((kinds.Count / 8 + 1) * 90) + "\" font-size=\"9\" font-family=\"sans-serif\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
+        for (var i = 0; i < kinds.Count; i++)
+        {
+            int cx = i % 8 * 110 + 20, cy = i / 8 * 90 + 10;
+            sb.Append($"<g transform=\"translate({cx},{cy}) scale(2)\" fill=\"none\" stroke=\"#223\" stroke-width=\"1.3\">{string.Join("", SymbolLibrary.Get(kinds[i]).Select(d => $"<path d=\"{d}\"/>"))}</g><text x=\"{cx - 8}\" y=\"{cy + 64}\">{kinds[i]}</text>");
+        }
+        File.WriteAllText(args[1], sb + "</svg>");
+        return 0;
     }
-    File.WriteAllText(args[1], sb + "</svg>");
-    return 0;
-}
-if (args.Length == 2 && args[0] == "verify")
-{
-    // Load + save without edits, then compare the XML trees ignoring insignificant whitespace.
-    var original = System.Xml.Linq.XDocument.Load(args[1]);
-    var tmp = Path.GetTempFileName();
-    DraadDocument.Load(args[1]).Save(tmp);
-    var saved = System.Xml.Linq.XDocument.Load(tmp);
-    File.Delete(tmp);
-    var same = System.Xml.Linq.XNode.DeepEquals(original.Root, saved.Root);
-    Console.WriteLine(same ? "OK: round-trip identical" : "DIFFERENT after round-trip");
-    return same ? 0 : 2;
-}
-if (args.Length == 2 && args[0] == "checks")
-{
-    var d = DraadDocument.Load(args[1]);
-    var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(d), DocumentInfo.Read(d).Poles), DocumentInfo.Read(d), FloorPlanReader.Read(d));
-    foreach (var f in findings) Console.WriteLine($"{f.Severity,-7} {f.Where}: {f.Message}");
-    Console.WriteLine($"{findings.Count} finding(s)");
-    return 0;
-}
-if (args.Length == 2 && args[0] == "icon")
-{
-    using var bmp = new SkiaSharp.SKBitmap(256, 256);
-    using var c = new SkiaSharp.SKCanvas(bmp);
-    c.Clear(SkiaSharp.SKColors.Transparent);
-    using var bg = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColor.Parse("#1f3a68"), IsAntialias = true };
-    c.DrawRoundRect(new SkiaSharp.SKRect(8, 8, 248, 248), 44, 44, bg);
-    using var line = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.White, IsAntialias = true, Style = SkiaSharp.SKPaintStyle.Stroke, StrokeWidth = 12, StrokeCap = SkiaSharp.SKStrokeCap.Round };
-    using var fill = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.White, IsAntialias = true };
-    c.DrawLine(44, 176, 212, 176, line);                       // busbar
-    foreach (var (x, top) in new[] { (84f, 70f), (128f, 52f), (172f, 88f) })
+    case ["verify", _]:
     {
-        c.DrawLine(x, 176, x, top, line);                       // circuit
-        c.DrawCircle(x, top, 12, fill);                         // point
+        // Load + save without edits, then compare the XML trees ignoring insignificant whitespace.
+        var original = System.Xml.Linq.XDocument.Load(args[1]);
+        var tmp = Path.GetTempFileName();
+        DraadDocument.Load(args[1]).Save(tmp);
+        var saved = System.Xml.Linq.XDocument.Load(tmp);
+        File.Delete(tmp);
+        var same = System.Xml.Linq.XNode.DeepEquals(original.Root, saved.Root);
+        Console.WriteLine(same ? "OK: round-trip identical" : "DIFFERENT after round-trip");
+        return same ? 0 : 2;
     }
-    using var img = SkiaSharp.SKImage.FromBitmap(bmp);
-    File.WriteAllBytes(args[1], img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray());
-    return 0;
+    case ["checks", _]:
+    {
+        var d = DraadDocument.Load(args[1]);
+        var findings = AreiChecks.Run(AreiBuilder.Build(DiagramReader.Read(d), DocumentInfo.Read(d).Poles), DocumentInfo.Read(d), FloorPlanReader.Read(d));
+        foreach (var f in findings) Console.WriteLine($"{f.Severity,-7} {f.Where}: {f.Message}");
+        Console.WriteLine($"{findings.Count} finding(s)");
+        return 0;
+    }
+    case ["icon", _]:
+    {
+        using var bmp = new SkiaSharp.SKBitmap(256, 256);
+        using var c = new SkiaSharp.SKCanvas(bmp);
+        c.Clear(SkiaSharp.SKColors.Transparent);
+        using var bg = new SkiaSharp.SKPaint();
+        bg.Color = SkiaSharp.SKColor.Parse("#1f3a68");
+        bg.IsAntialias = true;
+        c.DrawRoundRect(new SkiaSharp.SKRect(8, 8, 248, 248), 44, 44, bg);
+        using var line = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.White, IsAntialias = true, Style = SkiaSharp.SKPaintStyle.Stroke, StrokeWidth = 12, StrokeCap = SkiaSharp.SKStrokeCap.Round };
+        using var fill = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.White, IsAntialias = true };
+        c.DrawLine(44, 176, 212, 176, line);                       // busbar
+        foreach (var (x, top) in new[] { (84f, 70f), (128f, 52f), (172f, 88f) })
+        {
+            c.DrawLine(x, 176, x, top, line);                       // circuit
+            c.DrawCircle(x, top, 12, fill);                         // point
+        }
+        using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+        File.WriteAllBytes(args[1], img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray());
+        return 0;
+    }
 }
-if (args.Length == 1 && args[0] is "version" or "--version")
+
+switch (args)
 {
-    Console.WriteLine("eendraad " + (typeof(DraadDocument).Assembly.GetName().Version?.ToString(3) ?? "?"));
-    return 0;
+    case ["version" or "--version"]:
+        Console.WriteLine("eendraad " + (typeof(DraadDocument).Assembly.GetName().Version?.ToString(3) ?? "?"));
+        return 0;
+    case ["pages", _]:
+    {
+        var d = DraadDocument.Load(args[1]);
+        var pages = PdfExport.BuildPages(DiagramReader.Read(d), DocumentInfo.Read(d), FloorPlanReader.Read(d));
+        for (var i = 0; i < pages.Count; i++) Console.WriteLine($"{i + 1,2}. {pages[i].Type}");
+        return 0;
+    }
 }
-if (args.Length == 2 && args[0] == "pages")
-{
-    var d = DraadDocument.Load(args[1]);
-    var pages = PdfExport.BuildPages(DiagramReader.Read(d), DocumentInfo.Read(d), FloorPlanReader.Read(d));
-    for (var i = 0; i < pages.Count; i++) Console.WriteLine($"{i + 1,2}. {pages[i].Type}");
-    return 0;
-}
-if (args.Length != 2 || args[0] != "info")
+
+if (args is not ["info", _])
 {
     Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | pages <file.draad> | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg>");
     return 1;
@@ -108,5 +118,7 @@ Console.WriteLine($"Format version: {doc.Version ?? "?"}");
 Console.WriteLine($"Floor plan pages: {doc.FloorPlanPageCount}");
 Console.WriteLine("Diagram nodes:");
 foreach (var (name, count) in doc.DiagramNodeCounts().OrderByDescending(p => p.Value))
+{
     Console.WriteLine($"  {name,-24} {count}");
+}
 return 0;

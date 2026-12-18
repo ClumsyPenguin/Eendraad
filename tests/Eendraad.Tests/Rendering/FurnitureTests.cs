@@ -1,4 +1,7 @@
-using Xunit;
+using Eendraad.Core.Rendering.Plan;
+using Eendraad.Core.Rendering.Symbols;
+
+namespace Eendraad.Tests.Rendering;
 
 public class FurnitureTests
 {

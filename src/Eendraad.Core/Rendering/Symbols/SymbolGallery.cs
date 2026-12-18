@@ -1,6 +1,7 @@
+using Eendraad.Core.Rendering.Page;
 using SkiaSharp;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Symbols;
 
 /// <summary>One ready-made symbol: a node kind with the attributes that give this variant.</summary>
 public sealed record SymbolVariant(string Title, string Kind, IReadOnlyDictionary<string, string> Attributes);

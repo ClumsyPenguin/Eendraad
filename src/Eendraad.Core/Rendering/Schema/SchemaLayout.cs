@@ -1,11 +1,7 @@
-using SkiaSharp;
-using static Eendraad.Core.Rendering.PageGeometry;
-using static Eendraad.Core.Rendering.DrawHelpers;
-using static Eendraad.Core.Rendering.ItemSymbols;
-using static Eendraad.Core.Rendering.SchemaLayout;
-using static Eendraad.Core.Rendering.LabelPlacement;
+using static Eendraad.Core.Rendering.Page.PageGeometry;
+using static Eendraad.Core.Rendering.Symbols.ItemSymbols;
 
-namespace Eendraad.Core.Rendering;
+namespace Eendraad.Core.Rendering.Schema;
 
 /// <summary>A board (or a slice of one) placed on a page, with its left edge at X.</summary>
 public sealed record SchemaBlock(AreiBoard Board, List<AreiCircuit> Circuits, bool First, bool DrawMeter, float X);
