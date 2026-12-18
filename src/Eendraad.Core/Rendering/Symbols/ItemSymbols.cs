@@ -17,7 +17,7 @@ internal static class ItemSymbols
     internal static bool KnownAppliance(DiagramNode n)
     {
         var t = n.Attributes.TryGetValue("Type", out var v) ? v : "";
-        return t is "Kookfornuis" or "ElektrischeOven" or "Koelkast" or "Vaatwasmachine" or "LaadpuntAuto"
+        return t is "Kookfornuis" or "ElektrischeOven" or "Koelkast" or "Vaatwasmachine" or "LaadpuntAuto" or "Diepvriezer" or "Wasmachine" or "Droogkast"
             || t.Contains("golf", StringComparison.OrdinalIgnoreCase) || t.Contains("Combi", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -44,6 +44,15 @@ internal static class ItemSymbols
                     c.DrawLine(ccx, y - tickFrom, ccx, y - tickTo, s);
                     c.DrawLine(ccx, y + tickFrom, ccx, y + tickTo, s);
                 }
+                var sx = x + 3 + r;      // centre of the first socket
+                if (A("HalfWaterdicht") == "Ja") c.DrawText("h", sx + 1, y - 8.5f, cx.Font(6.5f, true), f);
+                if (A("IngebouwdeSchakelaar") is "Enkelpolig" or "Dubbelpolig" or "Driepolig" or "Vierpolig")
+                {
+                    // a switch built into the socket: a blade with a flag on the wire side, two-pole gets a second flag
+                    c.DrawLine(x + 3, y - 1, x + 9, y - 11, s); c.DrawLine(x + 9, y - 11, x + 13, y - 10, s);
+                    if (A("IngebouwdeSchakelaar") != "Enkelpolig") c.DrawLine(x + 7.8f, y - 9, x + 11.6f, y - 7.8f, s);
+                }
+                if (A("IngebouwdeTransformator") == "Ja") { c.DrawCircle(sx - 1.5f, y + 10, 2.6f, s); c.DrawCircle(sx + 1.5f, y + 10, 2.6f, s); }
                 return x + 3 + (count - 1) * pitch + r + 6;
             }
             case "Schakelaar":
@@ -89,6 +98,13 @@ internal static class ItemSymbols
                 if (A("Trekschakelaar") == "Ja") c.DrawLine(x + 16, y - 11, x + 14, y - 14.5f, s);
                 if (A("HalfWaterdicht") == "Ja") c.DrawText("h", x + 5, y - 9, cx.Font(6.5f), f);
                 if (A("Verklikkerlamp") == "Ja") c.DrawCircle(x + 4.5f, y - 6f, 1.6f, s);
+                if (A("VertraagdeOpening") == "Ja") c.DrawText("t", x + 18, y - 9, cx.Font(6.5f, true), f);
+                if (A("Signalisatielamp") == "Ja")
+                {
+                    // the lamp lights when the device switched on is running: a crossed circle, tied to the switch
+                    c.DrawLine(x + 3, y, x + 3, y + 8, s); c.DrawCircle(x + 3, y + 11, 3f, white); c.DrawCircle(x + 3, y + 11, 3f, s);
+                    c.DrawLine(x + 1, y + 9, x + 5, y + 13, s); c.DrawLine(x + 5, y + 9, x + 1, y + 13, s);
+                }
                 if (!plan) c.DrawLine(x + 11.1f, y, x + 24, y, s);
                 return x + 24;
             }
@@ -127,12 +143,17 @@ internal static class ItemSymbols
                     return cx0 + 10;
                 }
                 // Plain light point: a cross, with a bar underneath when it is a wall light.
+                var emergency = A("NoodverlivhtingType");
                 c.DrawLine(cx0 - 5.5f, y - 5.5f, cx0 + 5.5f, y + 5.5f, s);
                 c.DrawLine(cx0 - 5.5f, y + 5.5f, cx0 + 5.5f, y - 5.5f, s);
                 if (!plan) c.DrawLine(x + 8, y, cx0 - 5.5f, y, s);
                 if (wall) c.DrawLine(cx0 - 6.5f, y + 9, cx0 + 6.5f, y + 9, s);
+                if (emergency is "Centraal" or "Decentraal") c.DrawCircle(cx0, y, 1.9f, f);     // filled dot: safety light
+                if (emergency == "Decentraal") c.DrawRect(new SKRect(cx0 - 8, y - 8, cx0 + 8, y + 8), s);   // framed: stand-alone unit
+                if (A("IngebouwdeSchakelaar") == "Ja") { c.DrawLine(cx0 + 5.5f, y - 5.5f, cx0 + 9, y - 8.5f, s); c.DrawLine(cx0 + 9, y - 8.5f, cx0 + 11.5f, y - 7.5f, s); }
+                if (A("HalfWaterdicht") == "Ja") c.DrawText("h", cx0 + 6, y + 9, cx.Font(6.5f, true), f);
                 if (amount > 1 && !plan) c.DrawText($"x{amount}", cx0 - 4, y - 9, cx.Font(6.5f), f);
-                return cx0 + 8;
+                return cx0 + (emergency == "Decentraal" ? 11 : 8);
             }
             case "Motor":
                 if (!plan) c.DrawLine(x, y, x + 8, y, s);
@@ -158,6 +179,12 @@ internal static class ItemSymbols
                     c.DrawLine(r.Right, r.Top + 1, r.Right + 3, r.Top + 1, s);
                 }
                 else if (type == "Koelkast") c.DrawText("*", r.MidX - 3, r.MidY + 4, cx.Font(11, true), f);
+                else if (type == "Diepvriezer") c.DrawText("***", r.MidX - 8, r.MidY + 4.5f, cx.Font(11, true), f);
+                else if (type == "Wasmachine") { c.DrawCircle(r.MidX, r.MidY, 7, s); c.DrawCircle(r.MidX, r.MidY, 2.6f, f); }
+                else if (type == "Droogkast")
+                {
+                    c.DrawCircle(r.MidX - 3.5f, r.MidY - 4, 2.6f, s); c.DrawCircle(r.MidX + 3.5f, r.MidY - 4, 2.6f, s); c.DrawCircle(r.MidX, r.MidY + 5, 2.2f, f);
+                }
                 else if (type.Contains("golf", StringComparison.OrdinalIgnoreCase) || type.Contains("Combi", StringComparison.OrdinalIgnoreCase))
                     foreach (var dy in new[] { -6f, 0f, 6f })
                     {

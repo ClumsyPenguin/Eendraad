@@ -36,13 +36,13 @@ How symbols are drawn: `src/Eendraad.Core/Rendering/Symbols/ItemSymbols.cs` (`Dr
 - [~] 2. **Differential** ring and dashed link: DONE. Still open: breaker tripping letters (M, O), **fuse** (rectangle, e.g. "gG 16A").
 - [x] 3. **Boxes:** done: junction box (`Aftakkast`), connection box (`Aansluitklem`). Not done: plain circle box, third connection variant.
 - [x] 4. **Push buttons and sounders:** done (`Drukknop` Verklikkerlamp/Afgeschermd, `Geluidsbron` Type Bel/Zoemer/Hoorn/Sirene).
-- [ ] 5. **Switch types:** delayed opening ("t"), time switch, clock switch, impulse switch, thermostat, key/round-control, motion sensor,
+- [~] 5. **Switch types:** DONE: delayed opening, signal lamp. OPEN (need new kinds/drawing):  delayed opening ("t"), time switch, clock switch, impulse switch, thermostat, key/round-control, motion sensor,
   switch in a distribution board; indicator-lamp switch as the AREI draws it (circle with a cross at the base).
-- [ ] 6. **Sockets:** with two-pole switch, with interlocked switch, with isolating transformer (shaver), data socket, socket in a board;
+- [~] 6. **Sockets:** DONE: h mark, built-in switch, shaver transformer. OPEN:  with two-pole switch, with interlocked switch, with isolating transformer (shaver), data socket, socket in a board;
   the half-waterproof "h" mark (a known gap: it is not drawn on sockets).
-- [ ] 7. **Lighting:** fitting with built-in switch, emergency lighting (connected / self-contained), ballast, three-tube fluorescent,
+- [~] 7. **Lighting:** DONE: built-in switch, emergency lighting (central/stand-alone), h. OPEN:  fitting with built-in switch, emergency lighting (connected / self-contained), ballast, three-tube fluorescent,
   projector variants (narrow / wide beam).
-- [~] 8. **Heating and appliances:** DONE: heater, storage heater, storage + fan, boiler, storage boiler. OPEN: freezer (three snowflakes),
+- [~] 8. **Heating and appliances:** DONE: heaters, boilers, freezer, washing machine, dryer. OPEN: freezer snowflakes as the AREI draws them,
   washing machine and dryer as drawn in the AREI, oven top line, door lock, clocks.
 - [ ] 9. **Sources and domotics:** transformer, DC-to-DC converter, and the AREI domotics control box (top row: local button, wireless,
   programmed, detection; bottom: base symbol). Ours shows AC/DC corners, which is Trikker's meaning.
