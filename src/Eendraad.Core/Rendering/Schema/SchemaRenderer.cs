@@ -131,6 +131,48 @@ public static class SchemaRenderer
         Hit(board.Meter, r);
     }
 
+    /// <summary>
+    /// AREI cable markings on the circuit wire: slashes for the number of conductors (one per conductor up to three,
+    /// otherwise one slash and the number) and a sign for the way the cable is laid (in a wall, on a wall, in a conduit,
+    /// underground, overhead).
+    /// </summary>
+    internal static void CableMarks(SKCanvas c, Ctx cx, DiagramNode cable, float x)
+    {
+        using var s = Ctx.Stroke(0.9f); using var f = Ctx.Fill();
+        cable.Attributes.TryGetValue("AantalGeleiders", out var count);
+        if (int.TryParse(count, out var n) && n > 0)
+        {
+            var slashes = n <= 3 ? n : 1;
+            for (var i = 0; i < slashes; i++)
+            {
+                var y = BusY - 54 - i * 3.5f;
+                c.DrawLine(x - 3.5f, y + 3, x + 3.5f, y - 3, s);
+            }
+            if (n > 3) { using var small = cx.Font(6, true); c.DrawText(n.ToString(), x - 4 - small.MeasureText(n.ToString()), BusY - 57, small, f); }
+        }
+        cable.Attributes.TryGetValue("Plaatsing", out var place);
+        cable.Attributes.TryGetValue("InBuis", out var conduit);
+        var my = BusY - 70f;
+        switch (place)
+        {
+            case "InWand": Comb(c, s, x, my, 1); break;      // comb on the wire: laid in a wall
+            case "OpWand": Comb(c, s, x, my, -1); break;     // comb on the other side: laid on a wall
+            case "Ondergronds":                              // three shortening lines: the earth
+                c.DrawLine(x - 4, my, x + 4, my, s); c.DrawLine(x - 2.7f, my + 2.5f, x + 2.7f, my + 2.5f, s); c.DrawLine(x - 1.3f, my + 5, x + 1.3f, my + 5, s);
+                break;
+            case "Luchtleiding": c.DrawCircle(x, my, 2.6f, s); break;   // a ring on the wire: overhead line
+        }
+        if (conduit == "Ja") c.DrawCircle(x - 6, my - 0.5f, 2.4f, s);   // a ring beside the wire: in a conduit
+    }
+
+    static void Comb(SKCanvas c, SKPaint s, float x, float y, int side)
+    {
+        // the wire is vertical; the comb stands to the left (laid in) or right (laid on) with two short teeth
+        var w = 4 * -side;
+        c.DrawLine(x, y - 4, x + w, y - 4, s); c.DrawLine(x + w, y - 4, x + w, y + 4, s); c.DrawLine(x + w, y + 4, x, y + 4, s);
+        c.DrawLine(x + w, y, x, y, s);
+    }
+
     internal static void DrawCircuit(SKCanvas c, Ctx cx, AreiCircuit circ, float x)
     {
         using var s = Ctx.Stroke(1.1f); using var f = Ctx.Fill();
@@ -152,6 +194,7 @@ public static class SchemaRenderer
         HitBreaker(circ, x, font);
         if (circ.CableText.Length > 0) Hit(circ.Cable, new SKRect(x + 3, BusY - 44 - font.MeasureText(circ.CableText) - 1, x + 12, BusY - 45));      // the text, set upwards at x + 10
         Hit(circ.Cable, new SKRect(x - 3, topY, x + 3, BusY - 46));
+        if (circ.Cable != null) CableMarks(c, cx, circ.Cable, x);
         if (circ.ShortCircuit.Length > 0)
         {
             using var box = Ctx.Stroke(0.8f);

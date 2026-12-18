@@ -31,7 +31,7 @@ How symbols are drawn: `src/Eendraad.Core/Rendering/Symbols/ItemSymbols.cs` (`Dr
 `SymbolGallery.cs` (variants with attributes), icons in `SymbolLibrary.cs`, property editors in `Model/PropertyCatalog.cs`, widths in
 `Rendering/Schema/SchemaLayout.cs` (`ItemWidth`), click areas in `SchemaRenderer.ItemHalfHeight`.
 
-- [ ] 1. **Cable markings** on the wire of a circuit: in a wall, on a wall, in a conduit, underground, overhead, conductor-count slashes
+- [x] 1. **Cable markings** (done: `SchemaRenderer.CableMarks`) on the wire of a circuit: in a wall, on a wall, in a conduit, underground, overhead, conductor-count slashes
   (3 slashes for 3, "n" for more), two cables. Attributes already exist (`Plaatsing`, `InBuis`, `AantalGeleiders`).
 - [ ] 2. **Differential** with its ring (toroid) and dashed link, breaker tripping letters (M, O), **fuse** (rectangle, e.g. "gG 16A").
 - [ ] 3. **Boxes:** plain circle box, junction/branch/connection boxes (three variants), distribution board rectangle.
