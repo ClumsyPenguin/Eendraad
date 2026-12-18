@@ -92,6 +92,13 @@ public static class SchemaRenderer
         c.DrawRect(bx - 5, y - 4, 22, 8, white);
         c.DrawLine(bx, y, bx + 13, y - 8.5f, s);
         c.DrawCircle(bx - 0.5f, y, 1.5f, f);
+        using (var dash = Ctx.Stroke(0.8f)) using (var eff = SKPathEffect.CreateDash([2.5f, 2f], 0))
+        {
+            dash.PathEffect = eff;
+            using var link = new SKPath(); link.MoveTo(bx + 6.5f, y - 4.2f); link.LineTo(bx + 6.5f, y - 12); link.LineTo(bx + 26, y - 12); link.LineTo(bx + 26, y - 5.5f);
+            c.DrawPath(link, dash);
+        }
+        c.DrawOval(new SKRect(bx + 22, y - 5.5f, bx + 30, y + 5.5f), s);
         c.DrawText(board.Feeder, left + 2, y + 14, font, f);
         c.DrawText(board.DifferentialLine1, bx - 8, y + 14, font, f);
         if (board.DifferentialLine2.Length > 0) c.DrawText(board.DifferentialLine2, bx + 4, y + 25, font, f);
@@ -112,9 +119,17 @@ public static class SchemaRenderer
         float top = BusY, bottom = BusY + 90;
         c.DrawLine(x, top, x, bottom, s);
         Breaker(c, s, x, top + 30);
-        VText(c, board.DifferentialLine1, x + 9, top + 78, font, f);
-        if (board.DifferentialLine2.Length > 0) VText(c, board.DifferentialLine2, x + 17, top + 78, font, f);
-        Hit(board.Differential, new SKRect(x - 12, top + 6, x + 26, top + 84));                                       // the differential, its symbol and ratings
+        // earth-leakage sensing: a ring round the wire, linked to the contact by a dashed line
+        using (var dash = Ctx.Stroke(0.8f)) using (var eff = SKPathEffect.CreateDash([2.5f, 2f], 0))
+        {
+            dash.PathEffect = eff;
+            using var link = new SKPath(); link.MoveTo(x - 2.8f, top + 30); link.LineTo(x - 11, top + 30); link.LineTo(x - 11, top + 50); link.LineTo(x - 5, top + 50);
+            c.DrawPath(link, dash);
+        }
+        c.DrawOval(new SKRect(x - 5.5f, top + 46.5f, x + 5.5f, top + 53.5f), s);
+        VText(c, board.DifferentialLine1, x + 12, top + 78, font, f);
+        if (board.DifferentialLine2.Length > 0) VText(c, board.DifferentialLine2, x + 20, top + 78, font, f);
+        Hit(board.Differential, new SKRect(x - 13, top + 6, x + 29, top + 84));                                       // the differential, its symbol and ratings
         // supply line: the full width on the page that shows the meter, a short stub elsewhere
         c.DrawLine(busLeft, bottom, meter ? Right : Math.Min(busLeft + 70, busRight), bottom, thick);
         c.DrawLine(x - 12, bottom, x - 12, bottom + 14, s);
@@ -156,13 +171,13 @@ public static class SchemaRenderer
         switch (place)
         {
             case "InWand": Comb(c, s, x, my, 1); break;      // comb on the wire: laid in a wall
-            case "OpWand": Comb(c, s, x, my, -1); break;     // comb on the other side: laid on a wall
+            case "OpWand": Comb(c, s, x, my, 1); c.DrawLine(x - 6, my - 6, x - 6, my + 6, s); break;   // comb with a line beside it: laid on a wall
             case "Ondergronds":                              // three shortening lines: the earth
                 c.DrawLine(x - 4, my, x + 4, my, s); c.DrawLine(x - 2.7f, my + 2.5f, x + 2.7f, my + 2.5f, s); c.DrawLine(x - 1.3f, my + 5, x + 1.3f, my + 5, s);
                 break;
             case "Luchtleiding": c.DrawCircle(x, my, 2.6f, s); break;   // a ring on the wire: overhead line
         }
-        if (conduit == "Ja") c.DrawCircle(x - 6, my - 0.5f, 2.4f, s);   // a ring beside the wire: in a conduit
+        if (conduit == "Ja") c.DrawCircle(x - 11, my - 0.5f, 2.4f, s);   // a ring beside the wire: in a conduit
     }
 
     static void Comb(SKCanvas c, SKPaint s, float x, float y, int side)
