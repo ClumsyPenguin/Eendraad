@@ -78,7 +78,7 @@ public static class PropertyCatalog
         ],
         ["Leiding"] =
         [
-            Suggest("GeleiderType", "Cable type", "VOB", "XVB"),
+            Suggest("GeleiderType", "Cable type", "VOB", "XVB", "EXVB", "XVB-F2", "EXVB-F2", "XVB Cca", "EXVB Cca", "EAXVB", "XGB", "H07V-U", "H07V-R", "H07V-K", "H07RN-F", "H05VV-F", "YMvK", "EXAS"),
             Suggest("AantalGeleiders", "Conductors", "2", "3", "4", "5"),
             Suggest("GeleiderDoorsnede", "Cross-section (mm²)", "1,5", "2,5", "4", "6", "10", "16", "25", "35"),
             Choice("Plaatsing", "Installation", "Ondergronds", "Luchtleiding", "InWand", "OpWand"),

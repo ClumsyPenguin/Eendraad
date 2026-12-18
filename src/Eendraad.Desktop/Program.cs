@@ -14,7 +14,7 @@ class Program
     public static void Main(string[] args)
     {
         // PDFs (an architect's plan) are read with PDFium on a desktop
-        Eendraad.Core.Rendering.Plan.PdfImport.Rasterizer = new Eendraad.Pdf.PdfiumRasterizer();
+        Eendraad.Core.Rendering.Plan.PdfImport.Rasterizer = new Pdf.PdfiumRasterizer();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
