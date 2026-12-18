@@ -96,7 +96,7 @@ public partial class SchemaTab : UserControl, IZoomTab
     {
         if (_session.Editor is not { } editor) return;
         _info = DocumentInfo.Read(editor.Document);
-        _pages = PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts());
+        _pages = Perf.Measure("    build pages", () => PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts()));
         var keep = SchemaPageBox.SelectedIndex;
         _building = true;
         SchemaPageBox.ItemsSource = _pages.Select((p, i) => $"{i + 1}. {p.Type}").ToList();
@@ -113,12 +113,12 @@ public partial class SchemaTab : UserControl, IZoomTab
         {
             var z = Zoom;
             // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
-            var png = PdfExport.RenderPng(_pages[i], i + 1, _pages.Count, _info, (float)Math.Clamp(z * 1.5, 1.5, 6));
-            SchemaImage.Source = new Bitmap(new MemoryStream(png));
+            var png = Perf.Measure("    render png", () => PdfExport.RenderPng(_pages[i], i + 1, _pages.Count, _info, (float)Math.Clamp(z * 1.5, 1.5, 6)));
+            SchemaImage.Source = Perf.Measure("    decode png", () => new Bitmap(new MemoryStream(png)));
             SchemaImage.Width = PageGeometry.W * z;
             SchemaImage.Height = PageGeometry.H * z;
-            _labels = PdfExport.LabelBoxes(_pages[i]);
-            _items = PdfExport.ItemBoxes(_pages[i]);
+            _labels = Perf.Measure("    label boxes", () => PdfExport.LabelBoxes(_pages[i]));
+            _items = Perf.Measure("    item boxes", () => PdfExport.ItemBoxes(_pages[i]));
             _ghost.IsVisible = false;
             ShowSelection();
             UpdateLabel();

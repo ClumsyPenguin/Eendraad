@@ -28,7 +28,7 @@ public static class PlanLabelLayout
         using var roomFont = Fonts.Create(Fonts.Regular, 13);
 
         // Everything below is measured in printed points, relative to the plan origin (millimetres x scale).
-        var occupied = new List<SKRect>();
+        var occupied = new RectGrid();
         SKPoint At(Pt p) => new((float)(p.X * s), (float)(p.Y * s));
 
         foreach (var n in page.Nodes)
@@ -56,16 +56,7 @@ public static class PlanLabelLayout
             }
         }
 
-        float Overlap(SKRect r)
-        {
-            float total = 0;
-            foreach (var o in occupied)
-            {
-                var i = SKRect.Intersect(o, r);
-                if (i.Width > 0 && i.Height > 0) total += i.Width * i.Height;
-            }
-            return total;
-        }
+        float Overlap(SKRect r) => occupied.OverlapArea(r);
 
         void Place(PlanNode n, PlanLabelKind kind, string text, (float dx, float dy, bool manual)? fixedAt)
         {
@@ -121,5 +112,57 @@ public static class PlanLabelLayout
         if (!isNote) return false;
         lines = (node != null && node.Attributes.TryGetValue("Tekst", out var t) ? t.Replace("\\n", "\n") : "").Split('\n');
         return true;
+    }
+}
+
+/// <summary>
+/// Rectangles in a coarse grid, so "how much of this rectangle is already taken" only looks at the rectangles nearby instead of all of them.
+/// A plan can have thousands of small wall pieces and hundreds of labels to place.
+/// </summary>
+sealed class RectGrid
+{
+    const float Cell = 40;
+    readonly List<SKRect> _rects = new();
+    readonly Dictionary<(int, int), List<int>> _cells = new();
+    int[] _stamp = new int[256];
+    int _query;
+
+    static IEnumerable<(int X, int Y)> CellsOf(SKRect r)
+    {
+        int x0 = (int)Math.Floor(r.Left / Cell), x1 = (int)Math.Floor(r.Right / Cell);
+        int y0 = (int)Math.Floor(r.Top / Cell), y1 = (int)Math.Floor(r.Bottom / Cell);
+        for (var x = x0; x <= x1; x++)
+            for (var y = y0; y <= y1; y++) yield return (x, y);
+    }
+
+    public void Add(SKRect r)
+    {
+        var id = _rects.Count;
+        _rects.Add(r);
+        foreach (var cell in CellsOf(r))
+        {
+            if (!_cells.TryGetValue(cell, out var list)) _cells[cell] = list = new List<int>();
+            list.Add(id);
+        }
+    }
+
+    /// <summary>Total area of the stored rectangles that overlaps <paramref name="r"/> (a rectangle is counted once).</summary>
+    public float OverlapArea(SKRect r)
+    {
+        if (_stamp.Length < _rects.Count) Array.Resize(ref _stamp, Math.Max(_rects.Count, _stamp.Length * 2));
+        var query = ++_query;
+        float total = 0;
+        foreach (var cell in CellsOf(r))
+        {
+            if (!_cells.TryGetValue(cell, out var list)) continue;
+            foreach (var id in list)
+            {
+                if (_stamp[id] == query) continue;
+                _stamp[id] = query;
+                var i = SKRect.Intersect(_rects[id], r);
+                if (i.Width > 0 && i.Height > 0) total += i.Width * i.Height;
+            }
+        }
+        return total;
     }
 }

@@ -300,6 +300,7 @@ public partial class MainView : UserControl
         var header = TabId(Tabs.SelectedItem as TabItem);
         SidePanel.IsVisible = header is "Schema" or "Diagram" or "Floor plan";
         SidePanel.SetTab(header);
+        if (_stale.Contains(header) && _session.Editor != null) RefreshTab(header);          // it changed while it was hidden
     }
 
     /// <summary>The language-independent name of a tab ("Floor plan", ...), whatever its header currently says.</summary>
@@ -327,16 +328,35 @@ public partial class MainView : UserControl
 
     // ------------------------------------------------------------------ refreshing
 
+    static readonly string[] LazyTabs = ["Schema", "Floor plan", "Checks", "Document"];
+    readonly HashSet<string> _stale = new();
+
+    void RefreshTab(string id)
+    {
+        _stale.Remove(id);
+        switch (id)
+        {
+            case "Schema": Perf.Measure("  schema tab", SchemaTabView.Refresh); break;
+            case "Floor plan": Perf.Measure("  plan tab", PlanTabView.Refresh); break;
+            case "Checks": Perf.Measure("  checks tab", () => ChecksTabView.Refresh(_session)); break;
+            case "Document": Perf.Measure("  document tab", DocumentTabView.Refresh); break;
+        }
+    }
+
     /// <summary>One place that redraws everything after the document changed, in a fixed order.</summary>
     void RefreshAll()
     {
         if (_session.Editor is not { } editor) return;
-        DiagramTabView.Refresh();
-        SidePanel.Refresh();
-        PlanTabView.Refresh();
-        DocumentTabView.Refresh();
-        SchemaTabView.Refresh();
-        ChecksTabView.Refresh(_session);
+        Perf.Measure("refresh all", () =>
+        {
+            // The diagram and the side panel are needed by everything else and are cheap. The tabs that cost something to draw
+            // (schema preview, floor plan, checks, document) are only brought up to date when they are shown.
+            Perf.Measure("  diagram tab", DiagramTabView.Refresh);
+            Perf.Measure("  side panel", SidePanel.Refresh);
+            var shown = TabId(Tabs.SelectedItem as TabItem);
+            foreach (var id in LazyTabs)
+                if (id == shown) RefreshTab(id); else _stale.Add(id);
+        });
 
         UndoButton.IsEnabled = editor.CanUndo;
         RedoButton.IsEnabled = editor.CanRedo;

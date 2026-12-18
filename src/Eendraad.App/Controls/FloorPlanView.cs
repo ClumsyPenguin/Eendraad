@@ -379,13 +379,26 @@ public sealed class FloorPlanView : Control
         if (_dragPos != d.Position) NodeMoved?.Invoke(d.NodeId, _dragPos.X, _dragPos.Y);
     }
 
-    public override void Render(DrawingContext ctx)
+    public override void Render(DrawingContext ctx) => Perf.Measure("plan render", () => RenderCore(ctx));
+
+    // brushes, pens and laid-out texts are made once, not on every redraw
+    static readonly Color AccentColor = Color.Parse("#e07000");
+    static readonly IBrush DarkBrush = new SolidColorBrush(Color.Parse("#222")).ToImmutable();
+    static readonly IBrush AccentBrush = new SolidColorBrush(AccentColor).ToImmutable();
+    static readonly IBrush AccentGlowBrush = new SolidColorBrush(Color.FromArgb(90, 224, 112, 0)).ToImmutable();
+    static readonly IBrush DrawingBrush = new SolidColorBrush(Color.Parse("#2060d0")).ToImmutable();
+    static readonly Pen SymbolPen = new(new SolidColorBrush(Color.Parse("#a00")).ToImmutable(), 2, lineCap: PenLineCap.Round);
+    static readonly Pen SelectedSymbolPen = new(AccentBrush, 4);
+    readonly TextCache _texts = new();
+
+    void RenderCore(DrawingContext ctx)
     {
         if (_plan == null || _page >= _plan.Pages.Count) return;
+        var family = Avalonia.Controls.Documents.TextElement.GetFontFamily(this);
         ctx.DrawRectangle(Brushes.White, null, new Rect(0, 0, _plan.Width * _scale, _plan.Height * _scale));
         using var _ = ctx.PushTransform(Matrix.CreateScale(_scale, _scale));
         var page = _plan.Pages[_page];
-        var dark = new SolidColorBrush(Color.Parse("#222"));
+        var dark = DarkBrush;
 
         foreach (var area in page.Elements.Where(a => a.Kind == PlanElementKind.Area))
         {
@@ -406,7 +419,7 @@ public sealed class FloorPlanView : Control
             ctx.DrawImage(bmp, rect);
             if (SelectedElement != null && ReferenceEquals(SelectedElement.Source, f.Source))
             {
-                var accent = new SolidColorBrush(Color.Parse("#e07000"));
+                var accent = AccentBrush;
                 ctx.DrawRectangle(null, new Pen(accent, 20), rect);
                 // handles: a constant on-screen size whatever the zoom
                 var hs = (_coarse ? 18 : 9) / _scale;
@@ -442,20 +455,19 @@ public sealed class FloorPlanView : Control
         }
 
         if (SelectedElement is { } se && se.Kind != PlanElementKind.Figure)
-            ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#e07000")), Math.Max(se.Thickness, 80) + 60, lineCap: PenLineCap.Round) { Brush = new SolidColorBrush(Color.FromArgb(90, 224, 112, 0)) },
+            ctx.DrawLine(new Pen(AccentGlowBrush, Math.Max(se.Thickness, 80) + 60, lineCap: PenLineCap.Round),
                 new Point(se.P1.X, se.P1.Y), new Point(se.P2.X, se.P2.Y));
         if (_drawStart is { } ds && _drawEnd is { } de)
-            ctx.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#2060d0")), Tool == PlanTool.Wall ? 200 : 140), new Point(ds.X, ds.Y), new Point(de.X, de.Y));
-        var red = new Pen(new SolidColorBrush(Color.Parse("#a00")), 2, lineCap: PenLineCap.Round);
-        var sel = new Pen(new SolidColorBrush(Color.Parse("#e07000")), 4);
+            ctx.DrawLine(new Pen(DrawingBrush, Tool == PlanTool.Wall ? 200 : 140), new Point(ds.X, ds.Y), new Point(de.X, de.Y));
+        var red = SymbolPen;
+        var sel = SelectedSymbolPen;
         foreach (var n in page.Nodes)
         {
             var pos = _drag?.NodeId == n.NodeId ? _dragPos : n.Position;
             if (n.Kind == "Nota" && !string.IsNullOrEmpty(n.Text))
             {
                 // A note on the plan is a room name: draw it as readable text, not as a symbol.
-                var ft = new FormattedText(n.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(Avalonia.Controls.Documents.TextElement.GetFontFamily(this)), 15 / _scale, n.NodeId == SelectedNodeId ? new SolidColorBrush(Color.Parse("#e07000")) : Brushes.Black);
+                var ft = _texts.Get(n.Text, family, FontWeight.Normal, 15 / _scale, n.NodeId == SelectedNodeId ? AccentColor : Colors.Black);
                 ctx.DrawText(ft, new Point(pos.X - ft.Width / 2, pos.Y - ft.Height / 2));
                 continue;
             }
@@ -467,13 +479,13 @@ public sealed class FloorPlanView : Control
         }
 
         // labels, in millimetre space: their size is the printed size, so they grow and shrink with the plan
-        var orange = new Pen(new SolidColorBrush(Color.Parse("#e07000")), 2 / _scale);
+        var orange = new Pen(AccentBrush, 2 / _scale);
         foreach (var l in _labels)
         {
             var shift = ReferenceEquals(l, _dragLabel) ? _labelDelta : default;
             double ox = l.Node.Position.X + l.DxMm + shift.X, oy = l.Node.Position.Y + l.DyMm + shift.Y;
             var size = (l.Kind == PlanLabelKind.Reference ? PlanLabelLayout.RefPt : PlanLabelLayout.TextPt) / _printScale;
-            var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Avalonia.Controls.Documents.TextElement.GetFontFamily(this)), size, Brushes.Black);
+            var ft = _texts.Get(l.Text, family, FontWeight.Normal, size, Colors.Black);
             if (l.Kind == PlanLabelKind.Reference) ctx.DrawText(ft, new Point(ox, oy - ft.Baseline));
             else
             {

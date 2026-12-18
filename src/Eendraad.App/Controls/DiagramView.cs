@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Eendraad.Core;
 
 namespace Eendraad.App.Controls;
@@ -19,6 +20,36 @@ public sealed class DiagramView : Control
     static readonly Pen BoxPen = new(new SolidColorBrush(Color.Parse("#335")), 1);
     static readonly Pen SymPen = new(new SolidColorBrush(Color.Parse("#223")), 1.3);
     static readonly IBrush Fill = new SolidColorBrush(Color.Parse("#f4f6fa"));
+    static readonly FontFamily Inter = new("Inter");
+    readonly TextCache _texts = new();
+
+    // Only what is on screen is drawn: with hundreds of nodes the rest would cost time for nothing. The scroll viewer around
+    // this control is watched so the picture is drawn again when it scrolls.
+    ScrollViewer? _scroll;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _scroll = this.FindAncestorOfType<ScrollViewer>();
+        if (_scroll != null) _scroll.ScrollChanged += OnScrolled;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_scroll != null) _scroll.ScrollChanged -= OnScrolled;
+        _scroll = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnScrolled(object? sender, ScrollChangedEventArgs e) => InvalidateVisual();
+
+    /// <summary>The part of the drawing (in diagram units) that can be seen, with some margin.</summary>
+    Rect VisibleArea()
+    {
+        if (_scroll == null || _scroll.Viewport.Width < 1) return new Rect(double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity);
+        var o = _scroll.Offset; var v = _scroll.Viewport;
+        return new Rect(o.X / _scale - 80, o.Y / _scale - 80, v.Width / _scale + 160, v.Height / _scale + 160);
+    }
 
     /// <summary>Centre of a node in this control's coordinates, or null if it is not laid out.</summary>
     public Point? PointOfNode(string id)
@@ -91,14 +122,18 @@ public sealed class DiagramView : Control
         e.Handled = true;
     }
 
-    public override void Render(DrawingContext ctx)
+    public override void Render(DrawingContext ctx) => Perf.Measure("diagram render", () => RenderCore(ctx));
+
+    void RenderCore(DrawingContext ctx)
     {
         using var _ = ctx.PushTransform(Matrix.CreateScale(_scale, _scale));
-        var face = new Typeface("Inter");
-        foreach (var n in _nodes.Where(n => n.Parent != null))
+        var visible = VisibleArea();
+        foreach (var n in _nodes)
         {
-            var p = n.Parent!;
+            if (n.Parent == null) continue;
+            var p = n.Parent;
             double x1 = 10 + p.X + p.W, y1 = 10 + p.Y + p.H / 2, x2 = 10 + n.X, y2 = 10 + n.Y + n.H / 2, mx = (x1 + x2) / 2;
+            if (!visible.Intersects(new Rect(Math.Min(x1, x2), Math.Min(y1, y2), Math.Abs(x2 - x1), Math.Abs(y2 - y1) + 1))) continue;
             var pen = n.IsSatellite ? DashPen : LinePen;
             ctx.DrawLine(pen, new Point(x1, y1), new Point(mx, y1));
             ctx.DrawLine(pen, new Point(mx, y1), new Point(mx, y2));
@@ -107,20 +142,17 @@ public sealed class DiagramView : Control
         foreach (var n in _nodes)
         {
             var rect = new Rect(10 + n.X, 10 + n.Y, n.W, n.H);
+            if (!visible.Intersects(rect)) continue;
             ctx.DrawRectangle(Fill, n.Node.Id == SelectedId && SelectedId != null ? SelPen : BoxPen, rect, 4, 4);
             using (ctx.PushTransform(Matrix.CreateTranslation(rect.X + 4, rect.Y + 6)))
                 foreach (var g in Geometries(n.Node.Kind)) ctx.DrawGeometry(null, SymPen, g);
-            Text(ctx, n.Node.DisplayName, face, FontWeight.Bold, rect.X + 32, rect.Y + 3);
-            if (n.Node.Label.Length > 0) Text(ctx, n.Node.Label, face, FontWeight.Normal, rect.X + 32, rect.Y + 18);
+            Text(ctx, n.Node.DisplayName, FontWeight.Bold, rect.X + 32, rect.Y + 3);
+            if (n.Node.Label.Length > 0) Text(ctx, n.Node.Label, FontWeight.Normal, rect.X + 32, rect.Y + 18);
         }
     }
 
-    static void Text(DrawingContext ctx, string s, Typeface f, FontWeight w, double x, double y)
-    {
-        var t = new FormattedText(s.Length > 18 ? s[..17] + "…" : s, System.Globalization.CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight, new Typeface(f.FontFamily, FontStyle.Normal, w), 10, Brushes.Black);
-        ctx.DrawText(t, new Point(x, y));
-    }
+    void Text(DrawingContext ctx, string s, FontWeight w, double x, double y) =>
+        ctx.DrawText(_texts.Get(s.Length > 18 ? s[..17] + "…" : s, Inter, w, 10, Colors.Black), new Point(x, y));
 
     static Geometry[] Geometries(string kind)
     {
