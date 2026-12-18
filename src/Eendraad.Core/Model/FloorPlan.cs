@@ -29,7 +29,7 @@ public enum PlanLabelKind { Reference, Text }
 /// <param name="RefOffset">Where the reference label was dragged to, relative to the node, in millimetres (null = automatic).</param>
 /// <param name="TextOffset">The same for the text label.</param>
 public sealed record PlanNode(string NodeId, Pt Position, double RotationRad, string Kind, XElement? Source = null, string? Text = null,
-    Pt? RefOffset = null, Pt? TextOffset = null);
+    Pt? RefOffset = null, Pt? TextOffset = null, IReadOnlyDictionary<string, string>? Attributes = null);
 
 public sealed record PlanPage(string Id, List<PlanElement> Elements, List<PlanNode> Nodes, XElement? Source = null);
 
@@ -49,6 +49,8 @@ public static class FloorPlanReader
     {
         var kinds = doc.DiagramNodes().Where(e => e.Attribute("Id") != null)
             .GroupBy(e => e.Attribute("Id")!.Value).ToDictionary(g => g.Key, g => g.First().Name.LocalName);
+        var attrs = doc.DiagramNodes().Where(e => e.Attribute("Id") != null)
+            .GroupBy(e => e.Attribute("Id")!.Value).ToDictionary(g => g.Key, g => (IReadOnlyDictionary<string, string>)g.First().Attributes().ToDictionary(a => a.Name.LocalName, a => a.Value));
         var texts = doc.DiagramNodes().Where(e => e.Attribute("Id") != null && e.Attribute("Tekst") != null)
             .GroupBy(e => e.Attribute("Id")!.Value).ToDictionary(g => g.Key, g => g.First().Attribute("Tekst")!.Value.Replace("\\n", "\n"));
         var g = doc.Root.Element("Grondplan");
@@ -83,7 +85,7 @@ public static class FloorPlanReader
                     var id = n.Element("NodeId")?.Value ?? "";
                     return new PlanNode(id, P(n.Element("Position")), D(n.Element("Rotation")?.Value),
                         kinds.TryGetValue(id, out var k) ? k : "Nota", n, texts.GetValueOrDefault(id),
-                        Offset(n, "LabelRefX", "LabelRefY"), Offset(n, "LabelTextX", "LabelTextY"));
+                        Offset(n, "LabelRefX", "LabelRefY"), Offset(n, "LabelTextX", "LabelTextY"), attrs.GetValueOrDefault(id));
                 }).ToList();
             pages.Add(new PlanPage(pg.Attribute("Id")?.Value ?? "", elements, nodes, pg));
         }

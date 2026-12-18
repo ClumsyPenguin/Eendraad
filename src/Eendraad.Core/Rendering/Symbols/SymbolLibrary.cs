@@ -85,10 +85,15 @@ public static class SymbolLibrary
     public static IReadOnlyList<string> Known => Symbols.Keys.Order().ToList();
 
     /// <summary>The symbol of a node, taking its type and options into account (a siren is not a bell, a heater may store heat).</summary>
-    public static IReadOnlyList<string> Get(DiagramNode n)
+    public static IReadOnlyList<string> Get(DiagramNode n) => Get(n.Kind, n.Attributes);
+
+    /// <summary>The symbol of a node on the floor plan, which carries the attributes of its schema node.</summary>
+    public static IReadOnlyList<string> Get(PlanNode n) => Get(n.Kind, n.Attributes);
+
+    static IReadOnlyList<string> Get(string kind, IReadOnlyDictionary<string, string>? attributes)
     {
-        string A(string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
-        var key = n.Kind switch
+        string A(string k) => attributes != null && attributes.TryGetValue(k, out var v) ? v : "";
+        var key = kind switch
         {
             "Geluidsbron" => "Geluidsbron:" + A("Type"),
             "Verwarmingstoestel" => A("Accumulatie") == "Ja" ? (A("Ventilator") == "Ja" ? "Verwarmingstoestel:AccumulatieVentilator" : "Verwarmingstoestel:Accumulatie")
@@ -98,7 +103,7 @@ public static class SymbolLibrary
             "Drukknop" => A("Verklikkerlamp") == "Ja" ? "Drukknop:Verklikkerlamp" : A("Afgeschermd") == "Ja" ? "Drukknop:Afgeschermd" : "",
             _ => "",
         };
-        return key.Length > 0 && Variants.TryGetValue(key, out var v) ? v : Get(n.Kind);
+        return key.Length > 0 && Variants.TryGetValue(key, out var v) ? v : Get(kind);
     }
 
     public static IReadOnlyList<string> Get(string kind) =>
