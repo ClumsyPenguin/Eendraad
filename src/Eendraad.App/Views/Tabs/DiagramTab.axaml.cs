@@ -29,6 +29,14 @@ public partial class DiagramTab : UserControl, IZoomTab
         UpdateLabel();
     }
 
+    /// <summary>Scrolls a node into view (with some room around it).</summary>
+    public void Reveal(string nodeId)
+    {
+        if (_placed.FirstOrDefault(p => p.Node.Id == nodeId) is not { } n) return;
+        var z = View.Zoom;
+        View.BringIntoView(new Avalonia.Rect((n.X + 10) * z - 80, (n.Y + 10) * z - 60, n.W * z + 160, n.H * z + 120));
+    }
+
     public void ZoomBy(double factor) { View.ZoomBy(factor); UpdateLabel(); }
     public void Fit() { View.Fit(ZoomSupport.ViewportOf(DiagramScroll)); UpdateLabel(); }
     void UpdateLabel() => DiagramZoomLabel.Text = $"{View.Zoom * 100:0}%";

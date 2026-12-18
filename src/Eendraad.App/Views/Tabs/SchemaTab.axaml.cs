@@ -32,7 +32,31 @@ public partial class SchemaTab : UserControl, IZoomTab
         IsVisible = false,
     };
 
+    readonly Border _selection = new()
+    {
+        BorderBrush = new SolidColorBrush(Color.Parse("#e07000")),
+        BorderThickness = new Thickness(2),
+        CornerRadius = new CornerRadius(3),
+        Background = new SolidColorBrush(Color.FromArgb(28, 224, 112, 0)),
+        IsVisible = false,
+    };
+
     public SchemaTab() => InitializeComponent();
+
+    /// <summary>Outlines the selected component on the page (when it is on the page being shown).</summary>
+    public void ShowSelection()
+    {
+        var id = _session?.SelectedNodeId;
+        var hit = id == null ? default : _items.FirstOrDefault(i => i.NodeId == id);
+        if (id == null || hit.NodeId == null) { _selection.IsVisible = false; return; }
+        var z = Zoom;
+        _selection.Width = hit.Rect.Width * z; _selection.Height = hit.Rect.Height * z;
+        Canvas.SetLeft(_selection, hit.Rect.Left * z); Canvas.SetTop(_selection, hit.Rect.Top * z);
+        _selection.IsVisible = true;
+    }
+
+    /// <summary>The selection outline, for tests.</summary>
+    public (bool Visible, Rect Bounds) SelectionOutline => (_selection.IsVisible, new Rect(Canvas.GetLeft(_selection), Canvas.GetTop(_selection), _selection.Width, _selection.Height));
 
     /// <summary>Labels of the page being shown, in page points (for tests and dragging).</summary>
     public IReadOnlyList<LabelBox> Labels => _labels;
@@ -51,6 +75,7 @@ public partial class SchemaTab : UserControl, IZoomTab
     public void Bind(DocumentSession session, Func<bool> includeParts)
     {
         _session = session; _includeParts = includeParts;
+        SchemaOverlay.Children.Add(_selection);
         SchemaOverlay.Children.Add(_ghost);
         SchemaPageBox.SelectionChanged += (_, _) => Render();
         SchemaZoomIn.Click += (_, _) => ZoomBy(ZoomSupport.Step);
@@ -95,6 +120,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             _labels = PdfExport.LabelBoxes(_pages[i]);
             _items = PdfExport.ItemBoxes(_pages[i]);
             _ghost.IsVisible = false;
+            ShowSelection();
             UpdateLabel();
         }
         catch (Exception ex) { _session.Say("Preview failed: " + ex.Message); }

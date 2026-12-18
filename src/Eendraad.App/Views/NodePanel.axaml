@@ -2,33 +2,49 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Eendraad.App.Views.NodePanel">
   <Border Width="350" Padding="10" BorderThickness="1,0,0,0" BorderBrush="Gray">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Spacing="8" Margin="0,0,8,0">
-      <TextBlock Name="SelTitle" FontWeight="Bold" Text="No selection"/>
-      <StackPanel Name="Props" Spacing="4"/>
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <ComboBox Name="KindBox" Width="150"/>
-        <Button Name="AddButton" IsEnabled="False">Add child</Button>
+    <DockPanel>
+      <!-- pinned: what is selected and the things you do to it -->
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBlock Name="SelTitle" FontWeight="Bold" FontSize="15" Text="No selection"/>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Name="CopyButton" IsEnabled="False">Copy</Button>
+          <Button Name="PasteButton" IsEnabled="False">Paste</Button>
+          <Button Name="DeleteButton" IsEnabled="False">Delete</Button>
+        </StackPanel>
       </StackPanel>
-      <Expander Header="Add a symbol" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-        <WrapPanel Name="SymbolPalette"/>
-      </Expander>
-      <Button Name="DeleteButton" IsEnabled="False">Delete node</Button>
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button Name="CopyButton" IsEnabled="False">Copy</Button>
-        <Button Name="PasteButton" IsEnabled="False">Paste into selected</Button>
-      </StackPanel>
-      <TextBlock Text="Favorites" FontWeight="Bold" Margin="0,12,0,0"/>
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <TextBox Name="FavName" Width="150" PlaceholderText="Name"/>
-        <Button Name="FavSaveButton" IsEnabled="False">Save selected</Button>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <ComboBox Name="FavBox" Width="150"/>
-        <Button Name="FavInsertButton" IsEnabled="False">Insert</Button>
-        <Button Name="FavDeleteButton" IsEnabled="False">Remove</Button>
-      </StackPanel>
-    </StackPanel>
-    </ScrollViewer>
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="8" Margin="0,0,8,0">
+          <StackPanel Name="Props" Spacing="4"/>
+
+          <!-- adding below the selected node: only on the schema and diagram tabs -->
+          <StackPanel Name="AddSection" Spacing="6">
+            <TextBlock Text="Add below the selected node" FontWeight="Bold"/>
+            <TextBlock Name="AddHint" Text="Select a node to add symbols below it." Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
+            <TextBox Name="SymbolSearch" PlaceholderText="Search symbols…"/>
+            <StackPanel Name="SymbolGroups" Spacing="2"/>
+            <Expander Name="OtherKindsExpander" Header="Other kinds" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ComboBox Name="KindBox" Width="170"/>
+                <Button Name="AddButton" IsEnabled="False">Add child</Button>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+
+          <Expander Name="FavoritesExpander" Header="Favorites" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBox Name="FavName" Width="150" PlaceholderText="Name"/>
+                <Button Name="FavSaveButton" IsEnabled="False">Save selected</Button>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ComboBox Name="FavBox" Width="150"/>
+                <Button Name="FavInsertButton" IsEnabled="False">Insert</Button>
+                <Button Name="FavDeleteButton" IsEnabled="False">Remove</Button>
+              </StackPanel>
+            </StackPanel>
+          </Expander>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
   </Border>
 </UserControl>

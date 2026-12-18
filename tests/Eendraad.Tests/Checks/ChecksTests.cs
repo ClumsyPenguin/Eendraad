@@ -37,4 +37,15 @@ public class ChecksTests
         Assert.Contains(f, x => x.Message.Contains("Client name"));
         Assert.Contains(f, x => x.Message.Contains("Installer name"));
     }
+
+    [Fact]
+    public void FindingsSayWhereToGo()
+    {
+        var f = AreiChecks.Run(Doc("20", "1,5"), null);
+        var tooBig = f.Single(x => x.Message.Contains("above the usual maximum"));
+        Assert.False(string.IsNullOrEmpty(tooBig.NodeId));                      // a circuit finding names the breaker to select
+
+        var info = AreiChecks.Run(Doc("16", "2,5"), DocumentInfo.Read(DraadDocument.CreateNew()));
+        Assert.All(info.Where(x => x.Where == "Document"), x => Assert.Equal("Document", x.Tab));   // document findings name the tab
+    }
 }

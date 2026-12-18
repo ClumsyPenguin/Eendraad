@@ -62,6 +62,7 @@ public class AppFlowTests
         var view = w.Find<DiagramView>("View");
         w.Click(view.PointIn(view.PointOfNode("l1")!.Value, w));
 
+        w.Find<Expander>("OtherKindsExpander").IsExpanded = true; Ui.Settle();
         var kind = w.Find<ComboBox>("KindBox");
         kind.SelectedItem = "Lichtpunt";
         w.Click(w.Find<Button>("AddButton"));
@@ -217,6 +218,7 @@ public class AppFlowTests
         var view = w.Find<DiagramView>("View");
 
         w.Click(view.PointIn(view.PointOfNode("b1")!.Value, w));
+        w.Find<Expander>("FavoritesExpander").IsExpanded = true; Ui.Settle();
         w.Click(w.Find<TextBox>("FavName"));
         w.KeyTextInput("Stopcontactkring");
         Ui.Settle();
@@ -298,6 +300,14 @@ public class AppFlowTests
         w.SelectTab("Diagram");
         SelectNode(w, "c1");
         File.Copy(w.Screenshot("doc-properties"), Path.Combine(target, "properties.png"), overwrite: true);
+        w.SelectTab("Schema");
+        {
+            var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+            var box = PdfExport.ItemBoxes(spec).First(i => i.NodeId == "c1");
+            var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
+            w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
+            File.Copy(w.Screenshot("doc-schema-selected"), Path.Combine(target, "schema-selected.png"), overwrite: true);
+        }
         w.SelectTab("Document");
         File.Copy(w.Screenshot("doc-document"), Path.Combine(target, "document.png"), overwrite: true);
         w.SelectTab("Floor plan");
@@ -618,7 +628,7 @@ public class AppFlowTests
     {
         var w = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
         var label = Assert.Single(w.SchemaLabels, l => l.NodeId == "c1");
-        var ghost = w.Find<Canvas>("SchemaOverlay").Children.OfType<Border>().Single();
+        var ghost = w.Find<Canvas>("SchemaOverlay").Children.OfType<Border>().Last();   // the selection outline comes first
         Assert.False(ghost.IsVisible);
 
         var at = PagePoint(w, label.Rect.MidX, label.Rect.MidY);
@@ -1021,5 +1031,90 @@ public class AppFlowTests
         Assert.True(cards.Count(c => Math.Abs(c.Bounds.Y - firstRowY) < 1) >= 2, "cards share a row");
         // street + number share a row inside an address card
         Assert.Contains(panel.Descendants<Grid>(), g => g.Children.Count == 2);
+    }
+
+    // ---- context-aware side panel, highlight and jump-to
+
+    [AvaloniaFact]
+    public void SidePanelOnlyShowsWhereThereIsSomethingToEdit()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        var panel = w.Find<NodePanel>("SidePanel");
+        foreach (var (tab, visible, adds) in new[] { ("Schema", true, true), ("Diagram", true, true), ("Floor plan", true, false), ("Checks", false, false), ("Document", false, false) })
+        {
+            w.SelectTab(tab);
+            Assert.Equal(visible, panel.IsVisible);
+            if (visible) Assert.Equal(adds, w.Find<StackPanel>("AddSection").IsVisible);
+        }
+    }
+
+    [AvaloniaFact]
+    public void SymbolListIsGroupedLabelledAndSearchable()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Diagram");
+        var socketRow = w.Find<Button>("Symbol_" + SymbolGallery.All.ToList().FindIndex(v => v.Title == "Socket x2"));
+        Assert.Contains("Socket x2", socketRow.Descendants<TextBlock>().Select(t => t.Text));   // a name next to the picture
+        Assert.Equal(5, w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Count());
+
+        var search = w.Find<TextBox>("SymbolSearch");
+        search.Text = "charger"; Ui.Settle();
+        var visibleRows = w.Find<StackPanel>("SymbolGroups").Descendants<Button>().Where(b => b.Name?.StartsWith("Symbol_") == true && b.IsVisible).ToList();
+        Assert.Single(visibleRows);
+        Assert.True(w.Find<Expander>("SymGroup_Appliances").IsExpanded && w.Find<Expander>("SymGroup_Appliances").IsVisible);
+        Assert.False(w.Find<Expander>("SymGroup_Sockets").IsVisible);                 // groups without a match disappear
+        search.Text = ""; Ui.Settle();
+        Assert.True(w.Find<Expander>("SymGroup_Sockets").IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void SchemaOutlinesTheSelectedComponent()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        var schema = w.Descendants<SchemaTab>().First();
+        Assert.False(schema.SelectionOutline.Visible);
+
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        var box = PdfExport.ItemBoxes(spec).First(i => i.NodeId == "c1");
+        var img = w.Find<Image>("SchemaImage");
+        var z = img.Width / PageGeometry.W;
+        w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
+
+        var outline = schema.SelectionOutline;
+        Assert.True(outline.Visible);
+        Assert.Equal(box.Rect.Left * z, outline.Bounds.Left, 1);
+        Assert.Equal(box.Rect.Width * z, outline.Bounds.Width, 1);
+
+        w.Editor.AddChild("b1", "Lichtpunt");                                      // selecting something not on this page hides it again
+        w.Click(w.Find<Button>("DeleteButton"));
+    }
+
+    [AvaloniaFact]
+    public void ClickingAFindingSelectsItsNodeAndShowsTheDiagram()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.Editor!.SetAttribute("b1", "NominaleStroomsterkte", "40");                // far too big for the 2,5 mm² cable
+        w.SelectTab("Checks");
+        var list = w.Find<ListBox>("ChecksList");
+        var index = list.Items.Cast<string>().ToList().FindIndex(t => t.Contains("above the usual maximum"));
+        Assert.True(index >= 0, "finding exists");
+        Assert.EndsWith("›", ((string)list.Items[index]!).TrimEnd());              // marked as clickable
+
+        list.SelectedIndex = index; Ui.Settle();
+
+        Assert.Equal("Diagram", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Header);
+        Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
+        Assert.Equal(-1, list.SelectedIndex);                                         // can be clicked again
+    }
+
+    [AvaloniaFact]
+    public void DocumentFindingsJumpToTheDocumentTab()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.Editor!.SetField("Klant/Naam", "");
+        w.SelectTab("Checks");
+        var list = w.Find<ListBox>("ChecksList");
+        list.SelectedIndex = list.Items.Cast<string>().ToList().FindIndex(t => t.Contains("Client name"));
+        Ui.Settle();
+        Assert.Equal("Document", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Header);
     }
 }

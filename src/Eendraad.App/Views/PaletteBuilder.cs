@@ -20,6 +20,21 @@ internal static class PaletteBuilder
         return button;
     }
 
+    /// <summary>A full-width row: picture on the left, name on the right.</summary>
+    public static Button LabelledButton(string name, string text, byte[] png, double imageWidth, double imageHeight, Action click)
+    {
+        var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(new Image { Source = new Bitmap(new MemoryStream(png)), Width = imageWidth, Height = imageHeight, Stretch = Avalonia.Media.Stretch.Uniform });
+        row.Children.Add(new TextBlock { Text = text, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        var button = new Button
+        {
+            Name = name, Content = row, Padding = new Avalonia.Thickness(4, 2),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+        };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
     /// <summary>Format of the text a palette button carries when dragged: "furn:&lt;id&gt;" or "node:&lt;id&gt;".</summary>
     public const string FurniturePrefix = "furn:", NodePrefix = "node:";
 

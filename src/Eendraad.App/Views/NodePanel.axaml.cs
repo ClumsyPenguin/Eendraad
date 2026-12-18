@@ -52,14 +52,57 @@ public partial class NodePanel : UserControl
         FavBox.SelectedItem = keep != null && names.Contains(keep) ? keep : null;
     }
 
+    static string CategoryOf(SymbolVariant v) => v.Kind switch
+    {
+        "Contactdoos" => "Sockets",
+        "Schakelaar" => "Switches",
+        "Lichtpunt" => "Lights",
+        "Toestel" or "Motor" => "Appliances",
+        _ => "Other",
+    };
+
+    readonly List<(Button Row, Expander Group, string Title)> _symbolRows = [];
+
     void BuildSymbolPalette()
     {
-        SymbolPalette.Children.Clear();
-        for (var i = 0; i < SymbolGallery.All.Count; i++)
+        SymbolGroups.Children.Clear(); _symbolRows.Clear();
+        foreach (var category in new[] { "Sockets", "Switches", "Lights", "Appliances", "Other" })
         {
-            var v = SymbolGallery.All[i];
-            SymbolPalette.Children.Add(PaletteBuilder.PictureButton("Symbol_" + i, v.Title, SymbolGallery.Thumbnail(v), 76, 40, () => AddSymbol(v)));
+            var rows = new StackPanel { Spacing = 2 };
+            var group = new Expander
+            {
+                Name = "SymGroup_" + category, Header = category, IsExpanded = category == "Sockets" || category == "Switches" || category == "Lights",
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Content = rows,
+            };
+            for (var i = 0; i < SymbolGallery.All.Count; i++)
+            {
+                var v = SymbolGallery.All[i];
+                if (CategoryOf(v) != category) continue;
+                var row = PaletteBuilder.LabelledButton("Symbol_" + i, v.Title, SymbolGallery.Thumbnail(v), 76, 40, () => AddSymbol(v));
+                rows.Children.Add(row);
+                _symbolRows.Add((row, group, v.Title));
+            }
+            SymbolGroups.Children.Add(group);
         }
+
+        // typing filters the list and opens the groups that still have matches
+        SymbolSearch.TextChanged += (_, _) =>
+        {
+            var q = (SymbolSearch.Text ?? "").Trim();
+            foreach (var (row, _, title) in _symbolRows) row.IsVisible = q.Length == 0 || title.Contains(q, StringComparison.OrdinalIgnoreCase);
+            foreach (var g in _symbolRows.Select(r => r.Group).Distinct())
+            {
+                var any = _symbolRows.Any(r => ReferenceEquals(r.Group, g) && r.Row.IsVisible);
+                g.IsVisible = any;
+                if (q.Length > 0 && any) g.IsExpanded = true;
+            }
+        };
+    }
+
+    /// <summary>Which tab is showing: adding symbols below a node only makes sense on the schema and diagram tabs (the plan has its own palette).</summary>
+    public void SetTab(string header)
+    {
+        AddSection.IsVisible = header is "Schema" or "Diagram";
     }
 
     void AddSymbol(SymbolVariant v)
@@ -92,7 +135,8 @@ public partial class NodePanel : UserControl
         var selected = _session.SelectedNodeId;
         var node = selected == null ? null : _diagram.Placed.FirstOrDefault(p => p.Node.Id == selected)?.Node;
         AddButton.IsEnabled = node != null;
-        SymbolPalette.IsEnabled = node != null;
+        SymbolGroups.IsEnabled = SymbolSearch.IsEnabled = node != null;
+        AddHint.IsVisible = node == null;
         CopyButton.IsEnabled = node != null && node.Kind != "StartNode";
         PasteButton.IsEnabled = node != null && _session.HasClipboard;
         FavSaveButton.IsEnabled = node != null && node.Kind != "StartNode" && !string.IsNullOrWhiteSpace(FavName.Text);

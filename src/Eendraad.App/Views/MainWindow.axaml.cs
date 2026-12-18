@@ -28,9 +28,12 @@ public partial class MainWindow : Window
         PlanTabView.Bind(_session);
         DocumentTabView.Bind(_session, _commits);
         SidePanel.Bind(_session, _commits, DiagramTabView, PlanTabView);
+        Tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, Tabs)) UpdateTabContext(); };
+        ChecksTabView.FindingActivated += JumpTo;
+        UpdateTabContext();
 
         _session.Changed += RefreshAll;
-        _session.SelectionChanged += () => { DiagramTabView.ShowSelection(); SidePanel.Refresh(); };
+        _session.SelectionChanged += () => { DiagramTabView.ShowSelection(); SchemaTabView.ShowSelection(); SidePanel.Refresh(); };
         _session.RecentChanged += RefreshRecent;
         _session.FavoritesChanged += SidePanel.RefreshFavorites;
         _session.Notice += message => Status.Text = message;
@@ -122,6 +125,36 @@ public partial class MainWindow : Window
         RecentBox.SelectedItem = null;
         _loadingRecent = false;
     }
+
+    // ------------------------------------------------------------------ tabs
+
+    /// <summary>The side panel only appears where there is something to edit: schema, diagram and floor plan.</summary>
+    void UpdateTabContext()
+    {
+        var header = (Tabs.SelectedItem as TabItem)?.Header as string ?? "";
+        SidePanel.IsVisible = header is "Schema" or "Diagram" or "Floor plan";
+        SidePanel.SetTab(header);
+    }
+
+    public void ShowTab(string header)
+    {
+        var item = Tabs.Items.OfType<TabItem>().FirstOrDefault(t => (t.Header as string) == header);
+        if (item != null) Tabs.SelectedItem = item;
+    }
+
+    /// <summary>A finding on the Checks tab was clicked: go to what it is about.</summary>
+    void JumpTo(Finding f)
+    {
+        if (f.NodeId != null && _diagramHas(f.NodeId))
+        {
+            _session.Select(f.NodeId);
+            ShowTab("Diagram");
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => DiagramTabView.Reveal(f.NodeId), Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+        else if (f.Tab != null) ShowTab(f.Tab);
+    }
+
+    bool _diagramHas(string id) => DiagramTabView.Placed.Any(p => p.Node.Id == id);
 
     // ------------------------------------------------------------------ refreshing
 
