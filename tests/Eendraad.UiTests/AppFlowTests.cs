@@ -1057,7 +1057,7 @@ public class AppFlowTests
         var socketRow = w.Find<Button>("Symbol_" + SymbolGallery.All.ToList().FindIndex(v => v.Title == "Socket x2"));
         Assert.Contains("Socket x2", socketRow.Descendants<TextBlock>().Select(t => t.Text));   // a name next to the picture
         Assert.Equal(7, w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Count());
-        Assert.Equal(["Sockets", "Switches", "Lights", "Buttons & signals", "Boxes", "Heating", "Appliances & equipment"], w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Select(e => (string)e.Header!));
+        Assert.Equal(["Sockets", "Switches", "Lights", "Buttons & signals", "Boxes", "Heating", "Appliances"], w.Find<StackPanel>("SymbolGroups").Children.OfType<Expander>().Select(e => (string)e.Header!));
 
         var search = w.Find<TextBox>("SymbolSearch");
         search.Text = "charger"; Ui.Settle();

@@ -26,7 +26,7 @@
       </StackPanel>
       <TextBlock Name="PlanHint" Opacity="0.7"/>
     </WrapPanel>
-    <Border DockPanel.Dock="Left" Width="226" BorderThickness="0,0,1,0" BorderBrush="Gray">
+    <Border DockPanel.Dock="Left" Width="262" BorderThickness="0,0,1,0" BorderBrush="Gray">
       <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Palette" Margin="6" Spacing="4"/></ScrollViewer>
     </Border>
     <ScrollViewer Name="PlanScroll" Background="#E9EAEE" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">

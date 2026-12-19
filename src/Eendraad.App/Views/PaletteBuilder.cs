@@ -14,13 +14,22 @@ internal static class PaletteBuilder
     };
 
     /// <summary>A button showing a picture with a tooltip, used for symbols and furniture.</summary>
-    public static Button PictureButton(string name, string tip, byte[] png, double width, double height, Action click)
+    public static Button PictureButton(string name, string tip, byte[] png, double width, double height, Action click, string? caption = null)
     {
+        Control content = Picture(png, width, height);
+        if (caption != null)
+        {
+            // the name under the picture, so a tile can be recognised without hovering
+            var stack = new StackPanel { Spacing = 1, Width = width };
+            stack.Children.Add(content);
+            stack.Children.Add(new TextBlock { Text = caption, FontSize = 9.5, Opacity = 0.8, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, TextAlignment = Avalonia.Media.TextAlignment.Center });
+            content = stack;
+        }
         var button = new Button
         {
             Name = name, Padding = new Avalonia.Thickness(2), Margin = new Avalonia.Thickness(0, 0, 4, 4),
-            Width = width + 6, Height = height + 6,
-            Content = Picture(png, width, height),
+            Width = width + 6, Height = height + 6 + (caption != null ? 14 : 0),
+            Content = content,
         };
         ToolTip.SetTip(button, tip);
         button.Click += (_, _) => click();
