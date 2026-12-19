@@ -1,0 +1,16 @@
+{
+  "name": "Eendraad",
+  "short_name": "Eendraad",
+  "description": "Open editor for Belgian single-line electrical schemas and floor plans.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12335f",
+  "theme_color": "#12335f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

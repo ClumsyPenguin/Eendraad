@@ -37,6 +37,8 @@ jobs:
           mkdir -p site/app
           cp -R docs/site/. site/
           cp -R out/wwwroot/. site/app/
+          # the offline cache of the app is named after this build
+          sed -i "s/__BUILD_ID__/${GITHUB_SHA::12}/" site/app/service-worker.js
           touch site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

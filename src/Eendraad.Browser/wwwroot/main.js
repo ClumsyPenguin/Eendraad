@@ -58,11 +58,26 @@ globalThis.eendraadPdfToPng = async (bytes, maxSide) => {
     } finally { await task.destroy(); }
 };
 
+// Offline support (installable app). Not while developing on localhost, where a cache only gets in the way; ?sw=1 turns it on there for testing.
+{
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    if ('serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw')))
+        navigator.serviceWorker.register('./service-worker.js').catch(e => console.warn('service worker not registered', e));
+}
+
+// The runtime files are fetched before the worker controls the page on a first visit. Once the runtime is up, hand the worker the list of
+// what was loaded so it can keep a copy, and the app also starts offline the next time.
+function cacheLoadedFiles() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(reg => reg.active?.postMessage({ type: 'cache-loaded', urls: performance.getEntriesByType('resource').map(e => e.name) }));
+}
+
 const dotnetRuntime = await dotnet
     .withDiagnosticTracing(false)
     .withApplicationArgumentsFromQuery()
     .create();
 
+cacheLoadedFiles();
 const config = dotnetRuntime.getConfig();
 
 await dotnetRuntime.runMain(config.mainAssemblyName, [globalThis.location.href]);
