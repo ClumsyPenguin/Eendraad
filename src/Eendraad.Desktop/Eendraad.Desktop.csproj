@@ -8,6 +8,8 @@
     <RootNamespace>Eendraad.Desktop</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon of the .exe, the taskbar and Explorer on Windows (the window itself uses Assets/icon.png). -->
+    <ApplicationIcon>icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
