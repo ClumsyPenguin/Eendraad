@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eendraad: open editor for Belgian single-line schemas and floor plans</title>
+<meta name="description" content="Eendraad is a free, open source editor for Belgian single-line electrical schemas (eendraadschema) and floor plans.">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top">Eendraad</a>
+    <ul>
+      <li><a href="#moments">What it does</a></li>
+      <li><a href="#platforms">Where it runs</a></li>
+      <li><a href="https://github.com/ClumsyPenguin/Eendraad">Source</a></li>
+    </ul>
+    <a class="btn primary" href="./app/">Open the demo</a>
+  </nav>
+
+  <header class="hero" id="top">
+    <div>
+      <h1>Draw the schema, then the plan.</h1>
+      <p class="lead">An open editor for Belgian single-line schemas and floor plans.</p>
+      <div class="actions">
+        <a class="btn primary" href="./app/">Open the demo</a>
+        <a class="btn secondary" href="https://github.com/ClumsyPenguin/Eendraad">Read the source</a>
+      </div>
+    </div>
+    <figure class="screen">
+      <img src="img/schema.png" width="1300" height="800" alt="The Eendraad window: a printed single-line schema page with a side panel of symbols and properties.">
+    </figure>
+  </header>
+</div>
+
+<section id="platforms">
+  <div class="wrap">
+    <div class="head">
+      <h2>Where it runs</h2>
+      <p>One program for the desk, one for the van. The browser version works on an iPad with an Apple Pencil.</p>
+    </div>
+    <table>
+      <thead><tr><th scope="col">Form</th><th scope="col">What you need</th><th scope="col">Good for</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Desktop</th><td>Windows, macOS or Linux</td><td>Full documents, PDF import, exports to PDF, SVG and Excel</td></tr>
+        <tr><th scope="row">Browser</th><td>A current browser, nothing to install</td><td>Trying it out, sketching on a tablet, keeping working files in the browser</td></tr>
+        <tr><th scope="row">Command line</th><td>.NET</td><td>Exporting and checking files in a script</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="moments">
+  <div class="wrap">
+    <div class="head">
+      <h2>What it does</h2>
+    </div>
+    <div class="moment">
+      <div>
+        <h3>The printed page is the editor</h3>
+        <p>Click any symbol, cable, breaker or label on the schema to change it. Add circuits and symbols from a palette next to it.</p>
+      </div>
+      <figure class="screen"><img src="img/schema-selected.png" width="1300" height="800" loading="lazy" alt="A socket selected on the schema, with its properties in the side panel."></figure>
+    </div>
+    <div class="moment">
+      <div>
+        <h3>From the schema to the plan</h3>
+        <p>Place the symbols of a circuit on a floor plan, or import the architect’s PDF, set its scale and draw over it. Symbols not yet placed wait in a list.</p>
+      </div>
+      <figure class="screen"><img src="img/plan-first.png" width="1300" height="800" loading="lazy" alt="A floor plan with symbols placed on a drawn room and a list of symbols not yet on the plan."></figure>
+    </div>
+    <div class="moment">
+      <div>
+        <h3>The paperwork follows the drawing</h3>
+        <p>The title block, circuit list and parts list are built from the same drawing. Export them to PDF or Excel, and let the checks flag what looks wrong.</p>
+      </div>
+      <figure class="screen"><img src="img/document.png" width="1300" height="800" loading="lazy" alt="The Document tab with title block fields, the circuit list and export options."></figure>
+    </div>
+    <div class="moment">
+      <div>
+        <h3>Over sixty symbol variants</h3>
+        <p>Sockets, switches, lights, buttons, boxes, heating and appliances, drawn after the AREI conventions.</p>
+      </div>
+      <figure class="screen"><img src="img/symbols.png" width="1300" height="800" loading="lazy" alt="A contact sheet of the symbol variants the editor can draw."></figure>
+    </div>
+  </div>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <div>
+      <h2>Try it in a minute</h2>
+      <p class="lead muted" style="margin-top: var(--space-md)">The demo keeps your files in your own browser. Nothing is uploaded.</p>
+      <div class="actions">
+        <a class="btn primary" href="./app/">Open the demo</a>
+        <a class="btn secondary" href="https://github.com/ClumsyPenguin/Eendraad">Source on GitHub</a>
+      </div>
+    </div>
+    <figure class="screen"><img src="img/schema-selected.png" width="1300" height="800" loading="lazy" alt="The editor with a socket selected."></figure>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p class="brand">Eendraad</p>
+      <p class="small muted">Open editor for Belgian single-line schemas and floor plans.</p>
+    </div>
+    <div>
+      <h3>Project</h3>
+      <ul>
+        <li><a href="https://github.com/ClumsyPenguin/Eendraad">Source code</a></li>
+        <li><a href="https://github.com/ClumsyPenguin/Eendraad/issues">Issues</a></li>
+        <li><a href="https://github.com/ClumsyPenguin/Eendraad/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Files</h3>
+      <ul>
+        <li>Plain XML documents</li>
+        <li>Unknown content is kept on save</li>
+        <li>Dutch and English interface</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Licence</h3>
+      <ul>
+        <li>MIT licence</li>
+        <li>No telemetry</li>
+        <li>Not affiliated with other software makers</li>
+      </ul>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
