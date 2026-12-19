@@ -329,6 +329,16 @@ public class AppFlowTests
             File.Copy(w.Screenshot("doc-plan-background"), Path.Combine(target, "plan-background.png"), overwrite: true);
         }
 
+        // the screenshots of the web app manifest (shown in the install dialog): wide for desktop, narrow (portrait tablet) for phones and tablets
+        {
+            var site = Path.Combine(dir.FullName, "src", "Eendraad.Browser", "wwwroot");
+            var wide = Ui.OpenApp(Ui.WriteDemo(), tab: "Schema");
+            File.Copy(wide.Screenshot("pwa-wide"), Path.Combine(site, "screenshot-wide.png"), overwrite: true);
+            var narrow = new MainWindow { Width = 768, Height = 1024 };
+            narrow.Show(); narrow.OpenFile(Ui.WriteDemo()); Ui.Settle();
+            File.Copy(narrow.Screenshot("pwa-narrow"), Path.Combine(site, "screenshot-narrow.png"), overwrite: true);
+        }
+
         // Dutch interface, and the dark theme
         try
         {

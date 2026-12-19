@@ -8,6 +8,10 @@
   "orientation": "any",
   "background_color": "#12335f",
   "theme_color": "#12335f",
+  "screenshots": [
+    { "src": "screenshot-wide.png", "sizes": "1300x800", "type": "image/png", "form_factor": "wide", "label": "The schema page is the editor, with the symbol palette beside it" },
+    { "src": "screenshot-narrow.png", "sizes": "768x1024", "type": "image/png", "form_factor": "narrow", "label": "The same app on a tablet held upright" }
+  ],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
