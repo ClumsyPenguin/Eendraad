@@ -31,7 +31,7 @@ public static class PropertyCatalog
 
     static readonly PropertyDef Placement = Choice("PlaatsingOpLeiding", "Placement on the cable", "Haaks", "Evenwijdig");
     static readonly PropertyDef Label = Text("Tekst", "Label");
-    static readonly PropertyDef Splash = Flag("HalfWaterdicht", "Half waterproof (adds an h)");
+    static readonly PropertyDef Splash = Flag("HalfWaterdicht", "Half waterproof");
 
     static readonly Dictionary<string, PropertyDef[]> ByKind = new()
     {

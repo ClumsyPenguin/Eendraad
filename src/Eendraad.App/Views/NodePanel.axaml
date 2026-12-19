@@ -9,7 +9,7 @@
         <StackPanel Orientation="Horizontal" Spacing="6">
           <Button Name="CopyButton" IsEnabled="False">Copy</Button>
           <Button Name="PasteButton" IsEnabled="False">Paste</Button>
-          <Button Name="DeleteButton" IsEnabled="False">Delete</Button>
+          <Button Name="DeleteButton" IsEnabled="False" Margin="16,0,0,0" Foreground="#C0392B">Delete</Button>
         </StackPanel>
       </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto">

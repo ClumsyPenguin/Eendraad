@@ -42,7 +42,7 @@ public class LocTests
         needed.Remove("Eendraad");                                              // the product name stays
 
         // texts that reach Loc.T through a variable or a condition
-        foreach (var w in new[] { "Warning", "Note", "Wall thickness (mm)", "Stair width (mm)", "Thickness (mm)", "Appliances & equipment", "(default)",
+        foreach (var w in new[] { "Warning", "Note", "Wall thickness (mm)", "Stair width (mm)", "Thickness (mm)", "Appliances", "(default)",
                      "Select", "Wall", "Window", "Door", "Stairs", "Sockets", "Switches", "Lights", "Light", "Dark", "System" })
             needed.Add(w);
         foreach (var f in FurnitureLibrary.All) { needed.Add(f.Name); needed.Add(f.Category); }

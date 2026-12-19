@@ -67,14 +67,14 @@ public partial class NodePanel : UserControl
             var rows = new StackPanel { Spacing = 2 };
             var group = new Expander
             {
-                Name = "SymGroup_" + category, Header = SymbolCategories.Title(category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets" or "Switches" or "Lights",
+                Name = "SymGroup_" + category, Header = SymbolCategories.Title(category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets",
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Content = rows,
             };
             for (var i = 0; i < SymbolGallery.All.Count; i++)
             {
                 var v = SymbolGallery.All[i];
                 if (CategoryOf(v) != category) continue;
-                var row = PaletteBuilder.LabelledButton("Symbol_" + i, Loc.T(v.Title), SymbolGallery.Thumbnail(v), 76, 40, () => AddSymbol(v));
+                var row = PaletteBuilder.LabelledButton("Symbol_" + i, Loc.T(v.Title), SymbolGallery.Thumbnail(v), 96, 46, () => AddSymbol(v));
                 rows.Children.Add(row);
                 _symbolRows.Add((row, group, Loc.T(v.Title) + " " + v.Title));
             }

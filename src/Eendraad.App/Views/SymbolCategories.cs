@@ -18,5 +18,5 @@ internal static class SymbolCategories
         _ => "Appliances",                       // appliances, motor, solar panel, domotics module, meter
     };
 
-    public static string Title(string category) => Loc.T(category == "Appliances" ? "Appliances & equipment" : category);
+    public static string Title(string category) => Loc.T(category);
 }
