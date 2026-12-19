@@ -2,11 +2,12 @@ name: Pages
 
 # Publishes the landing page (docs/site) and the browser build (AOT, under /app/) on GitHub Pages: https://<owner>.github.io/<repo>/
 # One-time setup in the repository settings: Settings > Pages > Build and deployment > Source: "GitHub Actions".
-# It is started by hand (Actions > Pages > Run workflow). To publish on every push to main instead, add
-#   push:
-#     branches: [main]
-# under `on:`. The first AOT build takes about 5 minutes.
+# It runs on every push to main that changes more than documentation or tests, and it can be started by hand
+# (Actions > Pages > Run workflow). The AOT build takes about 5 minutes.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'LICENSE', 'tests/**', 'docs/screenshots/**', 'docs/diagrams/**']
   workflow_dispatch:
 
 permissions:
