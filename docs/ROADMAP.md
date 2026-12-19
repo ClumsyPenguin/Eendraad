@@ -50,7 +50,7 @@ How symbols are drawn: `src/Eendraad.Core/Rendering/Symbols/ItemSymbols.cs` (`Dr
 When a group is done: add the variants to `SymbolGallery`, property editors and Dutch strings, tests (a drawing test that every variant draws
 and has a width; UI test where a flow changes), regenerate `docs/screenshots/symbols.png` (`eendraad gallery`), tick the box above, commit, push.
 
-## Attributes per node kind in the `.draad` format (use these names; values are `Ja`/`Nee` for flags)
+## Attributes per node kind in `.draad` files (use these names; values are `Ja`/`Nee` for flags)
 
 Variants are chosen in `SymbolLibrary.Get(DiagramNode)` (generic icons) or `ItemSymbols.DrawItem` (hand-drawn kinds). Still unused attributes:
 - `Contactdoos`: Kinderbescherming, IngebouwdeSchakelaar (`Polen`), IngebouwdeTransformator, InBord, Beschermingsgeleider, Nulgeleider, AantalFasen.
