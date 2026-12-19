@@ -1,37 +1,60 @@
-# Eendraad
+<p align="center">
+  <img src="src/Eendraad.App/Assets/icon.png" alt="Eendraad logo" width="120">
+</p>
 
-Open-source editor for Belgian single-line electrical schematics ("eendraadschema") and
-floor plans. MIT licensed. Its native format is the plain-XML `.draad` document; files from compatible tools open as they are (the Open dialog has an "All files" filter).
+<h1 align="center">Eendraad</h1>
 
+<p align="center">
+  An open editor for Belgian single-line electrical schemas (<i>eendraadschema</i>) and floor plans.<br>
+  Desktop, browser and iPad. Free, MIT licensed, no telemetry.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/pages.yml"><img alt="Pages" src="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/pages.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+  <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512bd4">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20browser-lightgrey">
+</p>
+
+<p align="center">
+  <a href="https://clumsypenguin.github.io/Eendraad/app/"><b>Try the demo</b></a> &nbsp;|&nbsp;
+  <a href="https://clumsypenguin.github.io/Eendraad/">Landing page</a> &nbsp;|&nbsp;
+  <a href="#download-and-install">Download</a> &nbsp;|&nbsp;
+  <a href="docs/ARCHITECTURE.md">Architecture</a> &nbsp;|&nbsp;
+  <a href="docs/ROADMAP.md">Roadmap</a>
+</p>
+
+| The schema page is the editor | Place the symbols on a floor plan |
+|---|---|
+| ![Schema preview](docs/screenshots/schema.png) | ![Floor plan](docs/screenshots/floor-plan.png) |
+
+The native format is the plain-XML `.draad` document; files from compatible tools open as they are (the Open dialog has an "All files" filter).
 Eendraad is an independent implementation, written from scratch to read and write `.draad` files and from public
 electrical-drawing conventions (AREI/IEC). It contains no code or artwork from any other product, has no
-licence checks and sends no telemetry.
-It is not affiliated with the makers of any compatible software.
+licence checks and sends no telemetry. It is not affiliated with the makers of any compatible software.
 
-![Schema preview](docs/screenshots/schema.png)
-![Floor plan](docs/screenshots/floor-plan.png)
+The demo runs entirely in your browser: files are kept in your own browser storage and nothing is uploaded.
+Pages on a tablet with an Apple Pencil work too.
 
 ## Features
 - **Schema:** AREI-style eendraadschema: a busbar per differential, lettered circuits with breaker rating,
-  cable type, numbered points, symbols and room labels, plus a frame and title block (preview tab = the printed page).
-- **Labels:** placed automatically around the symbols so they do not overlap them, the wires, the circuit names or each
-  other. In the Schema tab, drag a label to move it (the position is saved in the document, in the note's `Position`
-  where there is one) and double-click it to go back to automatic placement.
-- **Editing:** everything the schema page draws can be clicked and edited right there: symbols, notes, breakers, cables, the
-  differential, the meter and the busbar. Add below the selected node from the symbol list in the side panel, add circuits with
-  *New circuit*, and reach anything the page does not draw from the *Structure* list.
-- **Floor plan:** walls, windows, doors (left/right/opening, mirrored), stairs, furniture images,
-  diagram nodes placed on the plan; draw, drag, rotate, delete; multiple pages.
-- **Document:** installer, client, site, inspection body, paper size (A4/A3), circuit-list sorting.
-- **Favorites, copy/paste, recent files, checks:** reusable circuit fragments, copy and paste of diagram parts, and a Checks tab with
-  drafting hints (cable section vs breaker, missing differential, missing identification). The hints are not a compliance verdict.
-- **Zoom** on every tab (buttons, Ctrl/Cmd + wheel, pinch, Ctrl/Cmd + / − / 0), **Save as**, and a prompt before unsaved changes are lost.
-- **Undo/redo** for every edit; saving keeps a `.bak` of the original and preserves XML it does not understand.
-- **Export:** PDF in the layout of a keuring document (schema pages, situation plans labelled with circuit
-  letter and point number, circuit list, parts list; A4 or A3),
-  Excel (circuits + parts), SVG.
+  cable type, numbered points, symbols and room labels, plus a frame and title block. The preview tab is the printed page, and
+  everything it draws can be clicked and edited right there. Cables show their conductor count and how they are laid.
+- **Symbols:** over sixty variants after the AREI conventions (sockets, switches, lights, push buttons and sounders, boxes, heaters, boilers,
+  appliances, locks, sensors), picked from a searchable palette or dragged onto the plan.
+- **Floor plan:** walls, windows, doors, stairs and a furniture library; import a picture or PDF of the building as a background,
+  set its scale and draw over it. Place the symbols of a circuit on the plan, or draw first and let *Not on plan yet* list what is missing.
+- **Labels:** placed automatically around the symbols; drag one to move it (saved in the document) and double-click to reset.
+- **Document:** installer, client, site, inspection body, paper size (A4/A3), circuit-list sorting; a Checks tab with drafting hints
+  (cable section vs breaker, missing differential, missing identification). The hints are not a compliance verdict.
+- **Export:** PDF in the layout of a keuring document (schema pages, situation plans labelled with circuit letter and point number,
+  circuit list, parts list), Excel (circuits and parts) and SVG.
+- **Comfortable to use:** undo and redo for every edit, copy and paste, favourites, recent files, zoom everywhere, light and dark theme,
+  Dutch and English interface. Saving keeps a `.bak` of the original and preserves XML it does not understand.
+- **Everywhere:** one codebase for Windows, macOS, Linux, the browser (AOT build) and a command line tool.
 
-Not implemented: NHC / EasyPanel exports, a favorites library, localisation.
+Not implemented: NHC / EasyPanel exports, a shared favourites library.
 
 ## Tests
 
