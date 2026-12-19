@@ -10,13 +10,16 @@
       <Button Name="NewButton">New</Button>
       <Button Name="OpenButton">Open…</Button>
       <ComboBox Name="RecentBox" Width="150" PlaceholderText="Recent…"/>
-      <Button Name="SaveButton" IsEnabled="False">Save</Button>
-      <Button Name="SaveAsButton" IsEnabled="False">Save as…</Button>
-      <Button Name="UndoButton" IsEnabled="False">Undo</Button>
-      <Button Name="RedoButton" IsEnabled="False">Redo</Button>
+      <Button Name="SaveButton" IsEnabled="False" Classes="accent" ToolTip.Tip="Save (Ctrl/Cmd S)">Save</Button>
+      <Button Name="SaveAsButton" IsEnabled="False" ToolTip.Tip="Save as (Ctrl/Cmd Shift S)">Save as…</Button>
+      <Border Width="1" Height="24" Background="#40808080" Margin="0,0,8,4"/>
+      <Button Name="UndoButton" IsEnabled="False" ToolTip.Tip="Undo (Ctrl/Cmd Z)">Undo</Button>
+      <Button Name="RedoButton" IsEnabled="False" ToolTip.Tip="Redo (Ctrl/Cmd Shift Z)">Redo</Button>
+      <Border Width="1" Height="24" Background="#40808080" Margin="0,0,8,4"/>
       <Button Name="SvgButton" IsEnabled="False">Export SVG…</Button>
       <Button Name="PdfButton" IsEnabled="False">Export PDF…</Button>
       <Button Name="XlsxButton" IsEnabled="False">Export Excel…</Button>
+      <Border Width="1" Height="24" Background="#40808080" Margin="0,0,8,4"/>
       <Button Name="SettingsButton">Settings</Button>
       <TextBlock Name="Status" VerticalAlignment="Center" Text="Ctrl+scroll to zoom, click a node to edit"/>
     </WrapPanel>

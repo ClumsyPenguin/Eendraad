@@ -137,7 +137,7 @@ public partial class PlanTab : UserControl, IZoomTab
             foreach (var variant in SymbolGallery.All.Select((v, i) => (v, i)).Where(x => SymbolCategories.Of(x.v) == category))
             {
                 var (v, index) = variant;
-                var button = PaletteBuilder.PictureButton("PlanSym_" + index, Loc.T(v.Title) + " — " + Loc.T("click to place, or drag onto the plan"), SymbolGallery.Thumbnail(v), 50, 28, () => PlaceSymbol(v, null));
+                var button = PaletteBuilder.PictureButton("PlanSym_" + index, Loc.T(v.Title) + " — " + Loc.T("click to place, or drag onto the plan"), SymbolGallery.Thumbnail(v), 70, 38, () => PlaceSymbol(v, null), Loc.T(v.Title));
                 PaletteBuilder.EnableDrag(button, PaletteBuilder.SymbolPrefix + index);
                 wrap.Children.Add(button);
             }
