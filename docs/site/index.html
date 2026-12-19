@@ -37,15 +37,15 @@
 <section id="platforms">
   <div class="wrap">
     <div class="head">
-      <h2>Where it runs</h2>
+      <div class="row"><h2>Where it runs</h2><span class="no">01</span></div>
       <p>One program for the desk, one for the van. The browser version works on an iPad with an Apple Pencil, and is meant for a tablet or larger.</p>
     </div>
     <table>
-      <thead><tr><th scope="col">Form</th><th scope="col">What you need</th><th scope="col">Good for</th></tr></thead>
+      <thead><tr><th scope="col" class="no">No.</th><th scope="col">Form</th><th scope="col">What you need</th><th scope="col">Good for</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Desktop</th><td>Windows, macOS or Linux</td><td>Full documents, PDF import, exports to PDF, SVG and Excel</td></tr>
-        <tr><th scope="row">Browser</th><td>A current browser, nothing to install</td><td>Trying it out, sketching on a tablet, keeping working files in the browser</td></tr>
-        <tr><th scope="row">Command line</th><td>.NET</td><td>Exporting and checking files in a script</td></tr>
+        <tr><td class="no">01</td><th scope="row">Desktop</th><td>Windows, macOS or Linux</td><td>Full documents, PDF import, exports to PDF, SVG and Excel</td></tr>
+        <tr><td class="no">02</td><th scope="row">Browser</th><td>A current browser, nothing to install</td><td>Trying it out, sketching on a tablet, keeping working files in the browser</td></tr>
+        <tr><td class="no">03</td><th scope="row">Command line</th><td>.NET</td><td>Exporting and checking files in a script</td></tr>
       </tbody>
     </table>
   </div>
@@ -54,7 +54,7 @@
 <section id="moments">
   <div class="wrap">
     <div class="head">
-      <h2>What it does</h2>
+      <div class="row"><h2>What it does</h2><span class="no">02</span></div>
     </div>
     <div class="moment">
       <div>
@@ -103,33 +103,35 @@
 
 <footer>
   <div class="wrap">
-    <div>
-      <p class="brand">Eendraad</p>
-      <p class="small muted">Open editor for Belgian single-line schemas and floor plans.</p>
-    </div>
-    <div>
-      <h3>Project</h3>
-      <ul>
-        <li><a href="https://github.com/ClumsyPenguin/Eendraad">Source code</a></li>
-        <li><a href="https://github.com/ClumsyPenguin/Eendraad/issues">Issues</a></li>
-        <li><a href="https://github.com/ClumsyPenguin/Eendraad/blob/main/docs/ROADMAP.md">Roadmap</a></li>
-      </ul>
-    </div>
-    <div>
-      <h3>Files</h3>
-      <ul>
-        <li>Plain XML documents</li>
-        <li>Unknown content is kept on save</li>
-        <li>Dutch and English interface</li>
-      </ul>
-    </div>
-    <div>
-      <h3>Licence</h3>
-      <ul>
-        <li>MIT licence</li>
-        <li>No telemetry</li>
-        <li>Not affiliated with other software makers</li>
-      </ul>
+    <div class="block">
+      <div class="cell">
+        <p class="brand">Eendraad</p>
+        <p class="small muted">Open editor for Belgian single-line schemas and floor plans.</p>
+      </div>
+      <div class="cell">
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/ClumsyPenguin/Eendraad">Source code</a></li>
+          <li><a href="https://github.com/ClumsyPenguin/Eendraad/issues">Issues</a></li>
+          <li><a href="https://github.com/ClumsyPenguin/Eendraad/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+        </ul>
+      </div>
+      <div class="cell">
+        <h3>Files</h3>
+        <ul>
+          <li>Plain XML documents</li>
+          <li>Unknown content is kept on save</li>
+          <li>Dutch and English interface</li>
+        </ul>
+      </div>
+      <div class="cell">
+        <h3>Licence</h3>
+        <ul>
+          <li>MIT licence</li>
+          <li>No telemetry</li>
+          <li>Not affiliated with other software makers</li>
+        </ul>
+      </div>
     </div>
   </div>
 </footer>
