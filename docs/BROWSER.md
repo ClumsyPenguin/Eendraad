@@ -67,8 +67,7 @@ size as the desktop one for the same document); the floor plan, schema and palet
 
 ## Demo on GitHub Pages
 
-`.github/workflows/pages.yml` builds the AOT browser app and publishes `out/wwwroot` to GitHub Pages
-(`https://<owner>.github.io/<repo>/`). Everything the page loads uses relative paths, so it works under the repository sub-path.
+`.github/workflows/pages.yml` builds the AOT browser app and publishes it under `/app/`, with the landing page from `docs/site` at the root,
+to GitHub Pages (`https://<owner>.github.io/<repo>/`). Everything the page loads uses relative paths, so it works under the repository sub-path.
 
-One-time setup: Settings > Pages > Source: **GitHub Actions**. Then run the workflow from the Actions tab. Pages on a private repository
-needs a paid GitHub plan, and the published site is public either way. Files are saved in each visitor's own browser storage only.
+One-time setup: Settings > Pages > Source: **GitHub Actions**. Then run the workflow from the Actions tab. Files are saved in each visitor's own browser storage only.
