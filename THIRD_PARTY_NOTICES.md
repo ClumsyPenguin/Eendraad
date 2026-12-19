@@ -37,3 +37,8 @@ The shapes were re-drawn in this project's own drawing code; no source file was 
 ## Not used
 
 A KiCad AREI symbol library exists (`lfelten/arei`) but is GPL-3.0 and therefore is not included here.
+
+## Fonts for the demo landing page (SIL Open Font License 1.1)
+
+`docs/site/fonts/` holds the latin subsets (woff2) of Chakra Petch (copyright 2018 The Chakra Petch Project Authors), IBM Plex Sans and
+IBM Plex Mono (copyright IBM Corp.), taken from the Fontsource packages. The licence text of each is next to the files (`LICENSE-*.txt`).
