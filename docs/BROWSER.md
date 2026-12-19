@@ -63,7 +63,6 @@ size as the desktop one for the same document); the floor plan, schema and palet
 - testing on a real iPad (Safari): memory limits, the Pencil, pinch zoom and two-finger pan (the gesture code exists but was not tried
   with real touch input), downloads, rejecting a resting palm while the pen is in use
 - the 9 px (mouse) resize handles are 18 px for fingers, but the schema and floor plan have no touch-specific layout otherwise
-- installable offline web app (PWA)
 
 ## Demo on GitHub Pages
 
@@ -71,3 +70,20 @@ size as the desktop one for the same document); the floor plan, schema and palet
 to GitHub Pages (`https://<owner>.github.io/<repo>/`). Everything the page loads uses relative paths, so it works under the repository sub-path.
 
 One-time setup: Settings > Pages > Source: **GitHub Actions**. Then run the workflow from the Actions tab. Files are saved in each visitor's own browser storage only.
+
+## Installable and offline (PWA)
+
+The browser app is an installable web app: `manifest.webmanifest` (name, icons, standalone display) and `service-worker.js` (offline cache).
+On an iPad use Share > Add to Home Screen; Chrome and Edge offer Install. Installed apps are also exempt from Safari clearing site data
+after a few weeks of not visiting, which protects the files kept in the browser.
+
+- After one online visit the app starts without a network. Pictures, the PDF import library (pdf.js) and similar files that were not used yet are
+  cached the first time they are needed.
+- The page, `main.js` and the manifest are fetched from the network first, so a new deployment is never mixed with an old page. The runtime files
+  carry a content hash in their name and are served from the cache first. The cache is named after the build (the Pages workflow writes the
+  commit into `service-worker.js`), and a new worker removes older caches when it takes over, which happens the next time the app is opened with no
+  old tab left. An edit in progress is never reloaded under you.
+- Avalonia's own worker (`avalonia-sw.js`, for streamed downloads) is included by `service-worker.js`, because only one worker can own a scope.
+- The worker is not registered on localhost, where a cache gets in the way of development. Add `?sw=1` to the address to test it. To try the
+  offline behaviour: `dotnet publish src/Eendraad.Browser -c Release -o out`, replace `__BUILD_ID__` in `out/wwwroot/service-worker.js`, serve `out/wwwroot`,
+  open `http://localhost:<port>/?sw=1`, wait for the app, stop the server and reload.
