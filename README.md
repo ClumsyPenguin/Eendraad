@@ -3,8 +3,7 @@
 Open-source editor for Belgian single-line electrical schematics ("eendraadschema") and
 floor plans. MIT licensed. Its native format is the plain-XML `.draad` document; files from compatible tools open as they are (the Open dialog has an "All files" filter).
 
-Eendraad is an independent implementation. It was written from scratch, for interoperability with the
-`.draad` format (its plain-XML structure, element and attribute names and allowed values) and from public
+Eendraad is an independent implementation, written from scratch to read and write `.draad` files and from public
 electrical-drawing conventions (AREI/IEC). It contains no code or artwork from any other product, has no
 licence checks and sends no telemetry.
 It is not affiliated with the makers of any compatible software.
