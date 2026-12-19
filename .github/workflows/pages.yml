@@ -30,8 +30,8 @@ jobs:
         run: dotnet workload install wasm-tools
       - name: Publish the browser app (AOT)
         run: dotnet publish src/Eendraad.Browser --configuration Release -p:RunAOTCompilation=true --output out
-      # GitHub Pages runs Jekyll unless told not to, and Jekyll drops folders that start with an underscore (_framework).
-      # The site: the landing page (docs/site) at the root and the app under /app/.
+      # The site: the landing page (docs/site) at the root and the app under /app/. The .nojekyll file stops GitHub Pages
+      # from running Jekyll, which would drop folders that start with an underscore (_framework).
       - name: Assemble the site
         run: |
           mkdir -p site/app
