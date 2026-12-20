@@ -40,4 +40,25 @@ public sealed record CircuitInfo
     [JsonPropertyName("uncertain")] public List<string> Uncertain { get; init; } = new();
     /// <summary>Differentials fed by this breaker, when it feeds a subboard rather than a point of use. They nest as deep as the board does.</summary>
     [JsonPropertyName("feeds")] public List<DifferentialInfo> Feeds { get; init; } = new();
+    /// <summary>The numbered positions along the circuit, in order (the small 1, 2, 3 above the symbols on the drawing).</summary>
+    [JsonPropertyName("points")] public List<PointInfo> Points { get; init; } = new();
+}
+
+/// <summary>One position on a circuit: the symbols stacked at it, top to bottom (a switch, then the lights it controls).</summary>
+public sealed record PointInfo
+{
+    [JsonPropertyName("items")] public List<ItemInfo> Items { get; init; } = new();
+}
+
+public sealed record ItemInfo
+{
+    /// <summary>A symbol kind of the format (Contactdoos, Schakelaar, Lichtpunt ...); "Nota" for anything else, with the text in <see cref="Label"/>.</summary>
+    [JsonPropertyName("kind")] public string Kind { get; init; } = "";
+    /// <summary>How many sockets or lights the symbol stands for, when it shows more than one.</summary>
+    [JsonPropertyName("count")] public int? Count { get; init; }
+    /// <summary>The variant, as the format names it (Wissel, Spot, Kookfornuis ...).</summary>
+    [JsonPropertyName("type")] public string? Type { get; init; }
+    [JsonPropertyName("label")] public string? Label { get; init; }
+    /// <summary>Extra marks on the symbol, named as the format names them (Dimmer, Verklikkerlamp, Trekschakelaar ...).</summary>
+    [JsonPropertyName("flags")] public List<string> Flags { get; init; } = new();
 }

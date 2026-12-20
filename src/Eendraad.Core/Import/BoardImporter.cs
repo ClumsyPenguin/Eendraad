@@ -1,5 +1,7 @@
 using System.Globalization;
 using Eendraad.Core.Document;
+using Eendraad.Core.Model;
+using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.Core.Import;
 
@@ -29,6 +31,9 @@ public static class BoardImporter
         };
         if (diff.RatingA is { } r) attrs["NominaleStroomsterkte"] = r.ToString(CultureInfo.InvariantCulture);
         var diffId = ed.AddChild(parentId, "AutomatischeSchakelaar", attrs);
+        // the default type is a guess, so a differential whose type was not read says so
+        if (!DifferentialTypes.Any(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase)))
+            ed.AddChild(diffId, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: type" }, satellite: true);
         var circuitBoard = ed.AddChild(diffId, "Verdeelbord");
         foreach (var c in diff.Circuits) AddCircuit(ed, circuitBoard, c);
     }
@@ -45,11 +50,48 @@ public static class BoardImporter
         var cable = new Dictionary<string, string>();
         if (!string.IsNullOrWhiteSpace(c.CableType)) cable["GeleiderType"] = c.CableType.Trim();
         if (!string.IsNullOrWhiteSpace(c.CrossSectionMm2)) cable["GeleiderDoorsnede"] = c.CrossSectionMm2.Trim().Replace('.', ',');
-        string? cableId = cable.Count > 0 || c.Feeds.Count > 0 ? ed.AddChild(id, "Leiding", cable) : null;
+        // points hang on the cable even when nothing of it could be read; the cable is then left empty rather than guessed
+        string? cableId = cable.Count > 0 || c.Feeds.Count > 0 || c.Points.Count > 0 ? ed.AddChild(id, "Leiding", cable) : null;
         foreach (var sub in c.Feeds) AddDifferential(ed, cableId!, sub);
+        foreach (var point in c.Points) AddPoint(ed, cableId!, point);
 
         // a circuit the reader was unsure about carries a note, so the user checks it in the editor
         if (c.Uncertain.Count > 0)
             ed.AddChild(id, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: " + string.Join(", ", c.Uncertain) }, satellite: true);
+    }
+
+    static readonly string[] CountWords = ["Een", "Twee", "Drie", "Vier", "Vijf", "Zes", "Zeven", "Acht", "Negen", "Tien"];
+
+    /// <summary>A point: its first symbol hangs on the cable, every next one on the symbol above it.</summary>
+    static void AddPoint(DraadEditor ed, string cableId, PointInfo point)
+    {
+        var parent = cableId;
+        foreach (var item in point.Items)
+        {
+            var kind = item.Kind;
+            Dictionary<string, string> attrs;
+            if (kind == "Nota" || !SymbolLibrary.Known.Contains(kind))
+            {
+                // a symbol the format has no editor for yet is kept as a note, so nothing the reader saw is lost silently
+                attrs = new() { ["Tekst"] = kind is "Nota" ? item.Label ?? "" : $"{kind} {item.Label}".Trim() };
+                kind = "Nota";
+            }
+            else attrs = Attributes(item, PropertyCatalog.For(kind));
+            parent = ed.AddChild(parent, kind, attrs);
+        }
+    }
+
+    static Dictionary<string, string> Attributes(ItemInfo item, IReadOnlyList<PropertyDef> defs)
+    {
+        var attrs = new Dictionary<string, string>();
+        PropertyDef? Def(string name) => defs.FirstOrDefault(d => d.Attribute == name);
+        if (item.Count is { } n and > 1 && Def("Aantal") is { } count)
+            attrs["Aantal"] = count.Kind == PropertyKind.Choice ? CountWords[Math.Min(n, CountWords.Length) - 1] : n.ToString(CultureInfo.InvariantCulture);
+        if (!string.IsNullOrWhiteSpace(item.Type) && Def("Type") is { } type && (type.Choices == null || type.Choices.Contains(item.Type.Trim())))
+            attrs["Type"] = item.Type.Trim();
+        foreach (var flag in item.Flags)
+            if (Def(flag) is { Kind: PropertyKind.Flag }) attrs[flag] = "Ja";
+        if (!string.IsNullOrWhiteSpace(item.Label) && Def("Tekst") != null) attrs["Tekst"] = item.Label.Trim();
+        return attrs;
     }
 }

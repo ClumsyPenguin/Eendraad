@@ -72,7 +72,7 @@ public sealed class AnthropicBoardReader
     const string Prompt =
         "You read photos of Belgian electrical distribution boards for an installer. " +
         "Report every differential (residual current device) and the circuit breakers under it, left to right. A breaker that feeds a subboard (a second row of breakers behind its own differential) reports that subboard under 'feeds' instead of listing it as a separate differential. " +
-        "Copy circuit labels exactly as written (usually Dutch or French). Leave a field out when you cannot read it; never guess a number. " +
+        "Copy circuit labels exactly as written (usually Dutch or French). Under 'points', list what hangs on each circuit, position by position, with the symbol that is drawn; if you cannot tell a symbol apart, use kind Nota with a label of at most three words (its likely name, or '?'), never a description of the drawing. Leave a field out when you cannot read it; never guess a number. " +
         "List in 'uncertain' every field of a circuit that is blurry, partly hidden or inferred. Use 'remarks' for rows you cannot see or anything the user should check.";
 
     internal const string Schema = """
@@ -96,6 +96,30 @@ public sealed class AnthropicBoardReader
                   "cable_type": { "type": "string", "description": "for example VOB, XVB, EXVB; only if visible" },
                   "cross_section_mm2": { "type": "string", "description": "for example 1.5 or 2.5; only if visible" },
                   "uncertain": { "type": "array", "items": { "type": "string", "enum": ["name", "rating_a", "curve", "cable_type", "cross_section_mm2"] } },
+                  "points": {
+                    "type": "array",
+                    "description": "the numbered positions along this circuit, left to right (the small 1, 2, 3 above the symbols), when the drawing shows them",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "description": "the symbols stacked at this position, top to bottom (a switch, then the lights it controls)",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": { "type": "string", "enum": ["Contactdoos", "Schakelaar", "Drukknop", "Lichtpunt", "Toestel", "Bewegingsdetector", "Transformator", "Boiler", "Verwarmingstoestel", "Geluidsbron", "Slot", "Zonnepaneel", "Omvormer", "DomoticaModule", "Teller", "Aansluitklem", "Aftakkast", "Motor", "Pomp", "Ketel", "Batterij", "Camera", "Branddetector", "Intercom", "Relais", "Stekker", "Smeltveiligheid", "Nota"], "description": "Contactdoos = socket, Schakelaar = switch, Lichtpunt = light, Toestel = appliance (oven, hob, charger), DomoticaModule = domotica box; Nota = anything else, say what in label (an open cross or open circle at the end of a wire: label 'aansluitpunt')" },
+                              "count": { "type": "integer", "description": "how many sockets or lights one symbol stands for, if more than one" },
+                              "type": { "type": "string", "description": "variant: Schakelaar Gewoon/Wissel/Kruis/DubbeleAansteking/DubbeleWissel; Lichtpunt TL/Spot/LED/LEDStrip; Toestel Kookfornuis/ElektrischeOven/Wasmachine/Droogkast/Vaatwasmachine/Koelkast/Diepvriezer/LaadpuntAuto" },
+                              "label": { "type": "string", "description": "text written next to the symbol" },
+                              "flags": { "type": "array", "items": { "type": "string" }, "description": "marks on the symbol: Dimmer, Verklikkerlamp, Trekschakelaar, HalfWaterdicht, Wandverlichting" }
+                            },
+                            "required": ["kind"]
+                          }
+                        }
+                      }
+                    }
+                  },
                   "feeds": { "type": "array", "description": "only when this breaker feeds a subboard: the differential(s) of that subboard, with their own circuits", "items": { "$ref": "#/$defs/differential" } }
                 },
                 "required": ["name"]

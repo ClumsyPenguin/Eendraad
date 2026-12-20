@@ -91,6 +91,33 @@ public class BoardImportTests
         Assert.Contains(arei.Boards, b => b.Feeder.Contains("VOB") && b.Differential.Attributes["NominaleStroomsterkte"] == "63");
     }
 
+    [Fact]
+    public void PointsBecomeSymbolsOnTheCable()
+    {
+        const string json = """
+        { "differentials": [ { "circuits": [ { "name": "B", "rating_a": 20, "cable_type": "VOB", "points": [
+            { "items": [ { "kind": "Contactdoos", "count": 2, "flags": ["HalfWaterdicht", "Nonsense"] } ] },
+            { "items": [ { "kind": "Schakelaar", "type": "Wissel" }, { "kind": "Lichtpunt", "type": "Spot", "count": 3 } ] },
+            { "items": [ { "kind": "Toestel", "type": "Kookfornuis" } ] },
+            { "items": [ { "kind": "Nota", "label": "aansluitpunt" } ] },
+            { "items": [ { "kind": "Ruimtevaart" , "label": "x" } ] } ] } ] } ] }
+        """;
+        var flat = Flatten(DiagramReader.Read(BoardImporter.Build(BoardDescription.Parse(json))).Single()).ToList();
+        var cable = flat.Single(n => n.Kind == "Leiding");
+        Assert.Equal(5, cable.Children.Count);                                          // one child per point
+        var socket = cable.Children[0];
+        Assert.Equal("Twee", socket.Attributes["Aantal"]);
+        Assert.Equal("Ja", socket.Attributes["HalfWaterdicht"]);
+        Assert.DoesNotContain("Nonsense", socket.Attributes.Keys);                     // unknown marks are dropped, not written
+        var light = cable.Children[1].Children.Single();                               // the light hangs on its switch
+        Assert.Equal("Lichtpunt", light.Kind);
+        Assert.Equal("Spot", light.Attributes["Type"]);
+        Assert.Equal("3", light.Attributes["Aantal"]);
+        Assert.Equal("Kookfornuis", cable.Children[2].Attributes["Type"]);
+        Assert.Equal("Nota", cable.Children[4].Kind);                                  // a kind the format lacks stays visible as a note
+        Assert.Contains("Ruimtevaart", cable.Children[4].Attributes["Tekst"]);
+    }
+
     static IEnumerable<DiagramNode> Flatten(DiagramNode n) =>
         new[] { n }.Concat(n.Children.Concat(n.Satellites).SelectMany(Flatten));
 
