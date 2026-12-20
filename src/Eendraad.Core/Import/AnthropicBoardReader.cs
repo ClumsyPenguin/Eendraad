@@ -72,7 +72,7 @@ public sealed class AnthropicBoardReader
     const string Prompt =
         "You read photos of Belgian electrical distribution boards for an installer. " +
         "Report every differential (residual current device) and the circuit breakers under it, left to right. A breaker that feeds a subboard (a second row of breakers behind its own differential) reports that subboard under 'feeds' instead of listing it as a separate differential. " +
-        "Copy circuit labels exactly as written (usually Dutch or French). Under 'points', list what hangs on each circuit, position by position, with the symbol that is drawn; if you cannot tell a symbol apart, use kind Nota with a label of at most three words (its likely name, or '?'), never a description of the drawing. Leave a field out when you cannot read it; never guess a number. " +
+        "Copy circuit labels exactly as written (usually Dutch or French). Under 'points', list what hangs on each circuit, position by position, with the symbol that is drawn; if you cannot tell a symbol apart, use kind Nota with a label of at most three words (its likely name, or '?'), never a description of the drawing. Follow the lines: a differential only serves what hangs behind it, and one drawn off to the side with a meter above is the supply of the rest. Symbols: a plain X on a wire is a Lichtpunt (no type); an X in a circle with an open arc is a Lichtpunt Spot; a socket drawn several times in a row is ONE Contactdoos with count (count them exactly); a small 'h' on a socket is the flag HalfWaterdicht; a square with a filled circle is a Toestel Wasmachine, with four dots Kookfornuis, with one dot ElektrischeOven, with a diamond and cross Ventilator; a circle with a dot is a Drukknop; a half circle on a wire is a Geluidsbron Bel; two overlapping circles are a Transformator; a small open circle at the very end of a wire is an Aansluitklem. Leave a field out when you cannot read it; never guess a number. " +
         "List in 'uncertain' every field of a circuit that is blurry, partly hidden or inferred. Use 'remarks' for rows you cannot see or anything the user should check.";
 
     internal const string Schema = """
@@ -83,6 +83,8 @@ public sealed class AnthropicBoardReader
           "type": "object",
           "properties": {
             "rating_a": { "type": "integer" },
+            "meter": { "type": "boolean", "description": "true when a kWh meter is drawn directly above this differential" },
+            "differentials": { "type": "array", "description": "differentials on the same board that serve only some of the circuits; the circuits listed in 'circuits' hang straight on this differential", "items": { "$ref": "#/$defs/differential" } },
             "sensitivity_ma": { "type": "integer", "description": "usually 30, 100 or 300" },
             "type": { "type": "string", "enum": ["Type A", "Type AC", "Type B", "Type F"] },
             "circuits": {
@@ -110,7 +112,7 @@ public sealed class AnthropicBoardReader
                             "properties": {
                               "kind": { "type": "string", "enum": ["Contactdoos", "Schakelaar", "Drukknop", "Lichtpunt", "Toestel", "Bewegingsdetector", "Transformator", "Boiler", "Verwarmingstoestel", "Geluidsbron", "Slot", "Zonnepaneel", "Omvormer", "DomoticaModule", "Teller", "Aansluitklem", "Aftakkast", "Motor", "Pomp", "Ketel", "Batterij", "Camera", "Branddetector", "Intercom", "Relais", "Stekker", "Smeltveiligheid", "Nota"], "description": "Contactdoos = socket, Schakelaar = switch, Lichtpunt = light, Toestel = appliance (oven, hob, charger), DomoticaModule = domotica box; Nota = anything else, say what in label (an open cross or open circle at the end of a wire: label 'aansluitpunt')" },
                               "count": { "type": "integer", "description": "how many sockets or lights one symbol stands for, if more than one" },
-                              "type": { "type": "string", "description": "variant: Schakelaar Gewoon/Wissel/Kruis/DubbeleAansteking/DubbeleWissel; Lichtpunt TL/Spot/LED/LEDStrip; Toestel Kookfornuis/ElektrischeOven/Wasmachine/Droogkast/Vaatwasmachine/Koelkast/Diepvriezer/LaadpuntAuto" },
+                              "type": { "type": "string", "description": "variant: Schakelaar Gewoon/Wissel/Kruis/DubbeleAansteking/DubbeleWissel; Lichtpunt TL/Spot/LED/LEDStrip; Toestel Ventilator/Kookfornuis/ElektrischeOven/Wasmachine/Droogkast/Vaatwasmachine/Koelkast/Diepvriezer/LaadpuntAuto" },
                               "label": { "type": "string", "description": "text written next to the symbol" },
                               "flags": { "type": "array", "items": { "type": "string" }, "description": "marks on the symbol: Dimmer, Verklikkerlamp, Trekschakelaar, HalfWaterdicht, Wandverlichting" }
                             },

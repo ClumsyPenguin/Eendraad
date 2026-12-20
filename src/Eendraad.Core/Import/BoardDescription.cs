@@ -25,6 +25,10 @@ public sealed record DifferentialInfo
     /// <summary>"Type A", "Type AC", "Type B" or "Type F".</summary>
     [JsonPropertyName("type")] public string? Type { get; init; }
     [JsonPropertyName("circuits")] public List<CircuitInfo> Circuits { get; init; } = new();
+    /// <summary>A kWh meter is drawn directly above this differential.</summary>
+    [JsonPropertyName("meter")] public bool Meter { get; init; }
+    /// <summary>Differentials on the same board that serve only some of the circuits (the others hang straight on this one).</summary>
+    [JsonPropertyName("differentials")] public List<DifferentialInfo> Differentials { get; init; } = new();
 }
 
 public sealed record CircuitInfo

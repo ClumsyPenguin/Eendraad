@@ -30,12 +30,14 @@ public static class BoardImporter
             ["VerliesstroomschakelaarType"] = DifferentialTypes.FirstOrDefault(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase)) ?? "Type A",
         };
         if (diff.RatingA is { } r) attrs["NominaleStroomsterkte"] = r.ToString(CultureInfo.InvariantCulture);
+        if (diff.Meter) parentId = ed.AddChild(parentId, "Teller");
         var diffId = ed.AddChild(parentId, "AutomatischeSchakelaar", attrs);
         // the default type is a guess, so a differential whose type was not read says so
         if (!DifferentialTypes.Any(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase)))
             ed.AddChild(diffId, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: type" }, satellite: true);
         var circuitBoard = ed.AddChild(diffId, "Verdeelbord");
         foreach (var c in diff.Circuits) AddCircuit(ed, circuitBoard, c);
+        foreach (var sub in diff.Differentials) AddDifferential(ed, circuitBoard, sub);
     }
 
     static void AddCircuit(DraadEditor ed, string boardId, CircuitInfo c)
