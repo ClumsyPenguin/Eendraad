@@ -65,6 +65,32 @@ public class BoardImportTests
         Assert.Equal(Convert.ToBase64String(new byte[] { 1, 2, 3 }), body["messages"]![0]!["content"]![0]!["source"]!["data"]!.GetValue<string>());
     }
 
+    [Fact]
+    public void SubboardHangsOnTheCableOfItsFeedingBreaker()
+    {
+        const string json = """
+        { "differentials": [ { "sensitivity_ma": 30, "rating_a": 40, "circuits": [
+            { "name": "A", "rating_a": 16, "cable_type": "VOB", "cross_section_mm2": "2.5" },
+            { "name": "H", "rating_a": 25, "cable_type": "VOB", "cross_section_mm2": "6", "feeds": [
+                { "sensitivity_ma": 30, "rating_a": 63, "circuits": [
+                    { "name": "K", "rating_a": 20 },
+                    { "name": "L", "rating_a": 16, "feeds": [ { "sensitivity_ma": 300, "circuits": [ { "name": "Z", "rating_a": 10 } ] } ] } ] } ] } ] } ] }
+        """;
+        var doc = BoardImporter.Build(BoardDescription.Parse(json));
+        var flat = Flatten(DiagramReader.Read(doc).Single()).ToList();
+        var feeder = flat.Single(n => n.Attributes.GetValueOrDefault("NominaleStroomsterkte") == "25");
+        Assert.DoesNotContain("NaamKring", feeder.Attributes.Keys);                    // not a circuit of its own
+        var cable = feeder.Children.Single(c => c.Kind == "Leiding");
+        var sub = cable.Children.Single();
+        Assert.Equal("63", sub.Attributes["NominaleStroomsterkte"]);
+        Assert.Contains(Flatten(sub), n => n.Attributes.GetValueOrDefault("NaamKring") == "K");
+        Assert.Contains(Flatten(sub), n => n.Attributes.GetValueOrDefault("NaamKring") == "Z");   // nesting goes as deep as the board does
+        // the model sees the subboard as a board of its own, fed by the 25 A cable
+        var arei = AreiBuilder.Build(DiagramReader.Read(doc));
+        Assert.Equal(3, arei.Boards.Count);
+        Assert.Contains(arei.Boards, b => b.Feeder.Contains("VOB") && b.Differential.Attributes["NominaleStroomsterkte"] == "63");
+    }
+
     static IEnumerable<DiagramNode> Flatten(DiagramNode n) =>
         new[] { n }.Concat(n.Children.Concat(n.Satellites).SelectMany(Flatten));
 

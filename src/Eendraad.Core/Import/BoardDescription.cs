@@ -38,4 +38,6 @@ public sealed record CircuitInfo
     [JsonPropertyName("cross_section_mm2")] public string? CrossSectionMm2 { get; init; }
     /// <summary>The fields the reader is not sure about (names from this record), so the editor can flag them.</summary>
     [JsonPropertyName("uncertain")] public List<string> Uncertain { get; init; } = new();
+    /// <summary>Differentials fed by this breaker, when it feeds a subboard rather than a point of use. They nest as deep as the board does.</summary>
+    [JsonPropertyName("feeds")] public List<DifferentialInfo> Feeds { get; init; } = new();
 }

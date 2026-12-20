@@ -133,9 +133,11 @@ if (args is ["import", ..] && args.Length >= 3)
     }
     if (saveJson != null) File.WriteAllText(saveJson, board.ToJson());
     Eendraad.Core.Import.BoardImporter.Build(board).Save(output);
-    Console.WriteLine($"{board.Differentials.Count} differential(s), {board.Differentials.Sum(d => d.Circuits.Count)} circuit(s) -> {output}. Check it in the editor before using it.");
+    Console.WriteLine($"{board.Differentials.Count} differential(s), {Count(board.Differentials)} circuit(s) -> {output}. Check it in the editor before using it.");
     return 0;
 }
+
+static int Count(IEnumerable<Eendraad.Core.Import.DifferentialInfo> ds) => ds.Sum(d => d.Circuits.Sum(c => 1 + Count(c.Feeds)));
 
 if (args is not ["info", _])
 {

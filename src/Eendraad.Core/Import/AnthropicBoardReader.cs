@@ -71,41 +71,42 @@ public sealed class AnthropicBoardReader
 
     const string Prompt =
         "You read photos of Belgian electrical distribution boards for an installer. " +
-        "Report every differential (residual current device) and the circuit breakers under it, left to right. " +
+        "Report every differential (residual current device) and the circuit breakers under it, left to right. A breaker that feeds a subboard (a second row of breakers behind its own differential) reports that subboard under 'feeds' instead of listing it as a separate differential. " +
         "Copy circuit labels exactly as written (usually Dutch or French). Leave a field out when you cannot read it; never guess a number. " +
         "List in 'uncertain' every field of a circuit that is blurry, partly hidden or inferred. Use 'remarks' for rows you cannot see or anything the user should check.";
 
     internal const string Schema = """
     {
       "type": "object",
-      "properties": {
-        "differentials": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "rating_a": { "type": "integer" },
-              "sensitivity_ma": { "type": "integer", "description": "usually 30, 100 or 300" },
-              "type": { "type": "string", "enum": ["Type A", "Type AC", "Type B", "Type F"] },
-              "circuits": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "name": { "type": "string", "description": "the label on the board, as written" },
-                    "rating_a": { "type": "integer" },
-                    "curve": { "type": "string", "enum": ["B", "C", "D"] },
-                    "cable_type": { "type": "string", "description": "for example VOB, XVB, EXVB; only if visible" },
-                    "cross_section_mm2": { "type": "string", "description": "for example 1.5 or 2.5; only if visible" },
-                    "uncertain": { "type": "array", "items": { "type": "string", "enum": ["name", "rating_a", "curve", "cable_type", "cross_section_mm2"] } }
-                  },
-                  "required": ["name"]
-                }
+      "$defs": {
+        "differential": {
+          "type": "object",
+          "properties": {
+            "rating_a": { "type": "integer" },
+            "sensitivity_ma": { "type": "integer", "description": "usually 30, 100 or 300" },
+            "type": { "type": "string", "enum": ["Type A", "Type AC", "Type B", "Type F"] },
+            "circuits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "description": "the label or letter on the board, as written" },
+                  "rating_a": { "type": "integer" },
+                  "curve": { "type": "string", "enum": ["B", "C", "D"] },
+                  "cable_type": { "type": "string", "description": "for example VOB, XVB, EXVB; only if visible" },
+                  "cross_section_mm2": { "type": "string", "description": "for example 1.5 or 2.5; only if visible" },
+                  "uncertain": { "type": "array", "items": { "type": "string", "enum": ["name", "rating_a", "curve", "cable_type", "cross_section_mm2"] } },
+                  "feeds": { "type": "array", "description": "only when this breaker feeds a subboard: the differential(s) of that subboard, with their own circuits", "items": { "$ref": "#/$defs/differential" } }
+                },
+                "required": ["name"]
               }
-            },
-            "required": ["circuits"]
-          }
-        },
+            }
+          },
+          "required": ["circuits"]
+        }
+      },
+      "properties": {
+        "differentials": { "type": "array", "items": { "$ref": "#/$defs/differential" } },
         "remarks": { "type": "string" }
       },
       "required": ["differentials"]
