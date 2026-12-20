@@ -79,3 +79,9 @@ Trikker has no node kind for these AREI symbols, so adding them would write file
 - breaker kinds `Schemerschakelaar`, `Contact`, `Draaischakelaar`, `Zekeringscheider`, `Noodstop`, `Drukknop` exist in Trikker's `AutomatischeSchakelaar.Type`
   but their drawing is unverified here (open Trikker and compare before drawing); the M/O tripping letters likewise (`MaximumstroomBeveiliging`,
   `NormaalGesloten`, `Selectief` are stored but their meaning on the page is unconfirmed).
+
+## Photo import (first slice)
+
+`eendraad import <photo>... <out.draad>` reads photos of a distribution board with a vision model (Anthropic Messages API, `ANTHROPIC_API_KEY`) and writes a draft `.draad`: differentials, circuit breakers (name, rating, curve) and, when visible, cable type and section. Fields the model flags as uncertain get a "Check: ..." note. `--save-json` keeps the description; `eendraad import board.json out.draad` builds from a description without network. Code: `src/Eendraad.Core/Import/`.
+
+Next: an "Import from photo" button (desktop, browser with the user's own key stored locally; never ship a key), highlighting of uncertain fields, photos of the rest of the installation (sockets, lights per room), and recording the user's corrections (with consent) as training data for a local detector later. Photos go to a third party: keep it opt-in with a notice.

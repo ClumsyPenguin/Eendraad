@@ -107,9 +107,39 @@ switch (args)
     }
 }
 
+if (args is ["import", ..] && args.Length >= 3)
+{
+    var rest = args.Skip(1).ToList();
+    var model = Eendraad.Core.Import.AnthropicBoardReader.DefaultModel;
+    var mi = rest.IndexOf("--model");
+    if (mi >= 0 && mi + 1 < rest.Count) { model = rest[mi + 1]; rest.RemoveRange(mi, 2); }
+    string? saveJson = null;
+    var ji = rest.IndexOf("--save-json");
+    if (ji >= 0 && ji + 1 < rest.Count) { saveJson = rest[ji + 1]; rest.RemoveRange(ji, 2); }
+    var output = rest[^1];
+    var inputs = rest.Take(rest.Count - 1).ToList();
+    Eendraad.Core.Import.BoardDescription board;
+    if (inputs is [var only] && only.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        board = Eendraad.Core.Import.BoardDescription.Parse(File.ReadAllText(only));     // offline: a description checked or written by hand
+    else
+    {
+        var key = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+        if (string.IsNullOrWhiteSpace(key)) { Console.Error.WriteLine("Set ANTHROPIC_API_KEY to read photos."); return 1; }
+        string Media(string f) => Path.GetExtension(f).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", ".gif" => "image/gif", _ => "image/jpeg" };
+        var photos = inputs.Select(f => (File.ReadAllBytes(f), Media(f))).ToList();
+        Console.WriteLine($"Sending {photos.Count} photo(s) to {model} ...");
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        board = await new Eendraad.Core.Import.AnthropicBoardReader(http, key, model).ReadAsync(photos);
+    }
+    if (saveJson != null) File.WriteAllText(saveJson, board.ToJson());
+    Eendraad.Core.Import.BoardImporter.Build(board).Save(output);
+    Console.WriteLine($"{board.Differentials.Count} differential(s), {board.Differentials.Sum(d => d.Circuits.Count)} circuit(s) -> {output}. Check it in the editor before using it.");
+    return 0;
+}
+
 if (args is not ["info", _])
 {
-    Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | pages <file.draad> | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg>");
+    Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | pages <file.draad> | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg> | import <photo>... <out.draad> [--model id] [--save-json f] | import <board.json> <out.draad>");
     return 1;
 }
 
