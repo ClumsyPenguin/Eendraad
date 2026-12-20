@@ -45,6 +45,8 @@ public static class BoardImporter
         // a breaker that feeds a subboard is not a circuit of its own: it has no name, and its cable ends in the subboard's differential
         var attrs = new Dictionary<string, string>();
         if (c.Feeds.Count == 0) attrs["NaamKring"] = c.Name.Trim();
+        // the letter on the drawing is kept, so a breaker that feeds a subboard does not shift every letter after it
+        if (c.Feeds.Count == 0 && System.Text.RegularExpressions.Regex.IsMatch(c.Name.Trim(), "^[A-Za-z]{1,2}$")) attrs["VasteLetter"] = c.Name.Trim().ToUpperInvariant();
         if (c.RatingA is { } a) attrs["NominaleStroomsterkte"] = a.ToString(CultureInfo.InvariantCulture);
         if (c.Curve is { } curve && curve.Trim().ToUpperInvariant() is "B" or "C" or "D") attrs["Uitschakelcurve"] = curve.Trim().ToUpperInvariant();
         var id = ed.AddChild(boardId, "AutomatischeSchakelaar", attrs);
@@ -79,7 +81,9 @@ public static class BoardImporter
                 kind = "Nota";
             }
             else attrs = Attributes(item, PropertyCatalog.For(kind));
-            parent = ed.AddChild(parent, kind, attrs);
+            // a symbol without a number field of its own (solar panels) that is drawn several times becomes that many symbols in a row
+            var repeat = kind != "Nota" && item.Count is { } n and > 1 && PropertyCatalog.For(kind).All(d => d.Attribute != "Aantal") ? Math.Min(n, 50) : 1;
+            for (var i = 0; i < repeat; i++) parent = ed.AddChild(parent, kind, attrs);
         }
     }
 

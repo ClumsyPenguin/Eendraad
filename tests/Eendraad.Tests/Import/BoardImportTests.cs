@@ -100,11 +100,12 @@ public class BoardImportTests
             { "items": [ { "kind": "Schakelaar", "type": "Wissel" }, { "kind": "Lichtpunt", "type": "Spot", "count": 3 } ] },
             { "items": [ { "kind": "Toestel", "type": "Kookfornuis" } ] },
             { "items": [ { "kind": "Nota", "label": "aansluitpunt" } ] },
+            { "items": [ { "kind": "Omvormer" }, { "kind": "Zonnepaneel", "count": 3 } ] },
             { "items": [ { "kind": "Ruimtevaart" , "label": "x" } ] } ] } ] } ] }
         """;
         var flat = Flatten(DiagramReader.Read(BoardImporter.Build(BoardDescription.Parse(json))).Single()).ToList();
         var cable = flat.Single(n => n.Kind == "Leiding");
-        Assert.Equal(5, cable.Children.Count);                                          // one child per point
+        Assert.Equal(6, cable.Children.Count);                                          // one child per point
         var socket = cable.Children[0];
         Assert.Equal("Twee", socket.Attributes["Aantal"]);
         Assert.Equal("Ja", socket.Attributes["HalfWaterdicht"]);
@@ -114,8 +115,10 @@ public class BoardImportTests
         Assert.Equal("Spot", light.Attributes["Type"]);
         Assert.Equal("3", light.Attributes["Aantal"]);
         Assert.Equal("Kookfornuis", cable.Children[2].Attributes["Type"]);
-        Assert.Equal("Nota", cable.Children[4].Kind);                                  // a kind the format lacks stays visible as a note
-        Assert.Contains("Ruimtevaart", cable.Children[4].Attributes["Tekst"]);
+        Assert.Equal(3, Flatten(cable.Children[4]).Count(n => n.Kind == "Zonnepaneel"));   // one panel per panel drawn, in a row
+        Assert.Equal("Nota", cable.Children[5].Kind);                                  // a kind the format lacks stays visible as a note
+        Assert.Contains("Ruimtevaart", cable.Children[5].Attributes["Tekst"]);
+        Assert.Equal("B", flat.Single(n => n.Kind == "AutomatischeSchakelaar" && n.Attributes.ContainsKey("NaamKring")).Attributes["VasteLetter"]);
     }
 
     static IEnumerable<DiagramNode> Flatten(DiagramNode n) =>
