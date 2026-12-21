@@ -5,14 +5,14 @@
 <h1 align="center">Eendraad</h1>
 
 <p align="center">
-  An open editor for Belgian single-line electrical schemas (<i>eendraadschema</i>) and floor plans.<br>
-  Desktop, browser and iPad. Free, MIT licensed, no telemetry.
+  An editor for Belgian single-line electrical schemas (<i>eendraadschema</i>) and floor plans.<br>
+  Desktop, browser and iPad. No telemetry.
 </p>
 
 <p align="center">
   <a href="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/pages.yml"><img alt="Pages" src="https://github.com/ClumsyPenguin/Eendraad/actions/workflows/pages.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+  <a href="LICENSE"><img alt="Proprietary licence" src="https://img.shields.io/badge/licence-proprietary-lightgrey"></a>
   <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512bd4">
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20browser-lightgrey">
 </p>
@@ -100,12 +100,12 @@ Run via `dotnet run --project src/Eendraad.Cli -- <command> ...`.
 - `.draad` files hold customer data and are git-ignored.
 - `docs/FORMAT.md` documents the parts of the format this project understands.
 
-## Third-party components (all MIT)
-Avalonia, SkiaSharp, ClosedXML (and their dependencies). Some symbol geometry follows
+## Third-party components
+Avalonia, SkiaSharp and ClosedXML (MIT) and their dependencies, PDFium through Docnet.Core, and pdf.js. Some symbol geometry follows
 openscad-AREI (MIT); see `THIRD_PARTY_NOTICES.md`.
 
 ## Licence
-MIT, see `LICENSE`.
+Proprietary, all rights reserved: see `LICENSE`. Versions published earlier under the MIT License keep that licence.
 
 ## Language and theme
 
