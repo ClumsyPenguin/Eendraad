@@ -26,6 +26,7 @@ const run = async (mode, fn) => {
         const result = fn(tx.objectStore('files'));
         tx.oncomplete = () => { db.close(); resolve(result && 'result' in result ? result.result : undefined); };
         tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error('storage aborted')); };        // a full storage aborts without an error event
     });
 };
 globalThis.eendraadStore = {

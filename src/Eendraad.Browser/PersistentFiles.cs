@@ -63,6 +63,8 @@ internal static partial class PersistentFiles
         foreach (var folder in Folders.Where(Directory.Exists))
             foreach (var file in Directory.EnumerateFiles(folder))
             {
+                // exports were handed over as downloads: keeping customers' PDFs in the browser would only fill it up
+                if (Path.GetExtension(file) is ".pdf" or ".svg" or ".xlsx") continue;
                 present.Add(file);
                 var info = new FileInfo(file);
                 var signature = (info.Length, info.LastWriteTimeUtc);
