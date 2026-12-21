@@ -383,7 +383,7 @@ public partial class PlanTab : UserControl, IZoomTab
     public async Task ImportBackgroundAsync(byte[] bytes)
     {
         var page = CurrentPage();
-        if (Editor == null || page == null) return;
+        if (Editor is not { } editor || page == null) return;
         try
         {
             if (PdfImport.IsPdf(bytes))
@@ -391,8 +391,13 @@ public partial class PlanTab : UserControl, IZoomTab
                 try { bytes = await PdfImport.ToImageAsync(bytes); }
                 catch (NotSupportedException) { _session.Say(Loc.T("PDF import is not available here: save the plan as PNG or JPG first.")); return; }
             }
-            if (Background(page) is { } old) Editor.DeletePlanElement(old);               // one background per page: a new one replaces it
-            Editor.AddBackgroundImage(page, bytes);
+            // one background per page: a new one replaces it, in one undo step, and only once it turned out to be readable
+            var old = Background(page);
+            editor.Batch(() =>
+            {
+                editor.AddBackgroundImage(page, bytes);
+                if (old != null) editor.DeletePlanElement(old);
+            });
             _session.Say(Loc.T("Background added. Set its scale next."));
         }
         catch (Exception ex) { _session.Say(Loc.T("Could not import image: {0}", ex.Message)); }

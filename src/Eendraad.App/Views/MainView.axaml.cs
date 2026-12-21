@@ -419,6 +419,8 @@ public partial class MainView : UserControl
         var typing = Focused is TextBox;
         if (_session.Editor != null && !cmd && e.Key is Key.Delete or Key.Back && !typing)
         {
+            // only on the plan itself: a symbol selected there earlier must not disappear while another tab is showing
+            if (TabId(Tabs.SelectedItem as TabItem) != "Floor plan") return;
             if (PlanTabView.PointerIsOver || PlanTabView.SelectedNode != null || PlanTabView.SelectedElement != null)
             {
                 PlanTabView.DeleteSelected(); e.Handled = true; return;

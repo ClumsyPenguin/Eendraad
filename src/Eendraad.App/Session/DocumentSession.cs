@@ -108,14 +108,33 @@ public sealed class DocumentSession
     {
         if (Editor == null) return false;
         if (Path == null) return await SaveAsAsync();
-        // Keep a backup of the file as it was before the first overwrite.
-        var bak = Path + ".bak";
-        if (File.Exists(Path) && !File.Exists(bak)) File.Copy(Path, bak);
-        Editor.Save(Path);
-        _recent.Add(Path);
+        return await WriteAsync(Path, keepBackup: true);
+    }
+
+    /// <summary>Writes the document. When that fails the user is told why, the document stays unsaved and the result is false.</summary>
+    async Task<bool> WriteAsync(string path, bool keepBackup)
+    {
+        try
+        {
+            // Keep a backup of the file as it was before the first overwrite.
+            var bak = path + ".bak";
+            if (keepBackup && File.Exists(path) && !File.Exists(bak)) File.Copy(path, bak);
+            Editor!.Save(path);
+        }
+        catch (Exception ex) { Say(Loc.T("Could not save: {0}", ex.Message)); return false; }
+
+        Path = path;
+        try { _recent.Add(path); }
+        catch (Exception) { /* the document is safe; the list of recent files is not worth failing for */ }
         RecentChanged?.Invoke();
         Changed?.Invoke();
-        await Prompts.FinishWriteAsync(Path);
+        try { await Prompts.FinishWriteAsync(path); }
+        catch (Exception ex)
+        {
+            Editor.MarkDirty();                                     // the user did not get the file
+            Say(Loc.T("Could not save: {0}", ex.Message));
+            return false;
+        }
         return true;
     }
 
@@ -125,13 +144,7 @@ public sealed class DocumentSession
         if (Editor == null) return false;
         path ??= await Prompts.PickSavePathAsync(Path == null ? "new.draad" : System.IO.Path.GetFileNameWithoutExtension(Path) + ".draad", "draad");
         if (path == null) return false;
-        Editor.Save(path);
-        Path = path;
-        _recent.Add(path);
-        RecentChanged?.Invoke();
-        Changed?.Invoke();
-        await Prompts.FinishWriteAsync(path);
-        return true;
+        return await WriteAsync(path, keepBackup: false);
     }
 
     // ------------------------------------------------------------------ selection, copy/paste, favorites

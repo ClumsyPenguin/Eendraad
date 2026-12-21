@@ -1682,6 +1682,51 @@ public class AppFlowTests
         finally { PdfImport.Rasterizer = before; }
     }
 
+    [AvaloniaFact]
+    public async Task Background_AnUnreadableReplacementKeepsTheOldOne()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var tab = w.Descendants<PlanTab>().First();
+        await tab.ImportBackgroundAsync(TestPicture(600, 400));
+        await tab.ImportBackgroundAsync("not a picture at all"u8.ToArray());
+        Ui.Settle();
+        Assert.NotNull(Bg(w));
+        await tab.ImportBackgroundAsync(TestPicture(400, 400));
+        w.Editor!.Undo();                                                                    // replacing is one step
+        Assert.Equal(6667, Bg(w).Height, 0);
+    }
+
+    [AvaloniaFact]
+    public void DeleteKey_LeavesThePlanAloneWhileAnotherTabIsShowing()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        w.Descendants<PlanTab>().First().Canvas.SelectedNodeId = "c1";
+        w.SelectTab("Schema");
+        w.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        Ui.Settle();
+        Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes);
+        w.SelectTab("Floor plan");
+        w.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        Ui.Settle();
+        Assert.Empty(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Nodes);
+    }
+
+    [AvaloniaFact]
+    public void AFailedSaveSaysSoAndKeepsTheDocumentUnsaved()
+    {
+        var dir = Directory.CreateTempSubdirectory("eendraad-ui").FullName;
+        var path = Path.Combine(dir, "a.draad");
+        File.WriteAllText(path, Ui.SampleXml);
+        var w = Ui.OpenApp(path);
+        w.Editor!.SetAttribute("b1", "NominaleStroomsterkte", "16");
+        Directory.Delete(dir, true);                                                         // the USB stick was pulled out
+        w.Click(w.Find<Button>("SaveButton"));
+        Assert.Contains("Could not save", w.Find<TextBlock>("Status").Text);
+        Assert.True(w.Editor.Dirty);
+    }
+
     // ---- the schema is the editor: the Diagram tab is gone
 
     [AvaloniaFact]

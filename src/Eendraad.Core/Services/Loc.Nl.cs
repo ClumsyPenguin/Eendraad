@@ -312,6 +312,7 @@ public static partial class Loc
         ["No circuits found: add circuit breakers with a circuit name (NaamKring)."] = "Geen kringen gevonden: voeg automaten met een kringnaam (NaamKring) toe.",
         ["Circuits {0} have no differential (residual current) device above them."] = "Kringen {0} hebben geen verliesstroomschakelaar boven zich.",
         ["The sensitivity (mA) of this differential is not filled in: read it on the device."] = "De gevoeligheid (mA) van deze verliesstroomschakelaar is niet ingevuld: lees ze af op het toestel.",
+        ["Could not save: {0}"] = "Opslaan mislukt: {0}",
         ["No cable (Leiding) with type and cross-section is drawn."] = "Er is geen leiding met type en doorsnede getekend.",
         ["Breaker {0} A is above the usual maximum of {1} A for {2} mm² (depends on the installation method)."] = "Automaat van {0} A is hoger dan het gebruikelijke maximum van {1} A voor {2} mm² (hangt af van de plaatsingswijze).",
         ["Cable has {0} conductors but the installation is set to {1}P: check the supply type on the Document tab."] = "De kabel heeft {0} geleiders maar de installatie staat op {1}P: controleer het type voeding op het tabblad Document.",

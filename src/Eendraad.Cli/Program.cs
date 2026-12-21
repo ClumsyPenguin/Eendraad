@@ -125,10 +125,10 @@ if (args is ["import", ..] && args.Length >= 3)
     {
         var key = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
         if (string.IsNullOrWhiteSpace(key)) { Console.Error.WriteLine("Set ANTHROPIC_API_KEY to read photos."); return 1; }
-        string Media(string f) => Path.GetExtension(f).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", ".gif" => "image/gif", _ => "image/jpeg" };
+        string Media(string f) => Path.GetExtension(f).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", ".gif" => "image/gif", ".pdf" => "application/pdf", _ => "image/jpeg" };
         var photos = inputs.Select(f => (File.ReadAllBytes(f), Media(f))).ToList();
-        Console.WriteLine($"Sending {photos.Count} photo(s) to {model} ...");
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        Console.WriteLine($"Sending {photos.Count} file(s) to {model} ...");
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         board = await new Eendraad.Core.Import.AnthropicBoardReader(http, key, model).ReadAsync(photos);
     }
     if (saveJson != null) File.WriteAllText(saveJson, board.ToJson());
@@ -141,7 +141,7 @@ static int Count(IEnumerable<Eendraad.Core.Import.DifferentialInfo> ds) => ds.Su
 
 if (args is not ["info", _])
 {
-    Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | pages <file.draad> | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg> | import <photo>... <out.draad> [--model id] [--save-json f] | import <board.json> <out.draad>");
+    Console.Error.WriteLine("usage: eendraad info <file.draad> | svg <file.draad> <out.svg> | plan <file.draad> <page#> <out.svg> | xlsx|pdf <file.draad> <out> [--parts] | pages <file.draad> | verify <file.draad> | checks <file.draad> | icon <out.png> | symbols <out.svg> | import <photo|pdf>... <out.draad> [--model id] [--save-json f] | import <board.json> <out.draad>");
     return 1;
 }
 

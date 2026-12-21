@@ -41,14 +41,14 @@ public sealed class AnthropicBoardReader
         foreach (var (bytes, mediaType) in photos)
             content.Add(new JsonObject
             {
-                ["type"] = "image",
+                ["type"] = mediaType == "application/pdf" ? "document" : "image",
                 ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = mediaType, ["data"] = Convert.ToBase64String(bytes) },
             });
         content.Add(new JsonObject { ["type"] = "text", ["text"] = "Read this Belgian electrical distribution board and report it with the tool." });
         return new JsonObject
         {
             ["model"] = _model,
-            ["max_tokens"] = 4096,
+            ["max_tokens"] = 16000,
             ["system"] = Prompt,
             ["tools"] = new JsonArray(new JsonObject
             {
@@ -64,6 +64,8 @@ public sealed class AnthropicBoardReader
     internal static BoardDescription ParseResponse(string json)
     {
         var root = JsonNode.Parse(json) ?? throw new InvalidDataException("Empty response.");
+        if (root["stop_reason"]?.GetValue<string>() == "max_tokens")
+            throw new InvalidDataException("The board is too large to read in one go: the answer was cut off. Send fewer photos or pages at a time.");
         var tool = (root["content"] as JsonArray)?.FirstOrDefault(c => c?["type"]?.GetValue<string>() == "tool_use")
                    ?? throw new InvalidDataException("The model did not report a board.");
         return BoardDescription.Parse(tool["input"]!.ToJsonString());

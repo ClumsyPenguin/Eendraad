@@ -48,7 +48,9 @@ public sealed class ViewPrompts(Control owner, Func<string, Task<UnsavedChoice>>
 
     public async Task<string?> PickSavePathAsync(string suggestedFileName, string extension)
     {
-        if (InBrowser) return TempPath(suggestedFileName);       // the save dialog comes after the file is written (FinishWriteAsync)
+        // The save dialog comes after the file is written (FinishWriteAsync). Every new document is suggested the same name, so a
+        // document gets a free one: otherwise it would replace an earlier document in the browser's storage without asking.
+        if (InBrowser) return extension == "draad" ? RecentFiles.FreePath(TempPath(suggestedFileName)) : TempPath(suggestedFileName);
 
         var file = await Storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
