@@ -68,6 +68,9 @@ public sealed class DocumentSession
 
     public void New() => Attach(DraadDocument.CreateNew(), null);
 
+    /// <summary>Opens a document that the program made itself (an import): it has no file yet and counts as unsaved.</summary>
+    public void OpenUnsaved(DraadDocument document) { Attach(document, null); Editor!.MarkDirty(); }
+
     /// <summary>Opens an autosaved copy as an unsaved document that carries the name of the file it came from.</summary>
     public void Restore(string autosavePath, string? originalPath)
     {

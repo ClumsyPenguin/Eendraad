@@ -32,3 +32,11 @@ jobs:
         run: |
           dotnet test tests/Eendraad.Tests --configuration Release
           dotnet test tests/Eendraad.UiTests --configuration Release
+      # what the program looked like during the UI tests: look at it, do not trust coordinates
+      - name: Keep the screenshots
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: tests/Eendraad.UiTests/bin/**/artifacts/
+          retention-days: 7

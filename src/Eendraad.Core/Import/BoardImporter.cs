@@ -8,6 +8,9 @@ namespace Eendraad.Core.Import;
 /// <summary>Turns a <see cref="BoardDescription"/> into a new document: a board, its differentials and a circuit breaker per circuit.</summary>
 public static class BoardImporter
 {
+    /// <summary>How a note starts that lists what still has to be checked after an import.</summary>
+    public const string CheckMark = "Check: ";
+
     static readonly string[] DifferentialTypes = { "Type A", "Type AC", "Type B", "Type F" };
 
     public static DraadDocument Build(BoardDescription board)
@@ -37,8 +40,9 @@ public static class BoardImporter
         var check = new List<string>();
         if (diff.SensitivityMa is not > 0) check.Add("sensitivity_ma");
         if (!DifferentialTypes.Any(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase))) check.Add("type");
+        if (diff.RatingA is null) check.Add("rating_a");
         if (check.Count > 0)
-            ed.AddChild(diffId, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: " + string.Join(", ", check) }, satellite: true);
+            ed.AddChild(diffId, "Nota", new Dictionary<string, string> { ["Tekst"] = CheckMark + string.Join(", ", check) }, satellite: true);
         var circuitBoard = ed.AddChild(diffId, "Verdeelbord");
         foreach (var c in diff.Circuits) AddCircuit(ed, circuitBoard, c);
         foreach (var sub in diff.Differentials) AddDifferential(ed, circuitBoard, sub);
@@ -65,7 +69,7 @@ public static class BoardImporter
 
         // a circuit the reader was unsure about carries a note, so the user checks it in the editor
         if (c.Uncertain.Count > 0)
-            ed.AddChild(id, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: " + string.Join(", ", c.Uncertain) }, satellite: true);
+            ed.AddChild(id, "Nota", new Dictionary<string, string> { ["Tekst"] = CheckMark + string.Join(", ", c.Uncertain) }, satellite: true);
     }
 
     static readonly string[] CountWords = ["Een", "Twee", "Drie", "Vier", "Vijf", "Zes", "Zeven", "Acht", "Negen", "Tien"];
