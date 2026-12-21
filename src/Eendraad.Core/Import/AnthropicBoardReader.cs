@@ -31,7 +31,7 @@ public sealed class AnthropicBoardReader
         request.Headers.Add("anthropic-version", "2023-06-01");
         using var response = await _http.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) throw new HttpRequestException($"The model service answered {(int)response.StatusCode}: {body}");
+        if (!response.IsSuccessStatusCode) throw new HttpRequestException($"The model service answered {(int)response.StatusCode}: {body}", null, response.StatusCode);
         return ParseResponse(body);
     }
 

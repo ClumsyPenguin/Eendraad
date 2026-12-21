@@ -125,8 +125,7 @@ if (args is ["import", ..] && args.Length >= 3)
     {
         var key = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
         if (string.IsNullOrWhiteSpace(key)) { Console.Error.WriteLine("Set ANTHROPIC_API_KEY to read photos."); return 1; }
-        string Media(string f) => Path.GetExtension(f).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", ".gif" => "image/gif", ".pdf" => "application/pdf", _ => "image/jpeg" };
-        var photos = inputs.Select(f => (File.ReadAllBytes(f), Media(f))).ToList();
+        var photos = inputs.Select(f => Eendraad.Core.Import.ImportFile.From(f, File.ReadAllBytes(f))).Select(f => (f.Bytes, f.MediaType)).ToList();
         Console.WriteLine($"Sending {photos.Count} file(s) to {model} ...");
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         board = await new Eendraad.Core.Import.AnthropicBoardReader(http, key, model).ReadAsync(photos);

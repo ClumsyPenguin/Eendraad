@@ -103,7 +103,7 @@ public class BoardImportTests
     [Fact]
     public void UnreadSensitivityIsLeftOutAndFlaggedNeverGuessed()
     {
-        const string json = """{ "differentials": [ { "type": "Type A", "circuits": [ { "name": "Keuken" } ] }, { "sensitivity_ma": 300, "type": "Type A", "circuits": [ { "name": "Oven" } ] } ] }""";
+        const string json = """{ "differentials": [ { "rating_a": 40, "type": "Type A", "circuits": [ { "name": "Keuken" } ] }, { "rating_a": 40, "sensitivity_ma": 300, "type": "Type A", "circuits": [ { "name": "Oven" } ] } ] }""";
         var arei = AreiBuilder.Build(DiagramReader.Read(BoardImporter.Build(BoardDescription.Parse(json))));
         var unread = arei.Boards.Single(b => b.Circuits.Any(c => c.Name == "Keuken")).Differential!;
         Assert.DoesNotContain("VerliesStroomsterkte", unread.Attributes.Keys);
