@@ -1,4 +1,5 @@
 using System.Globalization;
+using Eendraad.Core.Import;
 
 namespace Eendraad.Core.Checks;
 
@@ -45,6 +46,17 @@ public static class AreiChecks
         return double.TryParse(cableText[(i + 1)..].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 
+    /// <summary>What an import left in a "Check: ..." note on a breaker, in words (a missing sensitivity has a finding of its own).</summary>
+    static string LeftOpen(DiagramNode breaker) => string.Join(", ", breaker.Satellites
+        .Where(s => s.Kind == "Nota").Select(s => s.Attributes.GetValueOrDefault("Tekst") ?? "").Where(t => t.StartsWith(BoardImporter.CheckMark, StringComparison.Ordinal))
+        .SelectMany(t => t[BoardImporter.CheckMark.Length..].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        .Where(k => k != "sensitivity_ma")
+        .Select(k => k switch
+        {
+            "type" => Loc.T("Type"), "rating_a" => Loc.T("Rating (A)"), "name" => Loc.T("Name"), "curve" => Loc.T("Curve"),
+            "cable_type" => Loc.T("Cable type"), "cross_section_mm2" => Loc.T("Section (mm²)"), _ => k,
+        }));
+
     public static List<Finding> Run(AreiDocument doc, DocumentInfo? info, FloorPlan? plan = null)
     {
         var list = new List<Finding>();
@@ -59,9 +71,14 @@ public static class AreiChecks
             if (board.Differential is { } differential && string.IsNullOrWhiteSpace(differential.Attributes.GetValueOrDefault("VerliesStroomsterkte")))
                 list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("The sensitivity (mA) of this differential is not filled in: read it on the device."), differential.Id));
 
+            if (board.Differential != null && LeftOpen(board.Differential) is { Length: > 0 } open)
+                list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("Not checked since the import: {0}. Correct it, then delete the note.", open), board.Differential.Id));
+
             foreach (var c in board.Circuits)
             {
                 var where = Loc.T("Circuit {0} ({1})", c.Letter, c.Name);
+                if (!ReferenceEquals(c.Breaker, board.Differential) && LeftOpen(c.Breaker) is { Length: > 0 } unsure)
+                    list.Add(new(Severity.Warning, where, Loc.T("Not checked since the import: {0}. Correct it, then delete the note.", unsure), c.Breaker.Id));
                 if (c.CableText.Length == 0 && c.Points.Count > 0)
                     list.Add(new(Severity.Warning, where, Loc.T("No cable (Leiding) with type and cross-section is drawn."), c.Breaker.Id));
 
