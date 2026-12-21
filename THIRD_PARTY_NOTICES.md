@@ -28,6 +28,15 @@ The shapes were re-drawn in this project's own drawing code; no source file was 
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+## Libraries shipped with the program (MIT)
+
+- **Avalonia** <https://github.com/AvaloniaUI/Avalonia>: Copyright (c) AvaloniaUI OÜ, All Rights Reserved
+- **SkiaSharp** <https://github.com/mono/SkiaSharp>: Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation
+- **ClosedXML** <https://github.com/ClosedXML/ClosedXML>: Copyright (c) 2016 ClosedXML
+- **Docnet.Core** <https://github.com/GowenGit/docnet>: Copyright (c) 2018 Modestas Petravicius
+
+Each of these is licensed under the MIT terms printed above under openscad-AREI, with its own copyright notice as listed here.
+
 ## PDF import
 
 - **pdf.js** (Mozilla, Apache-2.0), bundled in the browser build under `src/Eendraad.Browser/wwwroot/pdfjs` (its licence file is next to it),
