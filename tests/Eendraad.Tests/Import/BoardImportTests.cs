@@ -52,6 +52,15 @@ public class BoardImportTests
     }
 
     [Fact]
+    public void APdfIsSentAsADocumentAndACutOffAnswerIsRefused()
+    {
+        var body = new AnthropicBoardReader(new HttpClient(), "k").BuildRequest(new[] { (new byte[] { 1 }, "application/pdf") });
+        Assert.Equal("document", body["messages"]![0]!["content"]![0]!["type"]!.GetValue<string>());
+        // half a board must not pass for a whole one
+        Assert.Throws<InvalidDataException>(() => AnthropicBoardReader.ParseResponse("""{ "stop_reason": "max_tokens", "content": [ { "type": "tool_use", "input": { "differentials": [] } } ] }"""));
+    }
+
+    [Fact]
     public async Task SendsPhotosAndKeyAndForcesTheTool()
     {
         var handler = new Capture();

@@ -41,7 +41,28 @@ public sealed class DraadDocument
         new("GrondplanPage", new XAttribute("Id", Guid.NewGuid().ToString()),
             new XElement("Muren"), new XElement("GrondplanElementen"), new XElement("GrondplanNodes"));
 
-    public void Save(string path) => Xml.Save(path, SaveOptions.DisableFormatting);
+    /// <summary>
+    /// Writes the document next to its destination first and then puts it in place, so a full disk or a crash halfway never leaves a
+    /// damaged file where a good one was.
+    /// </summary>
+    public void Save(string path)
+    {
+        var target = Path.GetFullPath(path);
+        if (File.Exists(target)) target = File.ResolveLinkTarget(target, returnFinalTarget: true)?.FullName ?? target;
+        var temp = $"{target}.{Guid.NewGuid():N}.tmp";
+        try { using var probe = File.Create(temp); }
+        catch (UnauthorizedAccessException)
+        {
+            Xml.Save(target, SaveOptions.DisableFormatting);       // a folder that only allows changing existing files
+            return;
+        }
+        try
+        {
+            Xml.Save(temp, SaveOptions.DisableFormatting);
+            File.Move(temp, target, overwrite: true);
+        }
+        finally { File.Delete(temp); }                              // gone already when all went well
+    }
 
     public XElement Root => Xml.Root ?? throw new InvalidDataException("Missing root element.");
 

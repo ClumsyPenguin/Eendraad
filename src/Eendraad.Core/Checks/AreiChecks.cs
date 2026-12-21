@@ -54,7 +54,7 @@ public static class AreiChecks
 
         foreach (var board in doc.Boards)
         {
-            if (board.Differential == null && board.Circuits.Count > 0)
+            if (board.ProtectedBy == null && board.Circuits.Count > 0)
                 list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("Circuits {0} have no differential (residual current) device above them.", string.Join(", ", board.Circuits.Select(c => c.Letter))), board.Circuits[0].Breaker.Id));
             if (board.Differential is { } differential && string.IsNullOrWhiteSpace(differential.Attributes.GetValueOrDefault("VerliesStroomsterkte")))
                 list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("The sensitivity (mA) of this differential is not filled in: read it on the device."), differential.Id));
@@ -80,7 +80,7 @@ public static class AreiChecks
                 if (c.Name.Length == 0)
                     list.Add(new(Severity.Warning, where, Loc.T("Circuit has no name."), c.Breaker.Id));
 
-                if (board.Differential?.Attributes.GetValueOrDefault("VerliesStroomsterkte") is { } ma && int.TryParse(ma, out var m) && m > 30
+                if (board.ProtectedBy?.Attributes.GetValueOrDefault("VerliesStroomsterkte") is { } ma && int.TryParse(ma, out var m) && m > 30
                     && c.Points.Any(p => p.Items.Any(i => i.Node.Kind == "Contactdoos")))
                     list.Add(new(Severity.Info, where,
                         Loc.T("Socket circuit on a {0} mA differential: check the residual-current protection required for this type of building.", m), c.Breaker.Id));
