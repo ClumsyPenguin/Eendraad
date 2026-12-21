@@ -1,7 +1,7 @@
 {
   "name": "Eendraad",
   "short_name": "Eendraad",
-  "description": "Open editor for Belgian single-line electrical schemas and floor plans.",
+  "description": "Editor for Belgian single-line electrical schemas and floor plans.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
