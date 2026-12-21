@@ -85,7 +85,7 @@ public sealed class AnthropicBoardReader
             "rating_a": { "type": "integer" },
             "meter": { "type": "boolean", "description": "true when a kWh meter is drawn directly above this differential" },
             "differentials": { "type": "array", "description": "differentials on the same board that serve only some of the circuits; the circuits listed in 'circuits' hang straight on this differential", "items": { "$ref": "#/$defs/differential" } },
-            "sensitivity_ma": { "type": "integer", "description": "usually 30, 100 or 300" },
+            "sensitivity_ma": { "type": "integer", "description": "as printed on the device or drawing, usually 30, 100 or 300; leave out when you cannot read it" },
             "type": { "type": "string", "enum": ["Type A", "Type AC", "Type B", "Type F"] },
             "circuits": {
               "type": "array",

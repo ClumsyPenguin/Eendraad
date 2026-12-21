@@ -26,15 +26,19 @@ public static class BoardImporter
     {
         var attrs = new Dictionary<string, string>
         {
-            ["VerliesStroomsterkte"] = (diff.SensitivityMa ?? 30).ToString(CultureInfo.InvariantCulture),
             ["VerliesstroomschakelaarType"] = DifferentialTypes.FirstOrDefault(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase)) ?? "Type A",
         };
+        // an unread sensitivity is left out, never guessed: 30 mA on paper that is 300 mA on the wall is dangerous
+        if (diff.SensitivityMa is { } ma and > 0) attrs["VerliesStroomsterkte"] = ma.ToString(CultureInfo.InvariantCulture);
         if (diff.RatingA is { } r) attrs["NominaleStroomsterkte"] = r.ToString(CultureInfo.InvariantCulture);
         if (diff.Meter) parentId = ed.AddChild(parentId, "Teller");
         var diffId = ed.AddChild(parentId, "AutomatischeSchakelaar", attrs);
-        // the default type is a guess, so a differential whose type was not read says so
-        if (!DifferentialTypes.Any(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase)))
-            ed.AddChild(diffId, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: type" }, satellite: true);
+        // what was not read is said in a note (the default type is a guess)
+        var check = new List<string>();
+        if (diff.SensitivityMa is not > 0) check.Add("sensitivity_ma");
+        if (!DifferentialTypes.Any(t => t.Equals(diff.Type, StringComparison.OrdinalIgnoreCase))) check.Add("type");
+        if (check.Count > 0)
+            ed.AddChild(diffId, "Nota", new Dictionary<string, string> { ["Tekst"] = "Check: " + string.Join(", ", check) }, satellite: true);
         var circuitBoard = ed.AddChild(diffId, "Verdeelbord");
         foreach (var c in diff.Circuits) AddCircuit(ed, circuitBoard, c);
         foreach (var sub in diff.Differentials) AddDifferential(ed, circuitBoard, sub);
