@@ -92,6 +92,34 @@ public class BoardImportTests
     }
 
     [Fact]
+    public void UnreadSensitivityIsLeftOutAndFlaggedNeverGuessed()
+    {
+        const string json = """{ "differentials": [ { "type": "Type A", "circuits": [ { "name": "Keuken" } ] }, { "sensitivity_ma": 300, "type": "Type A", "circuits": [ { "name": "Oven" } ] } ] }""";
+        var arei = AreiBuilder.Build(DiagramReader.Read(BoardImporter.Build(BoardDescription.Parse(json))));
+        var unread = arei.Boards.Single(b => b.Circuits.Any(c => c.Name == "Keuken")).Differential!;
+        Assert.DoesNotContain("VerliesStroomsterkte", unread.Attributes.Keys);
+        Assert.Contains(unread.Satellites, s => s.Attributes["Tekst"] == "Check: sensitivity_ma");
+        var read = arei.Boards.Single(b => b.Circuits.Any(c => c.Name == "Oven")).Differential!;
+        Assert.Equal("300", read.Attributes["VerliesStroomsterkte"]);
+        Assert.DoesNotContain(read.Satellites, s => s.Kind == "Nota");
+        Assert.Equal(unread.Id, AreiChecks.Run(arei, null).Single(f => f.Message.Contains("sensitivity")).NodeId);   // only the unread one
+    }
+
+    [Fact]
+    public void CircuitAfterASubboardFeederStaysOnItsOwnDifferential()
+    {
+        const string json = """
+        { "differentials": [ { "sensitivity_ma": 300, "circuits": [
+            { "name": "Bord", "feeds": [ { "sensitivity_ma": 30, "circuits": [ { "name": "Tuinhuis" } ] } ] },
+            { "name": "Keuken" } ] } ] }
+        """;
+        var arei = AreiBuilder.Build(DiagramReader.Read(BoardImporter.Build(BoardDescription.Parse(json))));
+        var kitchen = arei.Boards.Single(b => b.Circuits.Any(c => c.Name == "Keuken"));
+        Assert.Equal("300", kitchen.Differential!.Attributes["VerliesStroomsterkte"]);
+        Assert.Single(kitchen.Circuits);
+    }
+
+    [Fact]
     public void PointsBecomeSymbolsOnTheCable()
     {
         const string json = """

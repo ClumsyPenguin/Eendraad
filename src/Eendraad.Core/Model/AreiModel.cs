@@ -105,18 +105,28 @@ public static class AreiBuilder
 
     static string A(DiagramNode n, string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
 
+    /// <summary>
+    /// True for a residual current device: a breaker with a sensitivity, or one without a circuit name that only states its
+    /// differential type (its sensitivity is not known yet, for example after an import).
+    /// </summary>
+    public static bool IsDifferential(DiagramNode n) =>
+        n.Kind == "AutomatischeSchakelaar"
+        && (A(n, "VerliesStroomsterkte").Length > 0 || (A(n, "VerliesstroomschakelaarType").Length > 0 && A(n, "NaamKring").Length == 0));
+
     public static AreiDocument Build(IEnumerable<DiagramNode> roots, int poles = Poles)
     {
         var doc = new AreiDocument();
         var pending = new List<(AreiBoard Board, DiagramNode Breaker)>();
-        AreiBoard? current = null;
+        AreiBoard? unprotected = null;                       // holds the circuits that have no differential above them
 
-        void Walk(DiagramNode n, DiagramNode? parent, DiagramNode? meter)
+        // "above" is the board of the closest differential above the node. It is passed down, not remembered, so a circuit drawn
+        // after a differential (or after a subboard) is never counted as protected by it.
+        void Walk(DiagramNode n, DiagramNode? parent, DiagramNode? meter, AreiBoard? above)
         {
             if (n.Kind == "Teller") meter = n;
-            if (n.Kind == "AutomatischeSchakelaar" && A(n, "VerliesStroomsterkte").Length > 0)
+            if (IsDifferential(n))
             {
-                current = new AreiBoard
+                above = new AreiBoard
                 {
                     Differential = n,
                     Feeder = parent?.Kind == "Leiding" ? CableText(parent) : "",
@@ -125,18 +135,19 @@ public static class AreiBuilder
                     FeederCable = parent?.Kind == "Leiding" ? parent : null,
                     Poles = poles,
                 };
-                doc.Boards.Add(current);
+                doc.Boards.Add(above);
             }
             else if (n.Kind == "AutomatischeSchakelaar" && A(n, "NaamKring").Length > 0)
             {
-                if (current == null) { current = new AreiBoard { Poles = poles }; doc.Boards.Add(current); }
-                current.BoardNode ??= parent;
-                pending.Add((current, n));
+                var board = above ?? unprotected;
+                if (board == null) { board = unprotected = new AreiBoard { Poles = poles }; doc.Boards.Add(board); }
+                board.BoardNode ??= parent;
+                pending.Add((board, n));
                 return;
             }
-            foreach (var c in n.Children.Concat(n.Satellites)) Walk(c, n, meter);
+            foreach (var c in n.Children.Concat(n.Satellites)) Walk(c, n, meter, above);
         }
-        foreach (var r in roots) Walk(r, null, null);
+        foreach (var r in roots) Walk(r, null, null, null);
 
         // Letters: a fixed letter (VasteLetter) is kept; every other circuit takes the first free letter.
         var taken = new HashSet<string>(pending.Select(p => A(p.Breaker, "VasteLetter")).Where(l => l.Length > 0), StringComparer.OrdinalIgnoreCase);

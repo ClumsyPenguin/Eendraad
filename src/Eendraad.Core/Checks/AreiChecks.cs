@@ -55,7 +55,9 @@ public static class AreiChecks
         foreach (var board in doc.Boards)
         {
             if (board.Differential == null && board.Circuits.Count > 0)
-                list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("Circuits {0}–{1} have no differential (residual current) device above them.", board.Circuits[0].Letter, board.Circuits[^1].Letter), board.Circuits[0].Breaker.Id));
+                list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("Circuits {0} have no differential (residual current) device above them.", string.Join(", ", board.Circuits.Select(c => c.Letter))), board.Circuits[0].Breaker.Id));
+            if (board.Differential is { } differential && string.IsNullOrWhiteSpace(differential.Attributes.GetValueOrDefault("VerliesStroomsterkte")))
+                list.Add(new(Severity.Warning, Loc.T("Board"), Loc.T("The sensitivity (mA) of this differential is not filled in: read it on the device."), differential.Id));
 
             foreach (var c in board.Circuits)
             {
