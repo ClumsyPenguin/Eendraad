@@ -3,6 +3,6 @@
     <Version>0.1.0</Version>
     <Authors>Eendraad contributors</Authors>
     <Product>Eendraad</Product>
-    <Copyright>Copyright (c) 2026 Seppe Geerinckx. All rights reserved.</Copyright>
+    <Copyright>MIT licensed</Copyright>
   </PropertyGroup>
 </Project>
