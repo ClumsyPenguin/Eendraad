@@ -11,6 +11,9 @@ public static class PdfExport
     /// <summary>One page of the document: its type (for the title block) and how to draw its content.</summary>
     public sealed record PageSpec(string Type, Action<SKCanvas> Draw, SchemaPage? Schema = null);
 
+    /// <summary>The <see cref="PageSpec.Type"/> of a floor plan page.</summary>
+    public const string SituationPlanType = "Situatieschema";
+
     static (SKTypeface Regular, SKTypeface Bold) FontPair() => (Fonts.Regular, Fonts.Bold);
 
     /// <summary>The ordered pages of the AREI document: schema, situation plans, circuit list, parts list.</summary>
@@ -26,7 +29,7 @@ public static class PdfExport
             foreach (var pg in plan.Pages.Where(PlanRenderer.HasContent))
             {
                 var page = pg;
-                pages.Add(new("Situatieschema", c => PlanRenderer.Draw(c, regular, bold, page, arei, byId)));
+                pages.Add(new(SituationPlanType, c => PlanRenderer.Draw(c, regular, bold, page, arei, byId)));
             }
         for (var i = 0; i < CircuitListPage.PageCount(arei); i++)
         {
