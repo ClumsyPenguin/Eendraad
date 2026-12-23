@@ -105,8 +105,39 @@ public partial class NodePanel : UserControl
     }
 
     /// <summary>Which tab is showing: adding symbols below a node, and the structure list, belong to the schema tab (the plan has its own palette).</summary>
+    ScrollViewer? _libraryScroll;
+    Border? _leftPanel;
+
+    bool _schemaShown = true, _wide;
+
+    /// <summary>A narrow window has no room for a panel on each side: the library then stays in the right one.</summary>
+    public void SetWindowWidth(double width)
+    {
+        _wide = width >= 1100;
+        PlaceLibrary(_schemaShown && _wide);
+    }
+
+    /// <summary>The panel left of the schema, which holds the library while that tab is shown.</summary>
+    public Control LeftPanel => _leftPanel ??= new Border
+    {
+        Name = "LeftPanel", Width = 300, Padding = new Avalonia.Thickness(10), BorderThickness = new Avalonia.Thickness(0, 0, 1, 0),
+        BorderBrush = Avalonia.Media.Brushes.Gray, IsVisible = false,
+        Child = _libraryScroll = new ScrollViewer(),
+    };
+
+    void PlaceLibrary(bool left)
+    {
+        _ = LeftPanel;
+        _leftPanel!.IsVisible = left;
+        if (left == ReferenceEquals(_libraryScroll!.Content, Library)) return;
+        if (left) { Scrolled.Children.Remove(Library); _libraryScroll.Content = Library; }
+        else { _libraryScroll.Content = null; Scrolled.Children.Add(Library); }
+    }
+
     public void SetTab(string header)
     {
+        _schemaShown = header == "Schema";
+        PlaceLibrary(_schemaShown && _wide);
         AddSection.IsVisible = StructureSection.IsVisible = header == "Schema";
         if (header != "Floor plan" && _planMode) { _planMode = false; Refresh(); }
     }

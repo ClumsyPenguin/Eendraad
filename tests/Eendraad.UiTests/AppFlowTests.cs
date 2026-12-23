@@ -1472,6 +1472,30 @@ public class AppFlowTests
         Assert.Equal("Import image…", (string)w.Find<Button>("BgImportButton").Content!);
     }
 
+    // ---- layout: pick on the left, draw in the middle, properties on the right
+
+    [AvaloniaFact]
+    public void Schema_TheLibraryIsLeftOfTheDrawingAndOnlyPropertiesAreRightOfIt()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
+        double X(string name) => w.Find<Control>(name).CenterIn(w).X;
+        var drawing = w.Find<ScrollViewer>("SchemaScroll").CenterIn(w).X;
+
+        Assert.True(X("SymbolSearch") < drawing);
+        Assert.True(X("StructureSection") < drawing);
+        Assert.True(X("SelTitle") > drawing);
+
+        w.SelectTab("Floor plan");                                  // there the panel is as it was, on the right
+        Assert.False(w.Find<Border>("LeftPanel").IsEffectivelyVisible);
+        Assert.True(X("FavoritesExpander") > w.Bounds.Width / 2);
+        w.SelectTab("Schema");
+        Assert.True(X("SymbolSearch") < w.Bounds.Width / 2);
+
+        w.Width = 900; Ui.Settle();                                 // too narrow for a panel on each side
+        Assert.False(w.Find<Border>("LeftPanel").IsEffectivelyVisible);
+        Assert.True(X("SymbolSearch") > w.Bounds.Width / 2);
+    }
+
     // ---- importing pictures
 
     [AvaloniaFact]

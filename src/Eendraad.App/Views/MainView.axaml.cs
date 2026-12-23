@@ -29,6 +29,8 @@ public partial class MainView : UserControl
         PlanTabView.Bind(_session);
         DocumentTabView.Bind(_session, _commits);
         SidePanel.Bind(_session, _commits, PlanTabView);
+        LeftHost.Content = SidePanel.LeftPanel;
+        SizeChanged += (_, e) => SidePanel.SetWindowWidth(e.NewSize.Width);
         Tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, Tabs)) UpdateTabContext(); };
         ChecksTabView.FindingActivated += JumpTo;
         UpdateTabContext();
