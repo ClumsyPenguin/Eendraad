@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Eendraad.Core.Rendering.Page;
 using Eendraad.Core.Rendering.Schema;
 using SkiaSharp;
@@ -207,7 +208,32 @@ public partial class SchemaTab : UserControl, IZoomTab
         }
     }
 
-    public void ZoomBy(double factor) { _zoom = Math.Clamp(Zoom * factor, 0.3, 6); Render(); }
+    /// <summary>
+    /// Zooming stretches the picture that is there at once, and draws it sharp afterwards: the wheel sends a burst of steps, and
+    /// drawing the page for each of them would freeze the window.
+    /// </summary>
+    public void ZoomBy(double factor)
+    {
+        _zoom = Math.Clamp(Zoom * factor, 0.3, 6);
+        if (SchemaImage.Source == null) { Render(); return; }
+        ShowAt(_zoom);
+        _redraw ??= new(TimeSpan.FromMilliseconds(150), Avalonia.Threading.DispatcherPriority.Background, (_, _) => { _redraw!.Stop(); Render(); });
+        _redraw.Stop();
+        _redraw.Start();
+    }
+
+    Avalonia.Threading.DispatcherTimer? _redraw;
+
+    /// <summary>Gives the picture, its outlines and hit testing this zoom.</summary>
+    void ShowAt(double z)
+    {
+        _shownZoom = z;
+        SchemaImage.Width = PageGeometry.W * z;
+        SchemaImage.Height = PageGeometry.H * z;
+        _ghost.IsVisible = false;
+        ShowSelection();
+        UpdateLabel();
+    }
     public void Fit() { _zoom = 0; Render(); }
 
     void UpdateLabel() => SchemaZoomLabel.Text = $"{Zoom * 100:0}%";
@@ -234,30 +260,51 @@ public partial class SchemaTab : UserControl, IZoomTab
     void Render()
     {
         var i = SchemaPageBox.SelectedIndex;
-        if (_building || i < 0 || i >= _pages.Count) { SchemaImage.Source = null; _labels = []; return; }
+        if (_building || i < 0 || i >= _pages.Count) { Show(null); _labels = []; return; }
+        _redraw?.Stop();
         try
         {
             _labels = Perf.Measure("    label boxes", () => PdfExport.LabelBoxes(_pages[i]));
             _items = Perf.Measure("    item boxes", () => PdfExport.ItemBoxes(_pages[i]));
             _content = ContentOf(_items.Select(x => x.Rect).Concat(_labels.Select(l => l.Rect)));
             var z = Zoom;
-            _shownZoom = z;
-            // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
-            var png = Perf.Measure("    render png", () => PdfExport.RenderPng(_pages[i], _numbers[i], _total, _info, (float)Math.Clamp(z * 1.5, 1.5, 6)));
-            SchemaImage.Source = Perf.Measure("    decode png", () => new Bitmap(new MemoryStream(png)));
-            SchemaImage.Width = PageGeometry.W * z;
-            SchemaImage.Height = PageGeometry.H * z;
+            // Draw at the size it is shown (with some headroom for a scaled screen) so text stays sharp when zoomed in.
+            var scale = (float)Math.Clamp(z * Math.Max(1.25, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1), 1.5, 5);
+            Show(Perf.Measure("    draw page", () => DrawBitmap(_pages[i], _numbers[i], scale)));
+            ShowAt(z);
             if (_zoom <= 0 && _content is { } c)
             {
                 SchemaScroll.UpdateLayout();
                 var v = SchemaScroll.Viewport;
                 SchemaScroll.Offset = new Vector(Math.Max(0, c.MidX * z - v.Width / 2), Math.Max(0, c.MidY * z - v.Height / 2));
             }
-            _ghost.IsVisible = false;
-            ShowSelection();
-            UpdateLabel();
         }
         catch (Exception ex) { _session.Say(Loc.T("Preview failed: {0}", ex.Message)); }
+    }
+
+    /// <summary>
+    /// Draws a page straight into the bitmap that goes on screen. Going through a PNG costs several times as long as the drawing
+    /// itself, all of it on the UI thread.
+    /// </summary>
+    WriteableBitmap DrawBitmap(PdfExport.PageSpec page, int number, float scale)
+    {
+        var size = new PixelSize((int)(PageGeometry.W * scale), (int)(PageGeometry.H * scale));
+        var bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var buffer = bitmap.Lock();
+        using var surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul), buffer.Address, buffer.RowBytes);
+        surface.Canvas.Clear(SKColors.White);
+        surface.Canvas.Scale(scale);
+        PdfExport.DrawPage(surface.Canvas, page, number, _total, _info);
+        surface.Canvas.Flush();
+        return bitmap;
+    }
+
+    /// <summary>Puts a new picture on screen and frees the pixels of the one it replaces.</summary>
+    void Show(Bitmap? bitmap)
+    {
+        var old = SchemaImage.Source as IDisposable;
+        SchemaImage.Source = bitmap;
+        old?.Dispose();
     }
 
     // ---------------------------------------------------------------- label dragging
