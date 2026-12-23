@@ -27,8 +27,9 @@
     <views:NodePanel x:Name="SidePanel" DockPanel.Dock="Right"/>
     <ContentControl x:Name="LeftHost" DockPanel.Dock="Left"/>
     <TabControl Name="Tabs">
-      <TabItem Header="Schema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
+      <TabItem Header="Eendraadschema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
       <TabItem Header="Floor plan" Tag="Floor plan"><tabs:PlanTab x:Name="PlanTabView"/></TabItem>
+      <TabItem Header="Lijst Kringen" Tag="Circuit list"><tabs:SchemaTab x:Name="ListsTabView" ShowsLists="True"/></TabItem>
       <TabItem Header="Checks" Tag="Checks"><tabs:ChecksTab x:Name="ChecksTabView"/></TabItem>
       <TabItem Header="Document" Tag="Document"><tabs:DocumentTab x:Name="DocumentTabView"/></TabItem>
     </TabControl>

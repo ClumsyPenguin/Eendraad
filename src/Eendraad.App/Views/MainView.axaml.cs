@@ -26,6 +26,7 @@ public partial class MainView : UserControl
         _session.Prompts = new ViewPrompts(this, AskInViewAsync);
 
         SchemaTabView.Bind(_session, () => DocumentTabView.IncludePartsList);
+        ListsTabView.Bind(_session, () => DocumentTabView.IncludePartsList);
         PlanTabView.Bind(_session);
         DocumentTabView.Bind(_session, _commits);
         SidePanel.Bind(_session, _commits, PlanTabView);
@@ -45,7 +46,7 @@ public partial class MainView : UserControl
         _session.RecentChanged += RefreshRecent;
         _session.FavoritesChanged += SidePanel.RefreshFavorites;
         _session.Notice += message => Status.Text = message;
-        DocumentTabView.PartsListToggled += SchemaTabView.Refresh;
+        DocumentTabView.PartsListToggled += () => { SchemaTabView.Refresh(); ListsTabView.Refresh(); };     // it changes the page count of both
 
         WireToolbar();
         WireWindowBehaviour();
@@ -397,7 +398,7 @@ public partial class MainView : UserControl
 
     // ------------------------------------------------------------------ refreshing
 
-    static readonly string[] LazyTabs = ["Schema", "Floor plan", "Checks", "Document"];
+    static readonly string[] LazyTabs = ["Schema", "Floor plan", "Circuit list", "Checks", "Document"];
     readonly HashSet<string> _stale = new();
 
     void RefreshTab(string id)
@@ -406,6 +407,7 @@ public partial class MainView : UserControl
         switch (id)
         {
             case "Schema": Perf.Measure("  schema tab", SchemaTabView.Refresh); break;
+            case "Circuit list": Perf.Measure("  lists tab", ListsTabView.Refresh); break;
             case "Floor plan": Perf.Measure("  plan tab", PlanTabView.Refresh); break;
             case "Checks": Perf.Measure("  checks tab", () => ChecksTabView.Refresh(_session)); break;
             case "Document": Perf.Measure("  document tab", DocumentTabView.Refresh); break;

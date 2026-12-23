@@ -13,7 +13,7 @@
         <Button Name="SchemaZoomIn" ToolTip.Tip="Zoom in (Ctrl/Cmd +)">+</Button>
         <TextBlock Name="SchemaZoomLabel" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" Opacity="0.7"/>
       </StackPanel>
-      <TextBlock VerticalAlignment="Center" Opacity="0.7" MaxWidth="360" TextTrimming="CharacterEllipsis" Text="Drag a label to move it; double-click to reset." ToolTip.Tip="Preview of the printed document. Drag a label to move it; double-click to reset."/>
+      <TextBlock Name="SchemaHint" VerticalAlignment="Center" Opacity="0.7" MaxWidth="360" TextTrimming="CharacterEllipsis" Text="Drag a label to move it; double-click to reset." ToolTip.Tip="Preview of the printed document. Drag a label to move it; double-click to reset."/>
     </WrapPanel>
     <ScrollViewer Name="SchemaScroll" Background="#E9EAEE" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
       <Grid Name="SchemaHost" HorizontalAlignment="Left" VerticalAlignment="Top">

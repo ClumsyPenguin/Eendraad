@@ -147,7 +147,7 @@ public static class Ui
     public static void SelectTab(this Window w, string header)
     {
         var tabs = w.Descendants<TabControl>().First();
-        var item = tabs.Items.OfType<TabItem>().First(t => (t.Header as string) == header);
+        var item = tabs.Items.OfType<TabItem>().First(t => t.Tag as string == header || t.Header as string == header);
         tabs.SelectedItem = item;
         Settle();
     }

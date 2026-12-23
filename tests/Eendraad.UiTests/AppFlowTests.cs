@@ -122,16 +122,19 @@ public class AppFlowTests
     {
         var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
         var box = w.Find<ComboBox>("SchemaPageBox");
-        Assert.True(box.ItemCount >= 2);                       // schema and circuit list at least
         Assert.NotNull(w.Find<Image>("SchemaImage").Source);
         var items = box.Items.Cast<string>().ToList();
-        Assert.Contains(items, i => i.Contains("Eendraadschema"));
-        // The floor plan has its own tab. It is still printed, so the pages keep the numbers they have on paper.
-        Assert.DoesNotContain(items, i => i.Contains("Situatieschema"));
+        Assert.All(items, i => Assert.Contains("Eendraadschema", i));
+        // The lists have their own tab. Pages keep the numbers they have on paper, where the floor plan comes in between.
+        w.SelectTab("Circuit list");
+        var lists = w.Find<ComboBox>("SchemaPageBox").Items.Cast<string>().ToList();
+        Assert.NotNull(w.Find<Image>("SchemaImage").Source);
+        Assert.False(w.Find<Button>("SchemaNewCircuit").IsVisible);
+        Assert.DoesNotContain(lists, i => i.Contains("Eendraadschema") || i.Contains("Situatieschema"));
         var printed = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false);
         Assert.Contains(printed, p => p.Type == "Situatieschema");
         var list = printed.FindIndex(p => p.Type == "Lijst Kringen") + 1;
-        Assert.Contains($"{list}. Lijst Kringen", items);
+        Assert.Contains($"{list}. Lijst Kringen", lists);
 
         w.SelectTab("Schema");
         var before = w.Screenshot("schema-before");
@@ -1119,7 +1122,7 @@ public class AppFlowTests
 
         list.SelectedIndex = index; Ui.Settle();
 
-        Assert.Equal("Schema", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Header);
+        Assert.Equal("Schema", (w.Descendants<TabControl>().First().SelectedItem as TabItem)!.Tag);
         Assert.Equal("Automaat", w.Find<TextBlock>("SelTitle").Text);
         Assert.True(w.Descendants<SchemaTab>().First().SelectionOutline.Visible);      // and the breaker is outlined on the page
         Assert.Equal(-1, list.SelectedIndex);                                         // can be clicked again
@@ -1844,7 +1847,7 @@ public class AppFlowTests
     {
         var w = Ui.OpenApp(Ui.WriteSample());
         var tabs = w.Descendants<TabControl>().First().Items.OfType<TabItem>().Select(t => (string?)t.Tag).ToList();
-        Assert.Equal(["Schema", "Floor plan", "Checks", "Document"], tabs);
+        Assert.Equal(["Schema", "Floor plan", "Circuit list", "Checks", "Document"], tabs);
     }
 
     [AvaloniaFact]

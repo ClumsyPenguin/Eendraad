@@ -10,8 +10,8 @@ using SkiaSharp;
 namespace Eendraad.App.Views.Tabs;
 
 /// <summary>
-/// Preview of the printed document (schema and lists) with zoom, and dragging of labels. The situation plans are printed too,
-/// but are not shown here: the Floor plan tab is where they are seen and edited.
+/// Preview of pages of the printed document with zoom, and dragging of labels. There are two: one for the eendraadschema and one
+/// for the lists (<see cref="ShowsLists"/>). The situation plans are seen and edited on the Floor plan tab.
 /// A dragged label's position is stored in the document; double-click puts it back to automatic placement.
 /// </summary>
 public partial class SchemaTab : UserControl, IZoomTab
@@ -53,6 +53,9 @@ public partial class SchemaTab : UserControl, IZoomTab
     double _shownZoom = 1;
 
     public SchemaTab() => InitializeComponent();
+
+    /// <summary>Shows the circuit and parts lists instead of the eendraadschema.</summary>
+    public bool ShowsLists { get; set; }
 
     readonly List<Border> _extraOutlines = [];
 
@@ -122,6 +125,7 @@ public partial class SchemaTab : UserControl, IZoomTab
     public void Bind(DocumentSession session, Func<bool> includeParts)
     {
         _session = session; _includeParts = includeParts;
+        SchemaNewCircuit.IsVisible = SchemaHint.IsVisible = !ShowsLists;     // there is nothing to add or drag on a list
         SchemaOverlay.Children.Add(_selection);
         SchemaOverlay.Children.Add(_ghost);
         BuildNewCircuitFlyout();
@@ -194,7 +198,7 @@ public partial class SchemaTab : UserControl, IZoomTab
         if (_session.Editor is not { } editor) return;
         _info = DocumentInfo.Read(editor.Document);
         var printed = Perf.Measure("    build pages", () => PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts()));
-        var shown = printed.Select((page, i) => (page, number: i + 1)).Where(p => p.page.Type != PdfExport.SituationPlanType).ToList();
+        var shown = printed.Select((page, i) => (page, number: i + 1)).Where(p => ShowsLists ? p.page.Schema == null && p.page.Type != PdfExport.SituationPlanType : p.page.Schema != null).ToList();
         _pages = shown.Select(p => p.page).ToList();
         _numbers = shown.Select(p => p.number).ToList();
         _total = printed.Count;
