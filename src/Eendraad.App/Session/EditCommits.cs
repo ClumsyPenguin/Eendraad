@@ -17,10 +17,11 @@ public sealed class EditCommits
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { commit(); e.Handled = true; } };
     }
 
-    public void CommitPending()
+    /// <param name="keep">The box keeps the focus (a keyboard shortcut), so what is typed next must still be committed later.</param>
+    public void CommitPending(bool keep = false)
     {
         var pending = _pending;
-        _pending = null;
+        if (!keep) _pending = null;
         pending?.Invoke();
     }
 }

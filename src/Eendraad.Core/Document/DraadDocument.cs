@@ -42,13 +42,16 @@ public sealed class DraadDocument
             new XElement("Muren"), new XElement("GrondplanElementen"), new XElement("GrondplanNodes"));
 
     /// <summary>
-    /// Writes the document next to its destination first and then puts it in place, so a full disk or a crash halfway never leaves a
-    /// damaged file where a good one was.
+    /// Writes the document to a temporary file next to the target and then moves it into place, so an interrupted or failed save
+    /// leaves the existing file as it was.
     /// </summary>
     public void Save(string path)
     {
-        var target = Path.GetFullPath(path);
-        if (File.Exists(target)) target = File.ResolveLinkTarget(target, returnFinalTarget: true)?.FullName ?? target;
+        // a link keeps pointing at its file: that file is replaced, not the link
+        var file = new FileInfo(path);
+        var target = file.Exists && file.ResolveLinkTarget(returnFinalTarget: true) is { } linked ? linked.FullName : file.FullName;
+        // macOS and Linux would let the move replace a read-only file; refuse on every platform, as writing into it would
+        if (File.Exists(target) && new FileInfo(target).IsReadOnly) throw new UnauthorizedAccessException($"'{target}' is read-only.");
         var temp = $"{target}.{Guid.NewGuid():N}.tmp";
         try { using var probe = File.Create(temp); }
         catch (UnauthorizedAccessException)
@@ -61,7 +64,7 @@ public sealed class DraadDocument
             Xml.Save(temp, SaveOptions.DisableFormatting);
             File.Move(temp, target, overwrite: true);
         }
-        finally { File.Delete(temp); }                              // gone already when all went well
+        finally { File.Delete(temp); }          // nothing to do after a successful move
     }
 
     public XElement Root => Xml.Root ?? throw new InvalidDataException("Missing root element.");

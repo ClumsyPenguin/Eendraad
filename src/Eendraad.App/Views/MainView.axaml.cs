@@ -206,6 +206,9 @@ public partial class MainView : UserControl
 
     public bool IsDirty => _session.IsDirty;
 
+    /// <summary>Stores a value that is still being typed; a host calls this before it decides whether there is anything to lose.</summary>
+    public void CommitPending() => _commits.CommitPending(keep: true);
+
     /// <summary>Asks about unsaved changes when needed; false when the user chose to stay.</summary>
     public Task<bool> ConfirmCanLeaveAsync() => _session.ConfirmCanLeaveAsync();
 
@@ -432,7 +435,7 @@ public partial class MainView : UserControl
         if (!cmd || _session.Editor is not { } editor) return;
 
         if (e.Key == Key.Z) { if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) editor.Redo(); else editor.Undo(); e.Handled = true; }
-        else if (e.Key == Key.S) { _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? _session.SaveAsAsync() : _session.SaveAsync(); e.Handled = true; }
+        else if (e.Key == Key.S) { CommitPending(); _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? _session.SaveAsAsync() : _session.SaveAsync(); e.Handled = true; }
         else if (e.Key == Key.C && !typing) { _session.CopySelected(); e.Handled = true; }
         else if (e.Key == Key.V && !typing) { _session.PasteIntoSelected(); e.Handled = true; }
     }

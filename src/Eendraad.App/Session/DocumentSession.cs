@@ -86,7 +86,14 @@ public sealed class DocumentSession
         SelectionChanged?.Invoke();
     }
 
-    void OnEditorChanged() => Changed?.Invoke();
+    void OnEditorChanged()
+    {
+        // an edit or an undo can remove the selected node: nothing is selected then, so copy, paste and favorites have nothing stale to act on
+        var gone = SelectedNodeId != null && Editor!.Find(SelectedNodeId) == null;
+        if (gone) SelectedNodeId = null;
+        Changed?.Invoke();
+        if (gone) SelectionChanged?.Invoke();
+    }
 
     // ------------------------------------------------------------------ leaving and saving
 

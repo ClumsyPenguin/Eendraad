@@ -171,12 +171,12 @@ public sealed class DraadEditor
     {
         var e = Find(id) ?? throw new KeyNotFoundException(id);
         if (e.Name.LocalName == "StartNode") throw new InvalidOperationException("Cannot delete a start node.");
-        // its symbols on the floor plan go with it, in the same undo step: a marker without a node cannot be drawn or explained
-        var ids = e.DescendantsAndSelf().Select(x => x.Attribute("Id")?.Value).OfType<string>().ToHashSet();
-        var markers = Document.Root.Descendants("GrondplanNode").Where(n => n.Element("NodeId") is { } m && ids.Contains(m.Value)).ToList();
+        // the markers of the removed nodes leave the floor plan too, in the same undo step
+        var ids = e.DescendantsAndSelf().Select(n => n.Attribute("Id")?.Value).OfType<string>().ToHashSet();
+        var markers = Document.Root.Descendants("GrondplanNode").Where(n => n.Element("NodeId") is { } r && ids.Contains(r.Value)).ToList();
         Batch(() =>
         {
-            foreach (var m in markers) Do(new RemoveNode(m));
+            foreach (var marker in markers) Do(new RemoveNode(marker));
             Do(new RemoveNode(e));
         });
     }
