@@ -24,6 +24,7 @@
     </WrapPanel>
     <views:NodePanel x:Name="SidePanel" DockPanel.Dock="Right"/>
     <ContentControl x:Name="LeftHost" DockPanel.Dock="Left"/>
+    <Grid>
     <TabControl Name="Tabs">
       <TabItem Header="Eendraadschema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
       <TabItem Header="Floor plan" Tag="Floor plan"><tabs:PlanTab x:Name="PlanTabView"/></TabItem>
@@ -31,6 +32,18 @@
       <TabItem Header="Checks" Tag="Checks"><tabs:ChecksTab x:Name="ChecksTabView"/></TabItem>
       <TabItem Header="Document" Tag="Document"><tabs:DocumentTab x:Name="DocumentTabView"/></TabItem>
     </TabControl>
+    <!-- nothing is open: say what can be done instead of showing an empty drawing -->
+    <Border Name="StartPanel" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+      <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Text="Start a new installation or open one" FontSize="18" HorizontalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button Name="StartNewButton" Classes="accent">New</Button>
+          <Button Name="StartOpenButton">Open…</Button>
+          <Button Name="StartImportButton">Import…</Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    </Grid>
   </DockPanel>
   <!-- question dialogs shown inside the view (where there are no separate windows, as in a browser) -->
   <Border x:Name="Overlay" IsVisible="False" Background="#80000000"/>

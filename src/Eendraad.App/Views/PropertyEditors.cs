@@ -35,7 +35,7 @@ internal static class PropertyEditors
             case PropertyKind.Choice:
             {
                 var items = new List<ChoiceItem> { new("", Loc.T(Default)) };
-                items.AddRange(def.Choices!.Select(c => new ChoiceItem(c, c)));
+                items.AddRange(def.Choices!.Select(c => new ChoiceItem(c, Loc.T(PropertyCatalog.ValueName(c)))));
                 var current = read() ?? "";
                 // A value this program does not know stays visible and selectable, so it is never silently dropped.
                 if (current.Length > 0 && items.All(i => i.Value != current)) items.Add(new ChoiceItem(current, current));

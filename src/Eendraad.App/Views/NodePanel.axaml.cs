@@ -139,7 +139,16 @@ public partial class NodePanel : UserControl
         _schemaShown = header == "Schema";
         PlaceLibrary(_schemaShown && _wide);
         AddSection.IsVisible = StructureSection.IsVisible = header == "Schema";
+        PlaceFavorites(header == "Floor plan" ? _plan.FavoritesSlot : Library);
         if (header != "Floor plan" && _planMode) { _planMode = false; Refresh(); }
+    }
+
+    /// <summary>On the floor plan the favorites sit with its palette, left, so that the right panel holds properties only.</summary>
+    void PlaceFavorites(Panel into)
+    {
+        if (ReferenceEquals(FavoritesExpander.Parent, into)) return;
+        (FavoritesExpander.Parent as Panel)?.Children.Remove(FavoritesExpander);
+        into.Children.Add(FavoritesExpander);
     }
 
     void AddSymbol(SymbolVariant v)
@@ -291,10 +300,11 @@ public partial class NodePanel : UserControl
 
         if (el.Kind == PlanElementKind.Door)
         {
-            var type = new ComboBox { ItemsSource = new[] { "RechtsDraaiend", "LinksDraaiend", "Gat" }, SelectedItem = Attr("Type"), Width = 200 };
+            var types = new[] { "RechtsDraaiend", "LinksDraaiend", "Gat" }.Select(t => new ChoiceItem(t, Loc.T(PropertyCatalog.ValueName(t)))).ToList();
+            var type = new ComboBox { ItemsSource = types, SelectedItem = types.FirstOrDefault(t => t.Value == Attr("Type")), Width = 200 };
             type.SelectionChanged += (_, _) =>
             {
-                if (type.SelectedItem is string t && t != Attr("Type")) Editor?.SetPlanElementAttribute(el, "Type", t);
+                if (type.SelectedItem is ChoiceItem t && t.Value != Attr("Type")) Editor?.SetPlanElementAttribute(el, "Type", t.Value);
             };
             Row(Loc.T("Door type"), type);
             var mirror = new CheckBox { Content = Loc.T("Mirrored"), IsChecked = Attr("Gespiegeld") == "Ja" };

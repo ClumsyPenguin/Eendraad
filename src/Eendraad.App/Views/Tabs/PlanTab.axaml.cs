@@ -12,6 +12,9 @@ public partial class PlanTab : UserControl, IZoomTab
 {
     DocumentSession _session = null!;
 
+    /// <summary>Where the shell puts the favorites while this tab shows, under the palette.</summary>
+    public Panel FavoritesSlot => FavoritesHost;
+
     public PlanTab() => InitializeComponent();
 
     DraadEditor? Editor => _session.Editor;

@@ -111,6 +111,19 @@ public partial class SchemaTab : UserControl, IZoomTab
     /// <summary>Labels of the page being shown, in page points (for tests and dragging).</summary>
     public IReadOnlyList<LabelBox> Labels => _labels;
 
+    SKRect? _content;                   // what is drawn on the page being shown; null where there is only the page itself (lists)
+
+    /// <summary>The part of the page "fit" shows: the drawing with some room around it, so a small installation is not lost on an A4.</summary>
+    static SKRect? ContentOf(IEnumerable<SKRect> parts)
+    {
+        var all = parts.ToList();
+        if (all.Count == 0) return null;
+        var r = all.Aggregate(SKRect.Union);
+        r.Inflate(30, 30);
+        r.Intersect(SKRect.Create(PageGeometry.W, PageGeometry.H));
+        return r;
+    }
+
     /// <summary>Effective zoom (1 = one device pixel per point of the page).</summary>
     public double Zoom
     {
@@ -118,7 +131,11 @@ public partial class SchemaTab : UserControl, IZoomTab
         {
             if (_zoom > 0) return _zoom;
             var v = SchemaScroll.Viewport;
-            return v.Width > 50 && v.Height > 50 ? Math.Clamp(Math.Min(v.Width / PageGeometry.W, v.Height / PageGeometry.H), 0.3, 6) : 1.2;
+            if (v.Width <= 50 || v.Height <= 50) return 1.2;
+            var page = Math.Min(v.Width / PageGeometry.W, v.Height / PageGeometry.H);
+            // the drawing is enlarged up to a readable size, not until a single symbol fills the window
+            var drawing = _content is { } c ? Math.Min(Math.Min(v.Width / c.Width, v.Height / c.Height), 2.5) : page;
+            return Math.Clamp(Math.Max(page, drawing), 0.3, 6);
         }
     }
 
@@ -217,6 +234,9 @@ public partial class SchemaTab : UserControl, IZoomTab
         if (_building || i < 0 || i >= _pages.Count) { SchemaImage.Source = null; _labels = []; return; }
         try
         {
+            _labels = Perf.Measure("    label boxes", () => PdfExport.LabelBoxes(_pages[i]));
+            _items = Perf.Measure("    item boxes", () => PdfExport.ItemBoxes(_pages[i]));
+            _content = ContentOf(_items.Select(x => x.Rect).Concat(_labels.Select(l => l.Rect)));
             var z = Zoom;
             _shownZoom = z;
             // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
@@ -224,8 +244,12 @@ public partial class SchemaTab : UserControl, IZoomTab
             SchemaImage.Source = Perf.Measure("    decode png", () => new Bitmap(new MemoryStream(png)));
             SchemaImage.Width = PageGeometry.W * z;
             SchemaImage.Height = PageGeometry.H * z;
-            _labels = Perf.Measure("    label boxes", () => PdfExport.LabelBoxes(_pages[i]));
-            _items = Perf.Measure("    item boxes", () => PdfExport.ItemBoxes(_pages[i]));
+            if (_zoom <= 0 && _content is { } c)
+            {
+                SchemaScroll.UpdateLayout();
+                var v = SchemaScroll.Viewport;
+                SchemaScroll.Offset = new Vector(Math.Max(0, c.MidX * z - v.Width / 2), Math.Max(0, c.MidY * z - v.Height / 2));
+            }
             _ghost.IsVisible = false;
             ShowSelection();
             UpdateLabel();

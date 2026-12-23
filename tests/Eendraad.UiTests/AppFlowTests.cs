@@ -706,11 +706,11 @@ public class AppFlowTests
         var w = Ui.OpenApp(Ui.WriteSample());
         SelectNode(w, "c1");
         var box = w.Find<ComboBox>("Prop_Aantal");
-        Assert.Equal("Twee", box.SelectedItem!.ToString());                  // the document says Twee
-        Assert.Contains("Tien", box.Items.Cast<object>().Select(i => i.ToString()));
+        Assert.Equal("2", box.SelectedItem!.ToString());                     // the document says Twee
+        Assert.Contains("10", box.Items.Cast<object>().Select(i => i.ToString()));
         Assert.Contains("(default)", box.Items.Cast<object>().Select(i => i.ToString()));
 
-        Choose(box, "Drie");
+        Choose(box, "3");
         Assert.Equal("Drie", w.Editor!.Find("c1")!.Attribute("Aantal")!.Value);
 
         Choose(w.Find<ComboBox>("Prop_Aantal"), "(default)");                // "(default)" removes the attribute
@@ -761,7 +761,7 @@ public class AppFlowTests
         SelectNode(w, "c1");
 
         Assert.Equal("Mysterieus", w.Find<ComboBox>("Prop_PlaatsingOpLeiding").SelectedItem!.ToString());   // shown as is
-        Choose(w.Find<ComboBox>("Prop_Aantal"), "Drie");                                                    // editing something else ...
+        Choose(w.Find<ComboBox>("Prop_Aantal"), "3");                                                       // editing something else ...
         Assert.Equal("Mysterieus", w.Editor!.Find("c1")!.Attribute("PlaatsingOpLeiding")!.Value);           // ... leaves it alone
 
         // an attribute from another tool is still editable as text
@@ -1497,7 +1497,8 @@ public class AppFlowTests
 
         w.SelectTab("Floor plan");                                  // there the panel is as it was, on the right
         Assert.False(w.Find<Border>("LeftPanel").IsEffectivelyVisible);
-        Assert.True(X("FavoritesExpander") > w.Bounds.Width / 2);
+        Assert.True(X("FavoritesExpander") < w.Bounds.Width / 2);   // with the plan's own palette
+        Assert.True(X("SelTitle") > w.Bounds.Width / 2);
         w.SelectTab("Schema");
         Assert.True(X("SymbolSearch") < w.Bounds.Width / 2);
 

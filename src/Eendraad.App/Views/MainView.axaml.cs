@@ -76,15 +76,18 @@ public partial class MainView : UserControl
 
     void WireToolbar()
     {
-        NewButton.Click += async (_, _) => { if (await _session.ConfirmCanLeaveAsync()) _session.New(); };
-        OpenButton.Click += async (_, _) => await OpenAsync();
+        async void New(object? s, Avalonia.Interactivity.RoutedEventArgs e) { if (await _session.ConfirmCanLeaveAsync()) _session.New(); }
+        async void Open(object? s, Avalonia.Interactivity.RoutedEventArgs e) => await OpenAsync();
+        NewButton.Click += New; StartNewButton.Click += New;
+        OpenButton.Click += Open; StartOpenButton.Click += Open;
         // the reader is called with the user's own key, which has no safe place in a web page
-        ImportButton.IsVisible = !OperatingSystem.IsBrowser();
-        ImportButton.Click += async (_, _) =>
+        ImportButton.IsVisible = StartImportButton.IsVisible = !OperatingSystem.IsBrowser();
+        async void Import(object? s, Avalonia.Interactivity.RoutedEventArgs e)
         {
             try { if (await PickImportFilesAsync() is { Count: > 0 } files) await ImportAsync(files); }
             catch (Exception ex) { _session.Say(Loc.T("Import failed: {0}", ex.Message)); }
-        };
+        }
+        ImportButton.Click += Import; StartImportButton.Click += Import;
         SaveButton.Click += async (_, _) => await _session.SaveAsync();
         SaveAsButton.Click += async (_, _) => await _session.SaveAsAsync();
         UndoButton.Click += (_, _) => _session.Editor?.Undo();
@@ -383,7 +386,10 @@ public partial class MainView : UserControl
     void UpdateTabContext()
     {
         var header = TabId(Tabs.SelectedItem as TabItem);
-        SidePanel.IsVisible = header is "Schema" or "Floor plan";
+        var open = _session.Editor != null;
+        StartPanel.IsVisible = !open;
+        LeftHost.IsVisible = open;
+        SidePanel.IsVisible = open && header is "Schema" or "Floor plan";
         SidePanel.SetTab(header);
         if (_stale.Contains(header) && _session.Editor != null) RefreshTab(header);          // it changed while it was hidden
     }
@@ -438,6 +444,7 @@ public partial class MainView : UserControl
     void RefreshAll()
     {
         if (_session.Editor is not { } editor) return;
+        if (StartPanel.IsVisible) UpdateTabContext();
         Perf.Measure("refresh all", () =>
         {
             // The diagram and the side panel are needed by everything else and are cheap. The tabs that cost something to draw

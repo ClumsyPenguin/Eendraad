@@ -9,7 +9,7 @@
       <Button Name="SchemaNewCircuit" IsEnabled="False">New circuit</Button>
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button Name="SchemaZoomOut" ToolTip.Tip="Zoom out (Ctrl/Cmd −)">−</Button>
-        <Button Name="SchemaZoomFit" ToolTip.Tip="Fit to window (Ctrl/Cmd 0)">Fit</Button>
+        <Button Name="SchemaZoomFit" ToolTip.Tip="Fit the drawing to the window (Ctrl/Cmd 0); zoom out to see the whole page">Fit</Button>
         <Button Name="SchemaZoomIn" ToolTip.Tip="Zoom in (Ctrl/Cmd +)">+</Button>
         <TextBlock Name="SchemaZoomLabel" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" Opacity="0.7"/>
       </StackPanel>

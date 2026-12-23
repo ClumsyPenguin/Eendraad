@@ -105,6 +105,76 @@ public static class PropertyCatalog
         ["Nota"] = [Text("Tekst", "Text"), Suggest("TekstGrootte", "Text size", "3", "4", "5", "6")],
     };
 
+    static readonly Dictionary<string, string> ValueNames = new()
+    {
+        ["Een"] = "1",
+        ["Twee"] = "2",
+        ["Drie"] = "3",
+        ["Vier"] = "4",
+        ["Vijf"] = "5",
+        ["Zes"] = "6",
+        ["Zeven"] = "7",
+        ["Acht"] = "8",
+        ["Negen"] = "9",
+        ["Tien"] = "10",
+        ["NietGespecifieerd"] = "Not specified",
+        ["Enkelpolig"] = "1-pole",
+        ["Dubbelpolig"] = "2-pole",
+        ["Driepolig"] = "3-pole",
+        ["Vierpolig"] = "4-pole",
+        ["Haaks"] = "Perpendicular",
+        ["Evenwijdig"] = "Parallel",
+        ["Gewoon"] = "Single switch",
+        ["Wissel"] = "Two-way",
+        ["Kruis"] = "Intermediate",
+        ["DubbeleAansteking"] = "Double switch",
+        ["DubbeleWissel"] = "Double two-way",
+        ["Bel"] = "Bell",
+        ["Zoemer"] = "Buzzer",
+        ["Hoorn"] = "Horn",
+        ["Sirene"] = "Siren",
+        ["Codeslot"] = "Code lock",
+        ["Inschakelslot"] = "Switch-on lock",
+        ["Tijdslot"] = "Time lock",
+        ["Gericht"] = "Directional",
+        ["Gespreid"] = "Wide angle",
+        ["Rondom"] = "All round",
+        ["Algemeen"] = "General",
+        ["TL"] = "Fluorescent tube",
+        ["LEDStrip"] = "LED strip",
+        ["Signalisatielamp"] = "Signal lamp",
+        ["Nee"] = "No",
+        ["Centraal"] = "Central",
+        ["Decentraal"] = "Self-contained",
+        ["Geen"] = "None",
+        ["Infrarood"] = "Infrared",
+        ["Kookfornuis"] = "Cooker",
+        ["Microgolfoven"] = "Microwave",
+        ["ElektrischeOven"] = "Electric oven",
+        ["Wasmachine"] = "Washing machine",
+        ["Droogkast"] = "Tumble dryer",
+        ["Vaatwasmachine"] = "Dishwasher",
+        ["Koelkast"] = "Fridge",
+        ["Diepvriezer"] = "Freezer",
+        ["Ventilator"] = "Fan",
+        ["Stoomoven"] = "Steam oven",
+        ["LaadpuntAuto"] = "Car charging point",
+        ["LaadpuntAuto2"] = "Car charging point (2)",
+        ["Ondergronds"] = "Underground",
+        ["Luchtleiding"] = "Overhead line",
+        ["InWand"] = "In the wall",
+        ["OpWand"] = "On the wall",
+        ["RechtsDraaiend"] = "Opens to the right",
+        ["LinksDraaiend"] = "Opens to the left",
+        ["Gat"] = "Opening without a door",
+    };
+
+    /// <summary>What a stored value is called on screen (in English, before translation). The file keeps its own words.</summary>
+    public static string ValueName(string value) => ValueNames.GetValueOrDefault(value, value);
+
+    /// <summary>Every such name (for the translation completeness test).</summary>
+    public static IEnumerable<string> AllValueNames => ValueNames.Values.Where(v => !int.TryParse(v, out _)).Distinct();
+
     /// <summary>Attributes that are layout bookkeeping and not worth showing.</summary>
     public static readonly IReadOnlySet<string> Hidden = new HashSet<string> { "Id", "Width", "Height", "LabelX", "LabelY" };
 

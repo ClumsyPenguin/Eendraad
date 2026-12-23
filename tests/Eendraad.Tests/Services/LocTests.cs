@@ -49,6 +49,7 @@ public class LocTests
         foreach (var c in FurnitureLibrary.Categories) needed.Add(c);
         foreach (var v in SymbolGallery.All) needed.Add(v.Title);
         foreach (var l in PropertyCatalog.AllLabels) needed.Add(l);
+        foreach (var v in PropertyCatalog.AllValueNames) needed.Add(v);
         foreach (var f in DocFields.All) { needed.Add(f.Label); needed.Add(f.Group); }
 
         var missing = needed.Where(n => !Loc.Translations.ContainsKey(n)).OrderBy(n => n).ToList();
