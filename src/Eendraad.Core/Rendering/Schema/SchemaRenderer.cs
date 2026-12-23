@@ -61,6 +61,13 @@ public static class SchemaRenderer
                 for (var i = 0; i < block.Circuits.Count; i++) DrawCircuit(c, cx, block.Circuits[i], xs[i]);
                 c.DrawLine(block.X + 6, BusY, end, BusY, bus);
                 Hit(block.Board.BoardNode, new SKRect(block.X + 6, BusY - 2, end, BusY + 4));                  // the busbar is the distribution board
+                if (block.First && block.Board.FedByLetter.Length > 0)
+                {
+                    // a subboard says which circuit feeds it (printed text, so always Dutch); below whatever is drawn under the busbar
+                    using var fed = cx.Font(7); using var ink = Ctx.Fill();
+                    var below = block.Board.Differential == null ? 14 : block.Board.Feeder.Length > 0 ? 66 : 102;
+                    c.DrawText($"Gevoed door kring {block.Board.FedByLetter}", block.X + 30, BusY + below, fed, ink);
+                }
                 if (!block.First || block.Board.Differential == null) continue;
                 if (block.Board.Feeder.Length > 0)
                 {
