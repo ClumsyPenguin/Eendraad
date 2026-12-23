@@ -64,17 +64,17 @@ public partial class NodePanel : UserControl
         SymbolGroups.Children.Clear(); _symbolRows.Clear();
         foreach (var category in SymbolCategories.Order)
         {
-            var rows = new StackPanel { Spacing = 2 };
+            var rows = new WrapPanel();
             var group = new Expander
             {
-                Name = "SymGroup_" + category, Header = SymbolCategories.Title(category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets",
+                Name = "SymGroup_" + category, Header = SymbolCategories.Title(category), IsExpanded = open.TryGetValue("SymGroup_" + category, out var was) ? was : category is "Sockets" or "Switches" or "Lights",
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Content = rows,
             };
             for (var i = 0; i < SymbolGallery.All.Count; i++)
             {
                 var v = SymbolGallery.All[i];
                 if (CategoryOf(v) != category) continue;
-                var row = PaletteBuilder.LabelledButton("Symbol_" + i, Loc.T(v.Title), SymbolGallery.Thumbnail(v), 96, 46, () => AddSymbol(v));
+                var row = PaletteBuilder.PictureButton("Symbol_" + i, Loc.T(v.Title), SymbolGallery.Thumbnail(v), 70, 38, () => AddSymbol(v), Loc.T(v.Title));     // the floor plan's tiles
                 rows.Children.Add(row);
                 _symbolRows.Add((row, group, Loc.T(v.Title) + " " + v.Title));
             }
@@ -120,7 +120,7 @@ public partial class NodePanel : UserControl
     /// <summary>The panel left of the schema, which holds the library while that tab is shown.</summary>
     public Control LeftPanel => _leftPanel ??= new Border
     {
-        Name = "LeftPanel", Width = 300, Padding = new Avalonia.Thickness(10), BorderThickness = new Avalonia.Thickness(0, 0, 1, 0),
+        Name = "LeftPanel", Width = 262, Padding = new Avalonia.Thickness(6),      // as wide as the floor plan's palette BorderThickness = new Avalonia.Thickness(0, 0, 1, 0),
         BorderBrush = Avalonia.Media.Brushes.Gray, IsVisible = false,
         Child = _libraryScroll = new ScrollViewer(),
     };

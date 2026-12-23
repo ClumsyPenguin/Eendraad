@@ -54,6 +54,9 @@ public partial class SchemaTab : UserControl, IZoomTab
 
     public SchemaTab() => InitializeComponent();
 
+    /// <summary>Where the shell puts the symbol palette, left of the drawing.</summary>
+    public ContentControl PaletteSlot => PaletteHost;
+
     /// <summary>Shows the circuit and parts lists instead of the eendraadschema.</summary>
     public bool ShowsLists { get; set; }
 

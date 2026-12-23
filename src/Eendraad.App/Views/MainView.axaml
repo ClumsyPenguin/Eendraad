@@ -23,7 +23,6 @@
       <TextBlock Name="Status" VerticalAlignment="Center" Text="Ctrl+scroll to zoom, click a node to edit"/>
     </WrapPanel>
     <views:NodePanel x:Name="SidePanel" DockPanel.Dock="Right"/>
-    <ContentControl x:Name="LeftHost" DockPanel.Dock="Left"/>
     <Grid>
     <TabControl Name="Tabs">
       <TabItem Header="Eendraadschema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>

@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Eendraad.Core;
 using Eendraad.Core.Rendering.Page;
 using Eendraad.Core.Rendering.Plan;
@@ -1493,10 +1494,22 @@ public class AppFlowTests
 
         Assert.True(X("SymbolSearch") < drawing);
         Assert.True(X("StructureSection") < drawing);
+
+        // the drawing tabs are laid out alike: the tab strip stays where it is and both palettes are as wide
+        double Left(Control c) => c.TranslatePoint(default, w)!.Value.X;
+        var strip = Left(w.Descendants<TabControl>().First());
+        var palette = w.Find<Border>("LeftPanel").Bounds.Width;
+        w.SelectTab("Floor plan");
+        Assert.Equal(strip, Left(w.Descendants<TabControl>().First()));
+        double Top(Control c) => c.TranslatePoint(default, w)!.Value.Y;
+        var planTop = Top(w.Find<ScrollViewer>("PlanScroll"));
+        Assert.Equal(palette, ((Control)w.Find<StackPanel>("Palette").FindAncestorOfType<ScrollViewer>()!.Parent!).Bounds.Width);
+        w.SelectTab("Schema");
+        Assert.Equal(planTop, Top(w.Find<ScrollViewer>("SchemaScroll")));   // both drawings start at the same height
         Assert.True(X("SelTitle") > drawing);
 
         w.SelectTab("Floor plan");                                  // there the panel is as it was, on the right
-        Assert.False(w.Find<Border>("LeftPanel").IsEffectivelyVisible);
+        Assert.DoesNotContain(w.Descendants<Border>(), b => b.Name == "LeftPanel" && b.IsEffectivelyVisible);
         Assert.True(X("FavoritesExpander") < w.Bounds.Width / 2);   // with the plan's own palette
         Assert.True(X("SelTitle") > w.Bounds.Width / 2);
         w.SelectTab("Schema");

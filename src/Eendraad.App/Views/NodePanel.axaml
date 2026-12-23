@@ -18,24 +18,28 @@
 
           <!-- what you pick from: on the schema tab this sits left of the drawing, so only properties are on the right -->
           <StackPanel Name="Library" Spacing="8" Margin="0,0,8,0">
+          <!-- adding below the selected node: only on the schema tab -->
+          <StackPanel Name="AddSection">
+            <Expander Header="Draw the installation" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Add below the selected node" FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
+                <TextBlock Name="AddHint" Text="Select a node to add symbols below it." Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
+                <TextBox Name="SymbolSearch" PlaceholderText="Search symbols…"/>
+                <StackPanel Name="SymbolGroups" Spacing="2"/>
+                <Expander Name="OtherKindsExpander" Header="Other kinds" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                  <WrapPanel ItemSpacing="6" LineSpacing="6">
+                    <ComboBox Name="KindBox" Width="170"/>
+                    <Button Name="AddButton" IsEnabled="False">Add child</Button>
+                  </WrapPanel>
+                </Expander>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+
           <!-- the whole installation as a list, for reaching anything the page does not draw -->
           <StackPanel Name="StructureSection">
             <Expander Name="StructureExpander" Header="Structure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
               <TreeView Name="StructureTree" MaxHeight="320"/>
-            </Expander>
-          </StackPanel>
-
-          <!-- adding below the selected node: only on the schema tab -->
-          <StackPanel Name="AddSection" Spacing="6">
-            <TextBlock Text="Add below the selected node" FontWeight="Bold" TextWrapping="Wrap"/>
-            <TextBlock Name="AddHint" Text="Select a node to add symbols below it." Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
-            <TextBox Name="SymbolSearch" PlaceholderText="Search symbols…"/>
-            <StackPanel Name="SymbolGroups" Spacing="2"/>
-            <Expander Name="OtherKindsExpander" Header="Other kinds" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ComboBox Name="KindBox" Width="170"/>
-                <Button Name="AddButton" IsEnabled="False">Add child</Button>
-              </StackPanel>
             </Expander>
           </StackPanel>
 

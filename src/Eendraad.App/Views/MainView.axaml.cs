@@ -30,7 +30,7 @@ public partial class MainView : UserControl
         PlanTabView.Bind(_session);
         DocumentTabView.Bind(_session, _commits);
         SidePanel.Bind(_session, _commits, PlanTabView);
-        LeftHost.Content = SidePanel.LeftPanel;
+        SchemaTabView.PaletteSlot.Content = SidePanel.LeftPanel;     // inside the tab, where the floor plan has its palette
         SizeChanged += (_, e) => SidePanel.SetWindowWidth(e.NewSize.Width);
         Tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, Tabs)) UpdateTabContext(); };
         ChecksTabView.FindingActivated += JumpTo;
@@ -388,7 +388,6 @@ public partial class MainView : UserControl
         var header = TabId(Tabs.SelectedItem as TabItem);
         var open = _session.Editor != null;
         StartPanel.IsVisible = !open;
-        LeftHost.IsVisible = open;
         SidePanel.IsVisible = open && header is "Schema" or "Floor plan";
         SidePanel.SetTab(header);
         if (_stale.Contains(header) && _session.Editor != null) RefreshTab(header);          // it changed while it was hidden
