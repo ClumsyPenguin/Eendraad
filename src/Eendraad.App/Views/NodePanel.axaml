@@ -13,9 +13,11 @@
         </StackPanel>
       </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="8" Margin="0,0,8,0">
+        <StackPanel Name="Scrolled" Spacing="8" Margin="0,0,8,0">
           <StackPanel Name="Props" Spacing="4"/>
 
+          <!-- what you pick from: on the schema tab this sits left of the drawing, so only properties are on the right -->
+          <StackPanel Name="Library" Spacing="8" Margin="0,0,8,0">
           <!-- the whole installation as a list, for reaching anything the page does not draw -->
           <StackPanel Name="StructureSection">
             <Expander Name="StructureExpander" Header="Structure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
@@ -39,17 +41,18 @@
 
           <Expander Name="FavoritesExpander" Header="Favorites" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <StackPanel Spacing="6">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
                 <TextBox Name="FavName" Width="150" PlaceholderText="Name"/>
                 <Button Name="FavSaveButton" IsEnabled="False">Save selected</Button>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              </WrapPanel>
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
                 <ComboBox Name="FavBox" Width="150"/>
                 <Button Name="FavInsertButton" IsEnabled="False">Insert</Button>
                 <Button Name="FavDeleteButton" IsEnabled="False">Remove</Button>
-              </StackPanel>
+              </WrapPanel>
             </StackPanel>
           </Expander>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

@@ -25,6 +25,7 @@
       <TextBlock Name="Status" VerticalAlignment="Center" Text="Ctrl+scroll to zoom, click a node to edit"/>
     </WrapPanel>
     <views:NodePanel x:Name="SidePanel" DockPanel.Dock="Right"/>
+    <ContentControl x:Name="LeftHost" DockPanel.Dock="Left"/>
     <TabControl Name="Tabs">
       <TabItem Header="Schema" Tag="Schema"><tabs:SchemaTab x:Name="SchemaTabView"/></TabItem>
       <TabItem Header="Floor plan" Tag="Floor plan"><tabs:PlanTab x:Name="PlanTabView"/></TabItem>
