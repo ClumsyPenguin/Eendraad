@@ -49,18 +49,25 @@ public static class PlanRenderer
             c.DrawBitmap(bmp, new SKRect((float)(f.P1.X - f.Width / 2), (float)(f.P1.Y - f.Height / 2), (float)(f.P1.X + f.Width / 2), (float)(f.P1.Y + f.Height / 2)), ip);
             c.Restore();
         }
+        // all outlines before all fills: where walls meet, the fill of one covers the outline of the other
+        var walls = page.Elements.Where(e => e.Kind == PlanElementKind.Wall).Select(w => (Wall: w, At: WallJoins.Corners(w, page.Elements))).ToList();
+        foreach (var (paint, extra) in new[] { (dark, 40.0), (grey, -20.0) })
+            foreach (var (w, at) in walls)
+            {
+                var (a, b) = WallJoins.Extend(w, at.Start > 0 ? (at.Start + extra) / 2 : 0, at.End > 0 ? (at.End + extra) / 2 : 0);
+                Line(paint, w.Thickness + extra, a, b);
+            }
         foreach (var e in page.Elements)
             switch (e.Kind)
             {
-                case PlanElementKind.Wall: Line(dark, e.Thickness + 40, e.P1, e.P2); Line(grey, e.Thickness - 20, e.P1, e.P2); break;
                 case PlanElementKind.Window:
                     Line(dark, e.Thickness + 40, e.P1, e.P2); Line(white, e.Thickness - 30, e.P1, e.P2); Line(dark, 20, e.P1, e.P2); break;
                 case PlanElementKind.Door:
-                    Line(white, e.Thickness + 60, e.P1, e.P2);
+                    Line(white, WallJoins.GapThickness(e, page.Elements) + 60, e.P1, e.P2);
                     if (FloorPlanSvg.DoorGeometry(e) is { } d) { dark.StrokeCap = SKStrokeCap.Round; Line(dark, 45, d.OpenLeafStart, d.Free); dark.StrokeCap = SKStrokeCap.Butt; }
                     break;
                 case PlanElementKind.GarageDoor:
-                    Line(white, e.Thickness + 60, e.P1, e.P2);
+                    Line(white, WallJoins.GapThickness(e, page.Elements) + 60, e.P1, e.P2);
                     Line(dark, 50, e.P1, e.P2);
                     break;
                 case PlanElementKind.Stairs:
