@@ -18,7 +18,8 @@ public sealed class FloorPlanView : Control
     bool _userZoomed;
     PlanNode? _drag;
     Pt _dragPos;
-    readonly Dictionary<byte[], Bitmap?> _bitmaps = new();
+    // one decoded picture per figure, keyed on its XML element: every read of the plan hands out a new byte[]
+    readonly Dictionary<object, (byte[] Data, Bitmap? Picture)> _bitmaps = new();
     static readonly Dictionary<string, Geometry[]> Geo = new();
 
     public string? SelectedNodeId { get; set; }
@@ -95,6 +96,7 @@ public sealed class FloorPlanView : Control
         _plan = plan; _page = Math.Clamp(page, 0, Math.Max(0, (plan?.Pages.Count ?? 1) - 1));
         // Until the user zooms, fit the plan into roughly the visible area.
         if (_plan != null && (firstShow || !_userZoomed)) _scale = Math.Clamp(Math.Min(900 / Math.Max(1, _plan.Width), 560 / Math.Max(1, _plan.Height)), 0.01, 0.3);
+        DropUnusedBitmaps();
         SelectedElement = keep == null ? null : _plan?.Pages.ElementAtOrDefault(_page)?.Elements.FirstOrDefault(e => ReferenceEquals(e.Source, keep));
         InvalidateMeasure(); InvalidateVisual();
     }
@@ -450,7 +452,7 @@ public sealed class FloorPlanView : Control
         }
         void DrawFigure(PlanElement f)
         {
-            var bmp = Bitmap(f.Image!);
+            var bmp = Picture(f);
             if (bmp == null) return;
             var resizing = _resizeFig != null && ReferenceEquals(_resizeFig.Source, f.Source);
             var c = resizing ? _resizeCenter : _dragFig != null && ReferenceEquals(_dragFig.Source, f.Source) ? _figPos : f.P1;
@@ -575,11 +577,36 @@ public sealed class FloorPlanView : Control
         }
     }
 
-    Bitmap? Bitmap(byte[] data)
+    /// <summary>The decoded pictures being held (for tests).</summary>
+    public IReadOnlyList<Bitmap> CachedBitmaps => _bitmaps.Values.Select(v => v.Picture).OfType<Bitmap>().ToList();
+
+    static object BitmapKey(PlanElement f) => (object?)f.Source ?? f.Image!;
+
+    Bitmap? Picture(PlanElement f)
     {
-        if (_bitmaps.TryGetValue(data, out var b)) return b;
-        try { using var ms = new MemoryStream(data); b = new Bitmap(ms); } catch { b = null; }
-        return _bitmaps[data] = b;
+        var key = BitmapKey(f);
+        var data = f.Image!;
+        if (_bitmaps.TryGetValue(key, out var held))
+        {
+            if (ReferenceEquals(held.Data, data)) return held.Picture;
+            if (held.Data.AsSpan().SequenceEqual(data)) { _bitmaps[key] = (data, held.Picture); return held.Picture; }
+            held.Picture?.Dispose();
+        }
+        Bitmap? picture;
+        try { using var ms = new MemoryStream(data); picture = new Bitmap(ms); } catch { picture = null; }
+        _bitmaps[key] = (data, picture);
+        return picture;
+    }
+
+    /// <summary>Frees the pictures of figures that are no longer in the plan: deleted, replaced, or of another document.</summary>
+    void DropUnusedBitmaps()
+    {
+        var used = _plan?.Pages.SelectMany(p => p.Elements).Where(e => e.Image != null).Select(BitmapKey).ToHashSet() ?? [];
+        foreach (var key in _bitmaps.Keys.Where(k => !used.Contains(k)).ToList())
+        {
+            _bitmaps[key].Picture?.Dispose();
+            _bitmaps.Remove(key);
+        }
     }
 
     static Geometry[] Geometries(PlanNode n)

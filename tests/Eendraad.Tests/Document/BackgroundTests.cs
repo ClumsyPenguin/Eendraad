@@ -126,6 +126,113 @@ public class BackgroundTests
         Assert.Contains("PNG or JPG", ex.Message);
     }
 
+    // ---- phone photos: the pixels are stored sideways or mirrored, and EXIF says how to show them
+
+    /// <summary>A JPEG of four coloured quadrants (red, green / blue, yellow) carrying an EXIF orientation.</summary>
+    static byte[] Photo(int w, int h, int orientation, SKColorType colors = SKColorType.Rgba8888)
+    {
+        using var bmp = new SKBitmap(new SKImageInfo(w, h, colors, SKAlphaType.Opaque));
+        using (var c = new SKCanvas(bmp))
+        {
+            void Fill(SKColor color, int x, int y) { using var p = new SKPaint { Color = color }; c.DrawRect(SKRect.Create(x, y, w / 2, h / 2), p); }
+            Fill(SKColors.Red, 0, 0); Fill(SKColors.Lime, w / 2, 0); Fill(SKColors.Blue, 0, h / 2); Fill(SKColors.Yellow, w / 2, h / 2);
+        }
+        using var img = SKImage.FromBitmap(bmp);
+        var jpeg = img.Encode(SKEncodedImageFormat.Jpeg, 100).ToArray();
+        byte[] exif =
+        [
+            0xFF, 0xE1, 0x00, 0x22,                                     // APP1, 34 bytes
+            (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0,
+            (byte)'M', (byte)'M', 0, 42, 0, 0, 0, 8,                    // big-endian TIFF, first directory at 8
+            0, 1,                                                       // one entry: Orientation (0x0112), a short
+            0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte)orientation, 0, 0,
+            0, 0, 0, 0,
+        ];
+        return [.. jpeg[..2], .. exif, .. jpeg[2..]];
+    }
+
+    /// <summary>The colours of the four quadrants: top left, top right, bottom left, bottom right.</summary>
+    static string Quadrants(byte[] png)
+    {
+        using var bmp = SKBitmap.Decode(png);
+        char At(int x, int y)
+        {
+            var c = bmp.GetPixel(x, y);
+            return (c.Red > 128, c.Green > 128, c.Blue > 128) switch
+            { (true, false, false) => 'R', (false, true, false) => 'G', (false, false, true) => 'B', (true, true, false) => 'Y', _ => '?' };
+        }
+        int l = bmp.Width / 4, r = bmp.Width * 3 / 4, t = bmp.Height / 4, b = bmp.Height * 3 / 4;
+        return new string([At(l, t), At(r, t), At(l, b), At(r, b)]);
+    }
+
+    [Theory]
+    [InlineData(1, 64, 48, "RGBY")]     // as stored
+    [InlineData(2, 64, 48, "GRYB")]     // mirrored left to right
+    [InlineData(3, 64, 48, "YBGR")]     // upside down
+    [InlineData(4, 64, 48, "BYRG")]     // mirrored top to bottom
+    [InlineData(5, 48, 64, "RBGY")]     // flipped over the diagonal from the top left
+    [InlineData(6, 48, 64, "BRYG")]     // a quarter turn clockwise: a phone held upright
+    [InlineData(7, 48, 64, "YGBR")]     // flipped over the other diagonal
+    [InlineData(8, 48, 64, "GYRB")]     // a quarter turn anticlockwise
+    public void TheExifOrientationOfAPhotoIsAppliedToItsPixels(int orientation, int width, int height, string quadrants)
+    {
+        var (png, w, h) = PlanImages.Prepare(Photo(64, 48, orientation));
+        Assert.Equal((width, height), (w, h));
+        Assert.Equal(quadrants, Quadrants(png));
+    }
+
+    [Fact]
+    public void ALargeSidewaysPhotoIsReducedAndTurned_AndTheBackgroundHasItsUprightProportions()
+    {
+        var (png, w, h) = PlanImages.Prepare(Photo(4800, 2400, 6));
+        Assert.Equal((PlanImages.MaxSide / 2, PlanImages.MaxSide), (w, h));
+        Assert.Equal("BRYG", Quadrants(png));
+
+        var (doc, editor) = NewDoc();
+        editor.AddBackgroundImage(Page(doc), Photo(400, 200, 6));
+        Assert.Equal((5000, 10000), (Page(doc).Elements[0].Width, Page(doc).Elements[0].Height));
+    }
+
+    [Fact]
+    public void AGreyscalePhotoIsTurnedToo()
+    {
+        var (_, w, h) = PlanImages.Prepare(Photo(64, 48, 6, SKColorType.Gray8));
+        Assert.Equal((48, 64), (w, h));
+    }
+
+    // ---- replacing the background
+
+    [Fact]
+    public void ReplacingTheBackgroundIsOneUndoStep()
+    {
+        var (doc, editor) = NewDoc();
+        editor.AddPlanElement(Page(doc), PlanElementKind.Wall, new Pt(0, 0), new Pt(3000, 0));
+        editor.AddBackgroundImage(Page(doc), Picture(400, 200));
+        var before = doc.Xml.ToString();
+
+        editor.AddBackgroundImage(Page(doc), Picture(100, 100));
+        Assert.Single(Page(doc).Elements, e => e.IsBackground);
+        Assert.Equal(10000, Page(doc).Elements[0].Height, 1);                       // the new, square one
+        var after = doc.Xml.ToString();
+
+        editor.Undo();
+        Assert.Equal(before, doc.Xml.ToString());
+        editor.Redo();
+        Assert.Equal(after, doc.Xml.ToString());
+    }
+
+    [Fact]
+    public void AReplacementThatCannotBeReadKeepsTheOldBackground()
+    {
+        var (doc, editor) = NewDoc();
+        editor.AddBackgroundImage(Page(doc), Picture(400, 200));
+        var before = doc.Xml.ToString();
+
+        Assert.Throws<InvalidDataException>(() => editor.AddBackgroundImage(Page(doc), [1, 2, 3, 4, 5]));
+
+        Assert.Equal(before, doc.Xml.ToString());
+    }
+
     [Fact]
     public void ABackgroundNeitherPrintsNorStretchesThePrintedArea()
     {

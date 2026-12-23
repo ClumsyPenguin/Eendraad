@@ -1,7 +1,6 @@
 using Eendraad.Core.Rendering.Symbols;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Eendraad.App.Controls;
 using Eendraad.Core.Rendering.Plan;
@@ -391,7 +390,6 @@ public partial class PlanTab : UserControl, IZoomTab
                 try { bytes = await PdfImport.ToImageAsync(bytes); }
                 catch (NotSupportedException) { _session.Say(Loc.T("PDF import is not available here: save the plan as PNG or JPG first.")); return; }
             }
-            if (Background(page) is { } old) Editor.DeletePlanElement(old);               // one background per page: a new one replaces it
             Editor.AddBackgroundImage(page, bytes);
             _session.Say(Loc.T("Background added. Set its scale next."));
         }
@@ -538,14 +536,20 @@ public partial class PlanTab : UserControl, IZoomTab
         var page = CurrentPage();
         if (Editor == null || page == null) return;
         var bytes = await PickImageAsync(Loc.T("Add figure (PNG)"));
-        if (bytes == null) return;
+        if (bytes != null) AddFigure(bytes);
+    }
+
+    /// <summary>Adds a picture (PNG or JPG) as a figure on the current page, processed like a background.</summary>
+    public void AddFigure(byte[] image)
+    {
+        var page = CurrentPage();
+        if (Editor == null || page == null) return;
         try
         {
-            using var ms = new MemoryStream(bytes);
-            var bmp = new Bitmap(ms);
+            var (png, w, h) = PlanImages.Prepare(image);
             // Fit within 900 mm on the longest side, keeping the aspect ratio.
-            double k = 900.0 / Math.Max(bmp.PixelSize.Width, bmp.PixelSize.Height);
-            Editor.AddFigure(page, bytes, new Pt(2000, 2000), bmp.PixelSize.Width * k, bmp.PixelSize.Height * k);
+            double k = 900.0 / Math.Max(w, h);
+            Editor.AddFigure(page, png, new Pt(2000, 2000), w * k, h * k);
         }
         catch (Exception ex) { _session.Say(Loc.T("Could not add figure: {0}", ex.Message)); }
     }
