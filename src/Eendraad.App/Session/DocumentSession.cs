@@ -86,7 +86,14 @@ public sealed class DocumentSession
         SelectionChanged?.Invoke();
     }
 
-    void OnEditorChanged() => Changed?.Invoke();
+    void OnEditorChanged()
+    {
+        // an edit or an undo can remove the selected node: nothing is selected then, so copy, paste and favorites have nothing stale to act on
+        var gone = SelectedNodeId != null && Editor!.Find(SelectedNodeId) == null;
+        if (gone) SelectedNodeId = null;
+        Changed?.Invoke();
+        if (gone) SelectionChanged?.Invoke();
+    }
 
     // ------------------------------------------------------------------ leaving and saving
 
@@ -109,9 +116,7 @@ public sealed class DocumentSession
         if (Editor == null) return false;
         if (Path == null) return await SaveAsAsync();
         // Keep a backup of the file as it was before the first overwrite.
-        var bak = Path + ".bak";
-        if (File.Exists(Path) && !File.Exists(bak)) File.Copy(Path, bak);
-        Editor.Save(Path);
+        if (!TryWrite(Path, backup: true)) return false;
         _recent.Add(Path);
         RecentChanged?.Invoke();
         Changed?.Invoke();
@@ -124,14 +129,30 @@ public sealed class DocumentSession
     {
         if (Editor == null) return false;
         path ??= await Prompts.PickSavePathAsync(Path == null ? "new.draad" : System.IO.Path.GetFileNameWithoutExtension(Path) + ".draad", "draad");
-        if (path == null) return false;
-        Editor.Save(path);
+        if (path == null || !TryWrite(path, backup: false)) return false;
         Path = path;
         _recent.Add(path);
         RecentChanged?.Invoke();
         Changed?.Invoke();
         await Prompts.FinishWriteAsync(path);
         return true;
+    }
+
+    /// <summary>Writes the document. A file that cannot be written is reported, and the document stays unsaved.</summary>
+    bool TryWrite(string path, bool backup)
+    {
+        try
+        {
+            var bak = path + ".bak";
+            if (backup && File.Exists(path) && !File.Exists(bak)) File.Copy(path, bak);
+            Editor!.Save(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say(Loc.T("Could not save: {0}", ex.Message));
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ selection, copy/paste, favorites

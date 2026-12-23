@@ -21,7 +21,9 @@ public partial class MainWindow : Window
 
         Closing += (_, e) =>
         {
-            if (_forceClose || !Main.IsDirty) return;
+            if (_forceClose) return;
+            Main.CommitPending();
+            if (!Main.IsDirty) return;
             e.Cancel = true;                       // must be decided now; the question is asked afterwards
             _ = CloseAfterConfirmAsync();
         };

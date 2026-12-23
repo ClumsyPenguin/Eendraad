@@ -148,6 +148,7 @@ public static partial class Loc
         ["Exported {0}"] = "{0} geëxporteerd",
         ["Export failed: {0}"] = "Exporteren mislukt: {0}",
         ["Failed: {0}"] = "Mislukt: {0}",
+        ["Could not save: {0}"] = "Opslaan mislukt: {0}",
         ["Copied."] = "Gekopieerd.",
         ["Favorite saved."] = "Favoriet bewaard.",
         ["Preview failed: {0}"] = "Voorbeeld mislukt: {0}",
