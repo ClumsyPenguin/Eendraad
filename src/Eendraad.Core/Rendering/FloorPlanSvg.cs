@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Eendraad.Core.Rendering.Plan;
 using Eendraad.Core.Rendering.Symbols;
 
 namespace Eendraad.Core.Rendering;
@@ -27,26 +28,30 @@ public static class FloorPlanSvg
             var b64 = Convert.ToBase64String(e.Image!);
             sb.AppendLine($"<image href=\"data:image/png;base64,{b64}\" x=\"{N(e.P1.X - e.Width / 2)}\" y=\"{N(e.P1.Y - e.Height / 2)}\" width=\"{N(e.Width)}\" height=\"{N(e.Height)}\" transform=\"rotate({N(e.AngleDeg)} {N(e.P1.X)} {N(e.P1.Y)})\" opacity=\"0.9\"/>");
         }
+        // walls first, so that doors and windows are never painted over by a wall drawn later
+        foreach (var w in page.Elements.Where(e => e.Kind == PlanElementKind.Wall))
+        {
+            var (start, end) = WallJoins.Corners(w, page.Elements);
+            var (a, b) = WallJoins.Extend(w, start / 2, end / 2);
+            sb.AppendLine(Line(a, b, w.Thickness, "#222"));
+        }
         foreach (var e in page.Elements)
             switch (e.Kind)
             {
-                case PlanElementKind.Wall:
-                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness, "#222"));
-                    break;
                 case PlanElementKind.Window:
                     sb.AppendLine(Line(e.P1, e.P2, e.Thickness, "#222"));
                     sb.AppendLine(Line(e.P1, e.P2, e.Thickness * 0.55, "white"));
                     sb.AppendLine(Line(e.P1, e.P2, 20, "#222"));
                     break;
                 case PlanElementKind.Door:
-                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness + 10, "white"));
+                    sb.AppendLine(Line(e.P1, e.P2, WallJoins.GapThickness(e, page.Elements) + 10, "white"));
                     sb.AppendLine(Door(e));
                     break;
                 case PlanElementKind.Stairs:
                     sb.AppendLine(Stairs(e));
                     break;
                 case PlanElementKind.GarageDoor:
-                    sb.AppendLine(Line(e.P1, e.P2, e.Thickness + 60, "white"));
+                    sb.AppendLine(Line(e.P1, e.P2, WallJoins.GapThickness(e, page.Elements) + 60, "white"));
                     sb.AppendLine(Line(e.P1, e.P2, 50, "#222"));
                     break;
             }

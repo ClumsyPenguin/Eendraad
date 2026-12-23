@@ -474,26 +474,32 @@ public sealed class FloorPlanView : Control
         // ordinary pictures such as furniture come after the areas
         foreach (var f in page.Elements.Where(f => f.Kind == PlanElementKind.Figure && f.Image != null && !f.IsBackground)) DrawFigure(f);
 
+        // walls first, so that doors and windows are never painted over by a wall drawn later
+        foreach (var w in page.Elements.Where(e => e.Kind == PlanElementKind.Wall))
+        {
+            var (start, end) = WallJoins.Corners(w, page.Elements);
+            var (p, q) = WallJoins.Extend(w, start / 2, end / 2);
+            ctx.DrawLine(new Pen(dark, w.Thickness), new Point(p.X, p.Y), new Point(q.X, q.Y));
+        }
         foreach (var e in page.Elements)
         {
             var a = new Point(e.P1.X, e.P1.Y); var b = new Point(e.P2.X, e.P2.Y);
             switch (e.Kind)
             {
-                case PlanElementKind.Wall: ctx.DrawLine(new Pen(dark, e.Thickness), a, b); break;
                 case PlanElementKind.Window:
                     ctx.DrawLine(new Pen(dark, e.Thickness), a, b);
                     ctx.DrawLine(new Pen(Brushes.White, e.Thickness * 0.55), a, b);
                     ctx.DrawLine(new Pen(dark, 20), a, b);
                     break;
                 case PlanElementKind.Door when e.DoorType == "Gat":
-                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
+                    ctx.DrawLine(new Pen(Brushes.White, WallJoins.GapThickness(e, page.Elements) + 10), a, b);
                     break;
                 case PlanElementKind.Door when FloorPlanSvg.DoorGeometry(e) is { } d:
-                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
+                    ctx.DrawLine(new Pen(Brushes.White, WallJoins.GapThickness(e, page.Elements) + 10), a, b);
                     ctx.DrawLine(new Pen(dark, 45, lineCap: PenLineCap.Round), new Point(d.OpenLeafStart.X, d.OpenLeafStart.Y), new Point(d.Free.X, d.Free.Y));
                     break;
                 case PlanElementKind.GarageDoor:
-                    ctx.DrawLine(new Pen(Brushes.White, e.Thickness + 10), a, b);
+                    ctx.DrawLine(new Pen(Brushes.White, WallJoins.GapThickness(e, page.Elements) + 10), a, b);
                     ctx.DrawLine(new Pen(dark, 50), a, b);
                     break;
                 case PlanElementKind.Stairs: DrawStairs(ctx, e, dark); break;
