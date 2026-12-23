@@ -10,7 +10,8 @@ using SkiaSharp;
 namespace Eendraad.App.Views.Tabs;
 
 /// <summary>
-/// Preview of the printed document (schema, situation plans, lists) with zoom, and dragging of labels.
+/// Preview of the printed document (schema and lists) with zoom, and dragging of labels. The situation plans are printed too,
+/// but are not shown here: the Floor plan tab is where they are seen and edited.
 /// A dragged label's position is stored in the document; double-click puts it back to automatic placement.
 /// </summary>
 public partial class SchemaTab : UserControl, IZoomTab
@@ -21,6 +22,8 @@ public partial class SchemaTab : UserControl, IZoomTab
     double _zoom;                       // 0 = fit to the window
     bool _building;
     List<PdfExport.PageSpec> _pages = [];
+    List<int> _numbers = [];            // each shown page's number in the printed document
+    int _total;                         // pages in the printed document, the ones not shown here included
     DocumentInfo? _info;
 
     List<LabelBox> _labels = [];
@@ -190,10 +193,14 @@ public partial class SchemaTab : UserControl, IZoomTab
     {
         if (_session.Editor is not { } editor) return;
         _info = DocumentInfo.Read(editor.Document);
-        _pages = Perf.Measure("    build pages", () => PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts()));
+        var printed = Perf.Measure("    build pages", () => PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts()));
+        var shown = printed.Select((page, i) => (page, number: i + 1)).Where(p => p.page.Type != PdfExport.SituationPlanType).ToList();
+        _pages = shown.Select(p => p.page).ToList();
+        _numbers = shown.Select(p => p.number).ToList();
+        _total = printed.Count;
         var keep = SchemaPageBox.SelectedIndex;
         _building = true;
-        SchemaPageBox.ItemsSource = _pages.Select((p, i) => $"{i + 1}. {p.Type}").ToList();
+        SchemaPageBox.ItemsSource = _pages.Select((p, i) => $"{_numbers[i]}. {p.Type}").ToList();
         SchemaPageBox.SelectedIndex = _pages.Count == 0 ? -1 : Math.Clamp(keep, 0, _pages.Count - 1);
         _building = false;
         Render();
@@ -208,7 +215,7 @@ public partial class SchemaTab : UserControl, IZoomTab
             var z = Zoom;
             _shownZoom = z;
             // Render at the size it is shown (with some headroom) so text stays sharp when zoomed in.
-            var png = Perf.Measure("    render png", () => PdfExport.RenderPng(_pages[i], i + 1, _pages.Count, _info, (float)Math.Clamp(z * 1.5, 1.5, 6)));
+            var png = Perf.Measure("    render png", () => PdfExport.RenderPng(_pages[i], _numbers[i], _total, _info, (float)Math.Clamp(z * 1.5, 1.5, 6)));
             SchemaImage.Source = Perf.Measure("    decode png", () => new Bitmap(new MemoryStream(png)));
             SchemaImage.Width = PageGeometry.W * z;
             SchemaImage.Height = PageGeometry.H * z;

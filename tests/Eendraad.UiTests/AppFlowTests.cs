@@ -122,11 +122,16 @@ public class AppFlowTests
     {
         var w = Ui.OpenApp(Ui.WriteSample(), tab: "Schema");
         var box = w.Find<ComboBox>("SchemaPageBox");
-        Assert.True(box.ItemCount >= 3);                       // schema, situation plan, circuit list at least
+        Assert.True(box.ItemCount >= 2);                       // schema and circuit list at least
         Assert.NotNull(w.Find<Image>("SchemaImage").Source);
         var items = box.Items.Cast<string>().ToList();
         Assert.Contains(items, i => i.Contains("Eendraadschema"));
-        Assert.Contains(items, i => i.Contains("Lijst Kringen"));
+        // The floor plan has its own tab. It is still printed, so the pages keep the numbers they have on paper.
+        Assert.DoesNotContain(items, i => i.Contains("Situatieschema"));
+        var printed = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false);
+        Assert.Contains(printed, p => p.Type == "Situatieschema");
+        var list = printed.FindIndex(p => p.Type == "Lijst Kringen") + 1;
+        Assert.Contains($"{list}. Lijst Kringen", items);
 
         w.SelectTab("Schema");
         var before = w.Screenshot("schema-before");
