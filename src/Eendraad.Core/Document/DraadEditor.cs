@@ -228,7 +228,8 @@ public sealed class DraadEditor
     /// <summary>
     /// Adds a picture (an architect's plan, a photo) as a background: under everything else, half transparent, locked, not printed.
     /// Any common image format is accepted; it is stored as PNG, scaled down when very large. Until the scale is set it is given a
-    /// size of <paramref name="longSideMm"/> on its longer side.
+    /// size of <paramref name="longSideMm"/> on its longer side. A page has one background: an earlier one is replaced, in the same
+    /// undo step. A picture that cannot be read changes nothing.
     /// </summary>
     public XElement AddBackgroundImage(PlanPage page, byte[] image, Pt? center = null, double longSideMm = 10000)
     {
@@ -240,7 +241,12 @@ public sealed class DraadEditor
             new XAttribute("Achtergrond", "Ja"), new XAttribute("Vergrendeld", "Ja"), new XAttribute("Dekking", "50"),
             new XAttribute("ImageAsBase64", Convert.ToBase64String(png)),
             PtEl("Center", center?.X ?? w * k / 2, center?.Y ?? h * k / 2));        // by default its top-left corner is the origin of the plan
-        Do(new AddNode(src, el, "GrondplanElementen", first: true));
+        var old = src.Element("GrondplanElementen")?.Elements("Figuur").Where(f => f.Attribute("Achtergrond")?.Value == "Ja").ToList() ?? [];
+        Batch(() =>
+        {
+            foreach (var f in old) Do(new RemoveNode(f));
+            Do(new AddNode(src, el, "GrondplanElementen", first: true));
+        });
         return el;
     }
 

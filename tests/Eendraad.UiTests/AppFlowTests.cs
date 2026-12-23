@@ -1472,6 +1472,87 @@ public class AppFlowTests
         Assert.Equal("Import image…", (string)w.Find<Button>("BgImportButton").Content!);
     }
 
+    // ---- importing pictures
+
+    [AvaloniaFact]
+    public async Task Background_ReplacingWithAFileThatCannotBeReadKeepsTheOldOne_AndAGoodOneIsOneUndoStep()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var tab = w.Descendants<PlanTab>().First();
+        await tab.ImportBackgroundAsync(TestPicture(400, 300));
+        Ui.Settle();
+        var old = Bg(w).Image!;
+
+        await tab.ImportBackgroundAsync("not a picture at all"u8.ToArray());
+        Ui.Settle();
+        Assert.Contains("PNG or JPG", w.Find<TextBlock>("Status").Text);
+        Assert.Equal(old, Bg(w).Image);
+
+        await tab.ImportBackgroundAsync(TestPicture(200, 200));
+        Ui.Settle();
+        Assert.NotEqual(old, Bg(w).Image);
+
+        w.Editor!.Undo();                                                                    // one step brings the old one back
+        Assert.Equal(old, Bg(w).Image);
+    }
+
+    [AvaloniaFact]
+    public void Figure_AnAddedPictureIsStoredAsAReducedPng_AndAFileThatIsNoneIsRefused()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var tab = w.Descendants<PlanTab>().First();
+        using var bmp = new SkiaSharp.SKBitmap(4000, 2000);
+        using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+
+        tab.AddFigure(img.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90).ToArray());
+        Ui.Settle();
+
+        var figure = Assert.Single(FloorPlanReader.Read(w.Editor!.Document).Pages[0].Elements, e => e.Kind == PlanElementKind.Figure);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, figure.Image!.Take(4));
+        using var stored = SkiaSharp.SKBitmap.Decode(figure.Image);
+        Assert.Equal((PlanImages.MaxSide, PlanImages.MaxSide / 2), (stored.Width, stored.Height));
+        Assert.Equal((900, 450), (figure.Width, figure.Height));
+
+        w.Editor.Undo();
+        tab.AddFigure("not a picture at all"u8.ToArray());
+        Assert.Contains("Could not add figure", w.Find<TextBlock>("Status").Text);
+        Assert.DoesNotContain(FloorPlanReader.Read(w.Editor.Document).Pages[0].Elements, e => e.Kind == PlanElementKind.Figure);
+    }
+
+    [AvaloniaFact]
+    public void Plan_APictureIsDecodedOnce_AndFreedWhenItIsReplacedOrRemoved()
+    {
+        var w = Ui.OpenApp(Ui.WriteSample());
+        w.SelectTab("Floor plan");
+        var plan = w.Find<FloorPlanView>("Plan");
+        void Draw() { Ui.Settle(); w.CaptureRenderedFrame()?.Dispose(); }
+        PlanPage Page() => FloorPlanReader.Read(w.Editor!.Document).Pages[0];
+
+        w.Editor!.AddBackgroundImage(Page(), TestPicture(400, 300));
+        Draw();
+        var first = Assert.Single(plan.CachedBitmaps);
+
+        for (var i = 0; i < 5; i++) { w.Editor.SetPlanElementAttribute(Bg(w), "Dekking", (20 + i).ToString()); Draw(); }     // each edit reads the plan again
+        Assert.Same(first, Assert.Single(plan.CachedBitmaps));
+
+        w.Editor.AddBackgroundImage(Page(), TestPicture(200, 200));
+        Draw();
+        var second = Assert.Single(plan.CachedBitmaps);
+        Assert.NotSame(first, second);
+        Assert.ThrowsAny<Exception>(() => first.PixelSize);                                   // disposed
+
+        w.Editor.DeletePlanElement(Bg(w));
+        Draw();
+        Assert.Empty(plan.CachedBitmaps);
+        Assert.ThrowsAny<Exception>(() => second.PixelSize);
+
+        w.Editor.Undo();                                                                     // and it comes back when the figure does
+        Draw();
+        Assert.Equal(200, Assert.Single(plan.CachedBitmaps).PixelSize.Width);
+    }
+
     // ---- plan first: create symbols on the plan, on a circuit
 
     static string BlankFile()
