@@ -79,3 +79,11 @@ Trikker has no node kind for these AREI symbols, so adding them would write file
 - breaker kinds `Schemerschakelaar`, `Contact`, `Draaischakelaar`, `Zekeringscheider`, `Noodstop`, `Drukknop` exist in Trikker's `AutomatischeSchakelaar.Type`
   but their drawing is unverified here (open Trikker and compare before drawing); the M/O tripping letters likewise (`MaximumstroomBeveiliging`,
   `NormaalGesloten`, `Selectief` are stored but their meaning on the page is unconfirmed).
+
+## Photo import (first slice)
+
+`eendraad import <photo|pdf>... <out.draad>` reads photos (or PDFs) of a distribution board with a vision model (Anthropic Messages API, `ANTHROPIC_API_KEY`) and writes a draft `.draad`: differentials, circuit breakers (name, rating, curve) and, when visible, cable type and section. Fields the model flags as uncertain get a "Check: ..." note. `--save-json` keeps the description; `eendraad import board.json out.draad` builds from a description without network. A breaker that feeds a subboard lists it under `feeds` (nested as deep as needed); it becomes a nameless breaker whose cable ends in the subboard's differential. Each circuit can list `points` (the numbered positions, each with the symbols stacked at it: sockets, switches and the lights on them, appliances, domotica boxes, inverter and panels); a symbol the format lacks becomes a note. Code: `src/Eendraad.Core/Import/`.
+
+The desktop app has *Import…* for the same thing: it asks before sending, takes the user's own key (kept in memory only), and shows the result beside the photo (`Import/BoardReview.cs`, `Views/Import/ImportPanel.cs`). Uncertain and missing values are confirmed or corrected there; what is left open becomes a note and a finding on the Checks tab.
+
+Next: import in the browser (needs a server that holds the key; never ship one), a second reading to catch mistakes the reader was sure about, the symbols hanging below a domotica box, reading floor plans (situation drawings with walls and labelled symbols), merging several pages into one board, photos of the rest of the installation, and recording the user's corrections (with consent) as training data for a local detector later. Photos go to a third party: keep it opt-in with a notice.

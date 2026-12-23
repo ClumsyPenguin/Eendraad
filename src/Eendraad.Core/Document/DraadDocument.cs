@@ -53,6 +53,12 @@ public sealed class DraadDocument
         // macOS and Linux would let the move replace a read-only file; refuse on every platform, as writing into it would
         if (File.Exists(target) && new FileInfo(target).IsReadOnly) throw new UnauthorizedAccessException($"'{target}' is read-only.");
         var temp = $"{target}.{Guid.NewGuid():N}.tmp";
+        try { using var probe = File.Create(temp); }
+        catch (UnauthorizedAccessException)
+        {
+            Xml.Save(target, SaveOptions.DisableFormatting);       // a folder that only allows changing existing files
+            return;
+        }
         try
         {
             Xml.Save(temp, SaveOptions.DisableFormatting);

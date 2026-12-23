@@ -9,6 +9,7 @@
       <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,4"/></Style></WrapPanel.Styles>
       <Button Name="NewButton">New</Button>
       <Button Name="OpenButton">Open…</Button>
+      <Button Name="ImportButton" ToolTip.Tip="Make a schema from a photo or PDF of a board or an old schema">Import…</Button>
       <ComboBox Name="RecentBox" Width="150" PlaceholderText="Recent…"/>
       <Button Name="SaveButton" IsEnabled="False" Classes="accent" ToolTip.Tip="Save (Ctrl/Cmd S)">Save</Button>
       <Button Name="SaveAsButton" IsEnabled="False" ToolTip.Tip="Save as (Ctrl/Cmd Shift S)">Save as…</Button>

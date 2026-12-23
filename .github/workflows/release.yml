@@ -24,8 +24,17 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: The tag must match the version in Directory.Build.props
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)"
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then echo "Tag $GITHUB_REF_NAME does not match version $VERSION"; exit 1; fi
+
       - name: Test
-        run: dotnet test --configuration Release
+        # not the whole solution: the browser project needs the wasm-tools workload (see ci.yml)
+        run: |
+          dotnet test tests/Eendraad.Tests --configuration Release
+          dotnet test tests/Eendraad.UiTests --configuration Release
 
       - name: Package (macOS app bundle)
         if: matrix.rid == 'osx-arm64'

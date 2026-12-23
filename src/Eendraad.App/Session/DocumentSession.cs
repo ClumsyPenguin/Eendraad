@@ -68,6 +68,9 @@ public sealed class DocumentSession
 
     public void New() => Attach(DraadDocument.CreateNew(), null);
 
+    /// <summary>Opens a document that the program made itself (an import): it has no file yet and counts as unsaved.</summary>
+    public void OpenUnsaved(DraadDocument document) { Attach(document, null); Editor!.MarkDirty(); }
+
     /// <summary>Opens an autosaved copy as an unsaved document that carries the name of the file it came from.</summary>
     public void Restore(string autosavePath, string? originalPath)
     {
@@ -115,12 +118,33 @@ public sealed class DocumentSession
     {
         if (Editor == null) return false;
         if (Path == null) return await SaveAsAsync();
-        // Keep a backup of the file as it was before the first overwrite.
-        if (!TryWrite(Path, backup: true)) return false;
-        _recent.Add(Path);
+        return await WriteAsync(Path, keepBackup: true);
+    }
+
+    /// <summary>Writes the document. When that fails the user is told why, the document stays unsaved and the result is false.</summary>
+    async Task<bool> WriteAsync(string path, bool keepBackup)
+    {
+        try
+        {
+            // Keep a backup of the file as it was before the first overwrite.
+            var bak = path + ".bak";
+            if (keepBackup && File.Exists(path) && !File.Exists(bak)) File.Copy(path, bak);
+            Editor!.Save(path);
+        }
+        catch (Exception ex) { Say(Loc.T("Could not save: {0}", ex.Message)); return false; }
+
+        Path = path;
+        try { _recent.Add(path); }
+        catch (Exception) { /* the document is safe; the list of recent files is not worth failing for */ }
         RecentChanged?.Invoke();
         Changed?.Invoke();
-        await Prompts.FinishWriteAsync(Path);
+        try { await Prompts.FinishWriteAsync(path); }
+        catch (Exception ex)
+        {
+            Editor.MarkDirty();                                     // the user did not get the file
+            Say(Loc.T("Could not save: {0}", ex.Message));
+            return false;
+        }
         return true;
     }
 
@@ -129,30 +153,8 @@ public sealed class DocumentSession
     {
         if (Editor == null) return false;
         path ??= await Prompts.PickSavePathAsync(Path == null ? "new.draad" : System.IO.Path.GetFileNameWithoutExtension(Path) + ".draad", "draad");
-        if (path == null || !TryWrite(path, backup: false)) return false;
-        Path = path;
-        _recent.Add(path);
-        RecentChanged?.Invoke();
-        Changed?.Invoke();
-        await Prompts.FinishWriteAsync(path);
-        return true;
-    }
-
-    /// <summary>Writes the document. A file that cannot be written is reported, and the document stays unsaved.</summary>
-    bool TryWrite(string path, bool backup)
-    {
-        try
-        {
-            var bak = path + ".bak";
-            if (backup && File.Exists(path) && !File.Exists(bak)) File.Copy(path, bak);
-            Editor!.Save(path);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Say(Loc.T("Could not save: {0}", ex.Message));
-            return false;
-        }
+        if (path == null) return false;
+        return await WriteAsync(path, keepBackup: false);
     }
 
     // ------------------------------------------------------------------ selection, copy/paste, favorites

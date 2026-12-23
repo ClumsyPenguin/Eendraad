@@ -67,7 +67,8 @@ public sealed class DraadEditor
             .FirstOrDefault(e => InDiagram(e) && !string.IsNullOrWhiteSpace(e.Attribute("NaamKring")?.Value));
         if (circuit?.Parent?.Parent is { Name.LocalName: "Verdeelbord" } holder) return holder.Attribute("Id")!.Value;
 
-        var differential = Document.Root.Descendants("AutomatischeSchakelaar").FirstOrDefault(e => InDiagram(e) && e.Attribute("VerliesStroomsterkte") != null);
+        var differential = Document.Root.Descendants("AutomatischeSchakelaar").FirstOrDefault(e => InDiagram(e)
+            && (e.Attribute("VerliesStroomsterkte") != null || !string.IsNullOrEmpty(e.Attribute("VerliesstroomschakelaarType")?.Value)));   // the sensitivity may still be unknown
         if (differential == null)
         {
             var start = Document.Root.Element("RootNodes")?.Elements("StartNode").FirstOrDefault() ?? throw new InvalidOperationException("The document has no start node.");

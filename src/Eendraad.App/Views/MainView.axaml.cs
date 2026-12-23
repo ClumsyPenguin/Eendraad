@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Eendraad.App.Dialogs;
+using Eendraad.App.Views.Import;
 using Eendraad.App.Views.Tabs;
+using Eendraad.Core.Import;
 using Eendraad.Core.Rendering.Schema;
 
 namespace Eendraad.App.Views;
@@ -73,6 +75,13 @@ public partial class MainView : UserControl
     {
         NewButton.Click += async (_, _) => { if (await _session.ConfirmCanLeaveAsync()) _session.New(); };
         OpenButton.Click += async (_, _) => await OpenAsync();
+        // the reader is called with the user's own key, which has no safe place in a web page
+        ImportButton.IsVisible = !OperatingSystem.IsBrowser();
+        ImportButton.Click += async (_, _) =>
+        {
+            try { if (await PickImportFilesAsync() is { Count: > 0 } files) await ImportAsync(files); }
+            catch (Exception ex) { _session.Say(Loc.T("Import failed: {0}", ex.Message)); }
+        };
         SaveButton.Click += async (_, _) => await _session.SaveAsync();
         SaveAsButton.Click += async (_, _) => await _session.SaveAsAsync();
         UndoButton.Click += (_, _) => _session.Editor?.Undo();
@@ -102,6 +111,56 @@ public partial class MainView : UserControl
     {
         if (!await _session.ConfirmCanLeaveAsync()) return;
         if (await _session.Prompts.PickOpenPathAsync() is { } path) _session.Load(path);
+    }
+
+    // ------------------------------------------------------------------ importing a board or an old schema
+
+    string _apiKey = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") ?? "";
+
+    /// <summary>Reads the photos; tests replace this so nothing is sent.</summary>
+    public BoardReader BoardReader { get; set; } = async (key, files, cancel) =>
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        return await new AnthropicBoardReader(http, key).ReadAsync(files.Select(f => (f.Bytes, f.MediaType)).ToList(), cancel);
+    };
+
+    async Task<List<ImportFile>> PickImportFilesAsync()
+    {
+        var picked = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = Loc.T("Choose photos or a PDF"), AllowMultiple = true,
+            FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType(Loc.T("Images and PDF")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.pdf"] }],
+        });
+        var files = new List<ImportFile>();
+        foreach (var file in picked)
+        {
+            await using var stream = await file.OpenReadAsync();
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            var bytes = memory.ToArray();
+            files.Add(await Task.Run(() => ImportFile.From(file.Name, bytes)));
+        }
+        return files;
+    }
+
+    /// <summary>Has the files read, lets the user compare the result with them, and opens what comes out as a new, unsaved document.</summary>
+    public async Task ImportAsync(IReadOnlyList<ImportFile> files)
+    {
+        if (!await _session.ConfirmCanLeaveAsync()) return;
+        var panel = new ImportPanel(files, _apiKey, BoardReader);
+        Overlay.Child = new Border
+        {
+            Background = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0x24, 0x24, 0x24)) : Avalonia.Media.Brushes.White,
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(20), Margin = new Thickness(24), Child = panel,
+        };
+        Overlay.IsVisible = true;
+        BoardDescription? board;
+        try { board = await panel.Result; }
+        finally { Overlay.IsVisible = false; Overlay.Child = null; _apiKey = panel.ApiKey; }
+        if (board == null) return;
+        _session.OpenUnsaved(BoardImporter.Build(board));
+        ShowTab("Schema");
+        _session.Say(Loc.T("Imported. Check the schema before you use it."));
     }
 
     async Task OpenRecentAsync(string file)
@@ -418,10 +477,13 @@ public partial class MainView : UserControl
 
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (Overlay.IsVisible) return;                                    // a question or an import is in front: the document must not change behind it
         var cmd = e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var typing = Focused is TextBox;
         if (_session.Editor != null && !cmd && e.Key is Key.Delete or Key.Back && !typing)
         {
+            // only on the plan itself: a symbol selected there earlier must not disappear while another tab is showing
+            if (TabId(Tabs.SelectedItem as TabItem) != "Floor plan") return;
             if (PlanTabView.PointerIsOver || PlanTabView.SelectedNode != null || PlanTabView.SelectedElement != null)
             {
                 PlanTabView.DeleteSelected(); e.Handled = true; return;

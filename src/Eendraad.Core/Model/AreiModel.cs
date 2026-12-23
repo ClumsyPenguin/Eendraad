@@ -34,6 +34,13 @@ public sealed class AreiBoard
 
     public DiagramNode? Differential { get; init; }
 
+    /// <summary>The closest differential above the circuits: this board's own, or the one above the circuit that feeds it. Null: none.</summary>
+    public DiagramNode? ProtectedBy { get; init; }
+
+    /// <summary>For a subboard: the circuit breaker that feeds it, and the letter of that circuit.</summary>
+    public DiagramNode? FedBy { get; init; }
+    public string FedByLetter { get; set; } = "";
+
     /// <summary>Cable text of the feeder (the cable above the differential), e.g. "XVB 3x10".</summary>
     public string Feeder { get; init; } = "";
 
@@ -105,38 +112,84 @@ public static class AreiBuilder
 
     static string A(DiagramNode n, string k) => n.Attributes.TryGetValue(k, out var v) ? v : "";
 
+    /// <summary>
+    /// True for a residual current device: a breaker with a sensitivity, or one without a circuit name that only states its
+    /// differential type (its sensitivity is not known yet, for example after an import).
+    /// </summary>
+    public static bool IsDifferential(DiagramNode n) =>
+        n.Kind == "AutomatischeSchakelaar"
+        && (A(n, "VerliesStroomsterkte").Length > 0 || (A(n, "VerliesstroomschakelaarType").Length > 0 && A(n, "NaamKring").Length == 0));
+
+    static bool IsCircuit(DiagramNode n) => n.Kind == "AutomatischeSchakelaar" && A(n, "NaamKring").Length > 0;
+
+    static bool HasBreakerBelow(DiagramNode n) =>
+        n.Children.Concat(n.Satellites).Any(c => IsDifferential(c) || IsCircuit(c) || HasBreakerBelow(c));
+
+    /// <summary>What is above a node: the closest differential, the circuit that feeds it, and the board its circuits go on (made when needed).</summary>
+    sealed class Scope(DiagramNode? differential, DiagramNode? fedBy)
+    {
+        public DiagramNode? Differential { get; } = differential;
+        public DiagramNode? FedBy { get; } = fedBy;
+        public AreiBoard? Board { get; set; }
+    }
+
+    /// <summary>
+    /// A symbol and everything connected after it, in document order: a switch with two lights gives all three. It ends at a board or
+    /// a breaker, because what is below that is drawn on a busbar of its own.
+    /// </summary>
+    static IEnumerable<DiagramNode> Chain(DiagramNode n)
+    {
+        yield return n;
+        if (n.Kind == "Verdeelbord" || IsDifferential(n) || IsCircuit(n)) yield break;
+        foreach (var next in n.Children.Where(c => c.Kind != "Nota").SelectMany(Chain)) yield return next;
+    }
+
     public static AreiDocument Build(IEnumerable<DiagramNode> roots, int poles = Poles)
     {
         var doc = new AreiDocument();
         var pending = new List<(AreiBoard Board, DiagramNode Breaker)>();
-        AreiBoard? current = null;
+        AreiBoard Add(AreiBoard board) { doc.Boards.Add(board); return board; }
 
-        void Walk(DiagramNode n, DiagramNode? parent, DiagramNode? meter)
+        // The scope says what is above a node. It is passed down, not remembered, so a circuit drawn after a differential (or after
+        // a subboard) is never counted as protected by it.
+        void Walk(DiagramNode n, DiagramNode? parent, DiagramNode? meter, Scope scope)
         {
             if (n.Kind == "Teller") meter = n;
-            if (n.Kind == "AutomatischeSchakelaar" && A(n, "VerliesStroomsterkte").Length > 0)
+            if (IsDifferential(n))
             {
-                current = new AreiBoard
+                scope = new Scope(n, scope.FedBy)
                 {
-                    Differential = n,
-                    Feeder = parent?.Kind == "Leiding" ? CableText(parent) : "",
-                    MeterAbove = meter != null,
-                    Meter = meter,
-                    FeederCable = parent?.Kind == "Leiding" ? parent : null,
-                    Poles = poles,
+                    Board = Add(new AreiBoard
+                    {
+                        Differential = n,
+                        ProtectedBy = n,
+                        FedBy = scope.FedBy,
+                        Feeder = parent?.Kind == "Leiding" ? CableText(parent) : "",
+                        MeterAbove = meter != null,
+                        Meter = meter,
+                        FeederCable = parent?.Kind == "Leiding" ? parent : null,
+                        Poles = poles,
+                    }),
                 };
-                doc.Boards.Add(current);
+                // a differential with a circuit name and nothing but that circuit below it is a combined device: also the circuit's breaker
+                if (A(n, "NaamKring").Length > 0 && !HasBreakerBelow(n))
+                {
+                    scope.Board.BoardNode = parent;
+                    pending.Add((scope.Board, n));
+                    return;
+                }
             }
-            else if (n.Kind == "AutomatischeSchakelaar" && A(n, "NaamKring").Length > 0)
+            else if (IsCircuit(n))
             {
-                if (current == null) { current = new AreiBoard { Poles = poles }; doc.Boards.Add(current); }
-                current.BoardNode ??= parent;
-                pending.Add((current, n));
-                return;
+                var board = scope.Board ??= Add(new AreiBoard { Poles = poles, ProtectedBy = scope.Differential, FedBy = scope.FedBy });
+                board.BoardNode ??= parent;
+                pending.Add((board, n));
+                scope = new Scope(scope.Differential, n);     // a subboard further down gets a busbar of its own
             }
-            foreach (var c in n.Children.Concat(n.Satellites)) Walk(c, n, meter);
+            foreach (var c in n.Children.Concat(n.Satellites)) Walk(c, n, meter, scope);
         }
-        foreach (var r in roots) Walk(r, null, null);
+        var top = new Scope(null, null);
+        foreach (var r in roots) Walk(r, null, null, top);
 
         // Letters: a fixed letter (VasteLetter) is kept; every other circuit takes the first free letter.
         var taken = new HashSet<string>(pending.Select(p => A(p.Breaker, "VasteLetter")).Where(l => l.Length > 0), StringComparer.OrdinalIgnoreCase);
@@ -154,6 +207,8 @@ public static class AreiBuilder
             }
             board.Circuits.Add(BuildCircuit(breaker, letter, doc, board.Poles));
         }
+        foreach (var board in doc.Boards)
+            board.FedByLetter = doc.Circuits.FirstOrDefault(c => ReferenceEquals(c.Breaker, board.FedBy))?.Letter ?? "";
         return doc;
     }
 
@@ -191,7 +246,7 @@ public static class AreiBuilder
         {
             // Meter, inverter and panels sit on the wire: one numbered point each (panels are unnumbered).
             var number = 0;
-            for (var n = breaker.Children.FirstOrDefault(x => x.Kind != "Nota"); n != null; n = n.Children.FirstOrDefault(x => x.Kind != "Nota"))
+            foreach (var n in breaker.Children.Where(x => x.Kind != "Nota").SelectMany(Chain))
             {
                 var label = NoteText(n);
                 var num = n.Kind == "Zonnepaneel" ? 0 : ++number;
@@ -202,14 +257,18 @@ public static class AreiBuilder
             return c;
         }
 
-        var rowsRoot = cable ?? breaker;
+        // every cable of the circuit counts, and so does what hangs on the breaker beside a cable
+        var rows = cable == null
+            ? breaker.Children
+            : breaker.Children.Where(x => x.Kind == "Leiding").SelectMany(x => x.Children)
+                .Concat(breaker.Children.Where(x => x.Kind is not ("Leiding" or "Nota"))).ToList();
         var pointNo = 0;
-        foreach (var row in rowsRoot.Children)
+        foreach (var row in rows)
         {
             if (row.Kind == "Nota") continue; // a bare note under the cable is a label, not a point
             var items = new List<AreiItem>();
             var label = "";
-            for (var n = row; n != null; n = n.Children.FirstOrDefault(x => x.Kind != "Nota"))
+            foreach (var n in Chain(row))
             {
                 var note = n.Satellites.Concat(n.Children).FirstOrDefault(x => x.Kind == "Nota");
                 var text = NoteText(n);
@@ -225,7 +284,7 @@ public static class AreiBuilder
             foreach (var it in items) if (it.Node.Id.Length > 0) doc.Refs[it.Node.Id] = new AreiRef(letter, pointNo, it.Label.Replace("\n", " "));
         }
         // Notes directly under the cable (e.g. "Bord garage") label the whole circuit end.
-        foreach (var note in rowsRoot.Children.Where(x => x.Kind == "Nota"))
+        foreach (var note in rows.Where(x => x.Kind == "Nota"))
         {
             var text = A(note, "Tekst").Replace("\\n", " ");
             c.Points.Add(new AreiPoint(++pointNo, [new AreiItem(note, text)], text));
