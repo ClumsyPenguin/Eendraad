@@ -196,6 +196,7 @@ public partial class SchemaTab : UserControl, IZoomTab
     public void Refresh()
     {
         if (_session.Editor is not { } editor) return;
+        SchemaNewCircuit.IsEnabled = true;
         _info = DocumentInfo.Read(editor.Document);
         var printed = Perf.Measure("    build pages", () => PdfExport.BuildPages(DiagramReader.Read(editor.Document), _info, FloorPlanReader.Read(editor.Document), _includeParts()));
         var shown = printed.Select((page, i) => (page, number: i + 1)).Where(p => ShowsLists ? p.page.Schema == null && p.page.Type != PdfExport.SituationPlanType : p.page.Schema != null).ToList();

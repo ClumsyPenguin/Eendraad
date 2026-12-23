@@ -20,7 +20,9 @@ public class AppFlowTests
         var path = Ui.WriteSample();
         var w = Ui.OpenApp(path);
         Assert.Contains(Path.GetFileName(path), w.Find<TextBlock>("Status").Text);
-        Assert.True(w.Find<Button>("PdfButton").IsEnabled);
+        Assert.True(w.Find<Button>("ExportButton").IsEnabled);
+        var menu = (MenuFlyout)w.Find<Button>("ExportButton").Flyout!;
+        Assert.Equal(["ExportPdf", "ExportExcel", "ExportSvg"], menu.Items.OfType<MenuItem>().Select(i => i.Name));
         Assert.False(w.Find<Button>("SaveButton").IsEnabled); // nothing changed yet
     }
 

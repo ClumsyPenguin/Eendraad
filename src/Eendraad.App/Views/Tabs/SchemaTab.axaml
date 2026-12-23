@@ -6,7 +6,7 @@
       <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,4"/><Setter Property="VerticalAlignment" Value="Center"/></Style></WrapPanel.Styles>
       <TextBlock VerticalAlignment="Center" Text="Page"/>
       <ComboBox Name="SchemaPageBox" Width="220"/>
-      <Button Name="SchemaNewCircuit">New circuit</Button>
+      <Button Name="SchemaNewCircuit" IsEnabled="False">New circuit</Button>
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button Name="SchemaZoomOut" ToolTip.Tip="Zoom out (Ctrl/Cmd −)">−</Button>
         <Button Name="SchemaZoomFit" ToolTip.Tip="Fit to window (Ctrl/Cmd 0)">Fit</Button>

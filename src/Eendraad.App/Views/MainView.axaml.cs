@@ -94,18 +94,37 @@ public partial class MainView : UserControl
             if (_loadingRecent || RecentBox.SelectedItem is not string file) return;
             _ = OpenRecentAsync(file);
         };
-        SvgButton.Click += async (_, _) => await ExportAsync("svg", "diagram", path => File.WriteAllText(path, SvgExport.Render(DiagramLayout.Layout(DiagramReader.Read(_session.Editor!.Document)))));
-        PdfButton.Click += async (_, _) => await ExportAsync("pdf", null, path =>
+        ExportButton.Flyout = BuildExportMenu();
+    }
+
+    /// <summary>One "Export" button: what to write is picked from its menu.</summary>
+    MenuFlyout BuildExportMenu()
+    {
+        MenuItem Item(string name, string text, Func<Task> export)
         {
-            var editor = _session.Editor!;
-            PdfExport.Write(path, DiagramReader.Read(editor.Document), BaseName(), DocumentInfo.Read(editor.Document),
-                FloorPlanReader.Read(editor.Document), DocumentTabView.IncludePartsList);
-        });
-        XlsxButton.Click += async (_, _) => await ExportAsync("xlsx", null, path =>
+            var item = new MenuItem { Name = name, Header = text };
+            item.Click += async (_, _) => await export();
+            return item;
+        }
+        return new MenuFlyout
         {
-            var editor = _session.Editor!;
-            Reports.WriteXlsx(path, DiagramReader.Read(editor.Document), DocumentInfo.Read(editor.Document).SortAlphabetically);
-        });
+            Items =
+            {
+                Item("ExportPdf", Loc.T("PDF, the printable document…"), () => ExportAsync("pdf", null, path =>
+                {
+                    var editor = _session.Editor!;
+                    PdfExport.Write(path, DiagramReader.Read(editor.Document), BaseName(), DocumentInfo.Read(editor.Document),
+                        FloorPlanReader.Read(editor.Document), DocumentTabView.IncludePartsList);
+                })),
+                Item("ExportExcel", Loc.T("Excel, the lists…"), () => ExportAsync("xlsx", null, path =>
+                {
+                    var editor = _session.Editor!;
+                    Reports.WriteXlsx(path, DiagramReader.Read(editor.Document), DocumentInfo.Read(editor.Document).SortAlphabetically);
+                })),
+                Item("ExportSvg", Loc.T("SVG, the diagram as a drawing…"), () => ExportAsync("svg", "diagram",
+                    path => File.WriteAllText(path, SvgExport.Render(DiagramLayout.Layout(DiagramReader.Read(_session.Editor!.Document)))))),
+            },
+        };
     }
 
     string BaseName() => _session.Path == null ? "untitled" : Path.GetFileNameWithoutExtension(_session.Path);
@@ -319,6 +338,7 @@ public partial class MainView : UserControl
             PlanTabView.Relocalize();
             DocumentTabView.Relocalize();
             SettingsButton.Flyout = BuildSettingsFlyout();
+            ExportButton.Flyout = BuildExportMenu();
             RefreshAll();
             Translator.Apply(this);
             UpdateTitle();
@@ -432,7 +452,7 @@ public partial class MainView : UserControl
         UndoButton.IsEnabled = editor.CanUndo;
         RedoButton.IsEnabled = editor.CanRedo;
         SaveButton.IsEnabled = editor.Dirty;
-        SaveAsButton.IsEnabled = SvgButton.IsEnabled = PdfButton.IsEnabled = XlsxButton.IsEnabled = true;
+        SaveAsButton.IsEnabled = ExportButton.IsEnabled = true;
         var star = editor.Dirty ? " *" : "";
         Status.Text = $"{_session.Name}{star} — " + Loc.T("{0} nodes", CountNodes(DiagramReader.Read(editor.Document)));
         UpdateTitle();
