@@ -39,13 +39,16 @@ internal static class PaletteBuilder
     /// <summary>A full-width row: picture on the left, name on the right.</summary>
     public static Button LabelledButton(string name, string text, byte[] png, double imageWidth, double imageHeight, Action click)
     {
-        var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
+        // a grid, not a horizontal stack: the name gets the width that is left and wraps in it (Dutch names are long)
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
         row.Children.Add(Picture(png, imageWidth, imageHeight));
-        row.Children.Add(new TextBlock { Text = text, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        var label = new TextBlock { Text = text, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        Grid.SetColumn(label, 1);
+        row.Children.Add(label);
         var button = new Button
         {
             Name = name, Content = row, Padding = new Avalonia.Thickness(4, 2),
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
         };
         button.Click += (_, _) => click();
         return button;

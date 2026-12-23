@@ -27,7 +27,7 @@
 
           <!-- adding below the selected node: only on the schema tab -->
           <StackPanel Name="AddSection" Spacing="6">
-            <TextBlock Text="Add below the selected node" FontWeight="Bold"/>
+            <TextBlock Text="Add below the selected node" FontWeight="Bold" TextWrapping="Wrap"/>
             <TextBlock Name="AddHint" Text="Select a node to add symbols below it." Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
             <TextBox Name="SymbolSearch" PlaceholderText="Search symbols…"/>
             <StackPanel Name="SymbolGroups" Spacing="2"/>

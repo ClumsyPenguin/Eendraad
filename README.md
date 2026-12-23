@@ -39,7 +39,7 @@ Pages on a tablet with an Apple Pencil work too.
 
 ## Features
 - **Schema:** AREI-style eendraadschema: a busbar per differential, lettered circuits with breaker rating,
-  cable type, numbered points, symbols and room labels, plus a frame and title block. The preview tab is the printed page, and
+  cable type, numbered points, symbols and room labels, plus a frame and title block. The Eendraadschema tab is the printed page, and
   everything it draws can be clicked and edited right there. Cables show their conductor count and how they are laid.
 - **Symbols:** over sixty variants after the AREI conventions (sockets, switches, lights, push buttons and sounders, boxes, heaters, boilers,
   appliances, locks, sensors), picked from a searchable palette or dragged onto the plan.
@@ -49,7 +49,7 @@ Pages on a tablet with an Apple Pencil work too.
 - **Document:** installer, client, site, inspection body, paper size (A4/A3), circuit-list sorting; a Checks tab with drafting hints
   (cable section vs breaker, missing differential, missing identification). The hints are not a compliance verdict.
 - **Export:** PDF in the layout of a keuring document (schema pages, situation plans labelled with circuit letter and point number,
-  circuit list, parts list), Excel (circuits and parts) and SVG.
+  circuit list, parts list), Excel (circuits and parts) and SVG, all from one *Export* button.
 - **Comfortable to use:** undo and redo for every edit, copy and paste, favourites, recent files, zoom everywhere, light and dark theme,
   Dutch and English interface. Saving keeps a `.bak` of the original and preserves XML it does not understand.
 - **Everywhere:** one codebase for Windows, macOS, Linux, the browser (AOT build) and a command line tool.
