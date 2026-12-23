@@ -1506,6 +1506,16 @@ public class AppFlowTests
         Assert.Equal(palette, ((Control)w.Find<StackPanel>("Palette").FindAncestorOfType<ScrollViewer>()!.Parent!).Bounds.Width);
         w.SelectTab("Schema");
         Assert.Equal(planTop, Top(w.Find<ScrollViewer>("SchemaScroll")));   // both drawings start at the same height
+        foreach (var width in new[] { 1150, 1600 })                        // whatever the window, and the fonts of the platform
+        {
+            w.Width = width; Ui.Settle();
+            var schemaTop = Top(w.Find<ScrollViewer>("SchemaScroll"));
+            w.SelectTab("Floor plan");
+            Assert.Equal(schemaTop, Top(w.Find<ScrollViewer>("PlanScroll")));
+            w.SelectTab("Schema");
+        }
+        w.Width = 1300; Ui.Settle();
+        drawing = w.Find<ScrollViewer>("SchemaScroll").CenterIn(w).X;
         Assert.True(X("SelTitle") > drawing);
 
         w.SelectTab("Floor plan");                                  // there the panel is as it was, on the right

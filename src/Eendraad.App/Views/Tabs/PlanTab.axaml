@@ -3,27 +3,28 @@
              xmlns:controls="using:Eendraad.App.Controls"
              x:Class="Eendraad.App.Views.Tabs.PlanTab">
   <DockPanel>
-    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
+    <!-- page and zoom, in the same place on both drawing tabs; what only this tab does goes on the row below, so neither pushes the other around -->
+    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,4,4,0">
       <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,4"/><Setter Property="VerticalAlignment" Value="Center"/></Style></WrapPanel.Styles>
-      <!-- pages -->
       <TextBlock Text="Page"/>
       <ComboBox Name="PageBox" Width="180"/>
-      <Button Name="AddPageButton">+ Page</Button>
-      <Button Name="DelPageButton">− Page</Button>
       <Border Width="1" Height="24" Background="#40808080" Margin="4,0,12,4"/>
-      <!-- what to do with the selection -->
-      <Button Name="RotateButton" IsEnabled="False">Rotate 90°</Button>
-      <Button Name="PlanDeleteButton" IsEnabled="False">Delete on plan</Button>
-      <Border Width="1" Height="24" Background="#40808080" Margin="4,0,12,4"/>
-      <Button Name="FigureButton">Add figure…</Button>
-      <Border Width="1" Height="24" Background="#40808080" Margin="4,0,12,4"/>
-      <!-- view -->
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button Name="PlanZoomOut" ToolTip.Tip="Zoom out (Ctrl/Cmd −)">−</Button>
         <Button Name="PlanZoomFit" ToolTip.Tip="Fit to window (Ctrl/Cmd 0)">Fit</Button>
         <Button Name="PlanZoomIn" ToolTip.Tip="Zoom in (Ctrl/Cmd +)">+</Button>
         <TextBlock Name="PlanZoomLabel" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" Opacity="0.7"/>
       </StackPanel>
+    </WrapPanel>
+    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,0">
+      <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,4"/><Setter Property="VerticalAlignment" Value="Center"/></Style></WrapPanel.Styles>
+      <Button Name="AddPageButton">+ Page</Button>
+      <Button Name="DelPageButton">− Page</Button>
+      <Border Width="1" Height="24" Background="#40808080" Margin="4,0,12,4"/>
+      <Button Name="RotateButton" IsEnabled="False">Rotate 90°</Button>
+      <Button Name="PlanDeleteButton" IsEnabled="False">Delete on plan</Button>
+      <Border Width="1" Height="24" Background="#40808080" Margin="4,0,12,4"/>
+      <Button Name="FigureButton">Add figure…</Button>
     </WrapPanel>
     <TextBlock DockPanel.Dock="Top" Margin="6,0,6,6" TextTrimming="CharacterEllipsis" Name="PlanHint" Opacity="0.7"/>
     <Border DockPanel.Dock="Left" Width="262" BorderThickness="0,0,1,0" BorderBrush="Gray">
