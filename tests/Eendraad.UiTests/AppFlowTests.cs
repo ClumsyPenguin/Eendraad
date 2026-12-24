@@ -388,6 +388,46 @@ public class AppFlowTests
         }
     }
 
+    /// <summary>Opt-in like the README images: the screens on the landing page. A smaller window than the README's, so the text
+    /// is still readable once the page scales the picture down.</summary>
+    [AvaloniaFact]
+    public void GenerateSiteScreenshots()
+    {
+        if (Environment.GetEnvironmentVariable("EENDRAAD_SCREENSHOTS") != "1") return;
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Eendraad.slnx"))) dir = dir.Parent;
+        var target = Path.Combine(dir!.FullName, "docs", "site", "img");
+        void Save(MainWindow window, string name) => File.Copy(window.Screenshot("site-" + name), Path.Combine(target, name + ".png"), overwrite: true);
+        MainWindow Open(string file) => Ui.OpenApp(file, width: 1100, height: 700);
+
+        var w = Open(Ui.WriteDemo());
+        Save(w, "schema");
+        var spec = PdfExport.BuildPages(DiagramReader.Read(w.Editor!.Document), DocumentInfo.Read(w.Editor.Document), FloorPlanReader.Read(w.Editor.Document), false).First(p => p.Schema != null);
+        var box = PdfExport.ItemBoxes(spec).First(i => i.NodeId == "c1");
+        var img = w.Find<Image>("SchemaImage"); var z = img.Width / PageGeometry.W;
+        w.Click(img.PointIn(new Avalonia.Point(box.Rect.MidX * z, box.Rect.MidY * z), w));
+        Save(w, "schema-selected");
+        w.SelectTab("Document");
+        Save(w, "document");
+        w.SelectTab("Floor plan");
+        Save(w, "floor-plan");
+
+        var sketch = Open(BlankFile());
+        sketch.SelectTab("Floor plan");
+        var plan = sketch.Find<FloorPlanView>("Plan");
+        Pt[] corners = [new(1000, 1000), new(9000, 1000), new(9000, 6000), new(1000, 6000)];
+        for (var i = 0; i < corners.Length; i++)
+            sketch.Editor!.AddPlanElement(FloorPlanReader.Read(sketch.Editor.Document).Pages[0], PlanElementKind.Wall, corners[i], corners[(i + 1) % corners.Length]);
+        plan.DropPayload("sym:" + SymbolIndex("Socket x2"), plan.ToControl(2000, 1600));
+        plan.DropPayload("sym:" + SymbolIndex("Socket"), plan.ToControl(8200, 3500));
+        sketch.Click(sketch.Find<Button>("PlanNewCircuitButton"));
+        sketch.TypeInto(sketch.Find<TextBox>("PlanCircuitName"), "Verlichting", leaveTo: sketch.Find<TextBlock>("PlanHint"));
+        sketch.Click(sketch.Find<Button>("PlanCircuitAdd"));
+        plan.DropPayload("sym:" + SymbolIndex("Light point"), plan.ToControl(5000, 3500));
+        plan.DropPayload("sym:" + SymbolIndex("Switch"), plan.ToControl(1600, 5300));
+        Save(sketch, "plan-first");
+    }
+
     [AvaloniaFact]
     public void FloorPlanZoomsAndDraggingStillWorksAfterwards()
     {

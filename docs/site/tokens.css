@@ -40,13 +40,18 @@
   --color-rule-2: oklch(93% 0.02 240 / 0.32);
   --color-grid: oklch(97% 0.01 240 / 0.09);
   --color-grid-2: oklch(97% 0.01 240 / 0.2);
-  --color-accent: oklch(97% 0.012 240);
-  --color-accent-ink: oklch(33% 0.105 256);
+  /* amber means one thing only: start the app. Nothing else on the page may use it. */
+  --color-accent: oklch(84% 0.155 82);
+  --color-accent-hover: oklch(89% 0.13 86);
+  --color-accent-ink: oklch(27% 0.08 258);
   --color-focus: oklch(97% 0.012 240);
 
   --font-display: "Chakra Petch", ui-sans-serif, sans-serif;
   --font-body: "IBM Plex Sans", ui-sans-serif, sans-serif;
   --font-outlier: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* two-part shadow in the paper's own hue: lifts a screen or table off the sheet without a border */
+  --shadow: 0 1px 3px oklch(16% 0.07 258 / 0.45), 0 16px 40px oklch(16% 0.07 258 / 0.4);
 
   --radius: 0;
   --rule-hair: 1px;

@@ -24,11 +24,11 @@
   <nav class="nav" aria-label="Main">
     <a class="brand" href="#top">Eendraad</a>
     <ul>
-      <li><a href="#platforms">Where it runs</a></li>
       <li><a href="#moments">What it does</a></li>
+      <li><a href="#platforms">Where it runs</a></li>
       <li><a href="https://github.com/ClumsyPenguin/Eendraad">Source</a></li>
     </ul>
-    <a class="btn secondary" href="./app/">Open the demo</a>
+    <a class="btn secondary" href="./app/">Jump right into it</a>
   </nav>
 </div>
 
@@ -36,41 +36,25 @@
 <section class="hero" id="top">
   <div class="wrap">
     <div>
-      <h1>Draw the schema, then the plan.</h1>
+      <h1>Draw it once. The paperwork follows.</h1>
       <p class="lead">An open editor for Belgian single-line schemas and floor plans.</p>
       <div class="actions">
-        <a class="btn primary" href="./app/">Open the demo</a>
-        <a class="btn secondary" href="https://github.com/ClumsyPenguin/Eendraad">Read the source</a>
+        <a class="btn primary" href="./app/">Jump right into it</a>
+        <a class="quiet" href="https://github.com/ClumsyPenguin/Eendraad">Read the source</a>
       </div>
+      <p class="small muted note">Free and open source. Runs in your browser, nothing to install.</p>
     </div>
     <figure class="plate">
-      <div class="art"><img src="img/schema.png" width="1300" height="800" alt="The Eendraad window: a printed single-line schema page with a side panel of symbols and properties."></div>
-      <figcaption><span class="fig mono">Fig. 1</span><span>The schema page with its symbols and properties panel.</span></figcaption>
+      <div class="art"><img src="img/schema.png" width="1100" height="700" alt="The Eendraad window: a single-line schema page with the symbol palette beside it."></div>
+      <figcaption><span class="fig mono">Fig. 1</span><span>The schema page with its symbol palette.</span></figcaption>
     </figure>
-  </div>
-</section>
-
-<section id="platforms" class="band-2">
-  <div class="wrap">
-    <div class="head">
-      <div class="row"><h2>Where it runs</h2><span class="no mono">01</span></div>
-      <p>One program for the desk, one for the van. The browser version works on an iPad with an Apple Pencil, and is meant for a tablet or larger.</p>
-    </div>
-    <table>
-      <thead><tr><th scope="col">Form</th><th scope="col">What you need</th><th scope="col">Good for</th></tr></thead>
-      <tbody>
-        <tr><th scope="row"><span class="no mono">01</span><span class="form">Desktop</span></th><td data-label="What you need">Windows, macOS or Linux</td><td data-label="Good for">Full documents, PDF import, exports to PDF, SVG and Excel</td></tr>
-        <tr><th scope="row"><span class="no mono">02</span><span class="form">Browser</span></th><td data-label="What you need">A current browser, nothing to install</td><td data-label="Good for">Trying it out, sketching on a tablet, keeping working files in the browser</td></tr>
-        <tr><th scope="row"><span class="no mono">03</span><span class="form">Command line</span></th><td data-label="What you need">.NET</td><td data-label="Good for">Exporting and checking files in a script</td></tr>
-      </tbody>
-    </table>
   </div>
 </section>
 
 <section id="moments">
   <div class="wrap">
     <div class="head">
-      <div class="row"><h2>What it does</h2><span class="no mono">02</span></div>
+      <div class="row"><h2>What it does</h2><span class="no mono">01</span></div>
     </div>
     <div class="moment">
       <div>
@@ -78,7 +62,7 @@
         <p>Click any symbol, cable, breaker or label on the schema to change it. Add circuits and symbols from a palette next to it.</p>
       </div>
       <figure class="plate">
-        <div class="art"><img src="img/schema-selected.png" width="1300" height="800" loading="lazy" alt="A socket selected on the schema, with its properties in the side panel."></div>
+        <div class="art"><img src="img/schema-selected.png" width="1100" height="700" loading="lazy" alt="A socket selected on the schema, with its properties in the side panel."></div>
         <figcaption><span class="fig mono">Fig. 2</span><span>A socket selected on the schema.</span></figcaption>
       </figure>
     </div>
@@ -88,18 +72,18 @@
         <p>Place the symbols of a circuit on a floor plan, or import the architect’s PDF, set its scale and draw over it. Symbols not yet placed wait in a list.</p>
       </div>
       <figure class="plate">
-        <div class="art"><img src="img/plan-first.png" width="1300" height="800" loading="lazy" alt="A floor plan with symbols placed on a drawn room and a list of symbols not yet on the plan."></div>
-        <figcaption><span class="fig mono">Fig. 3</span><span>Symbols placed in a room, the rest waiting in a list.</span></figcaption>
+        <div class="art"><img src="img/plan-first.png" width="1100" height="700" loading="lazy" alt="A floor plan with a drawn room, symbols placed in it and the circuit they are added to."></div>
+        <figcaption><span class="fig mono">Fig. 3</span><span>Symbols placed in a room, added to the lighting circuit.</span></figcaption>
       </figure>
     </div>
     <div class="moment">
       <div>
-        <h3>The paperwork follows the drawing</h3>
+        <h3>Lists and exports build themselves</h3>
         <p>The title block, circuit list and parts list are built from the same drawing. Export them to PDF or Excel, and let the checks flag what looks wrong.</p>
       </div>
       <figure class="plate">
-        <div class="art"><img src="img/document.png" width="1300" height="800" loading="lazy" alt="The Document tab with title block fields, the circuit list and export options."></div>
-        <figcaption><span class="fig mono">Fig. 4</span><span>The Document tab: title block, circuit list, exports.</span></figcaption>
+        <div class="art"><img src="img/document.png" width="1100" height="700" loading="lazy" alt="The Document tab with print settings and the title block fields."></div>
+        <figcaption><span class="fig mono">Fig. 4</span><span>The Document tab: print settings and title block.</span></figcaption>
       </figure>
     </div>
     <div class="moment moment--tall">
@@ -115,18 +99,35 @@
   </div>
 </section>
 
+<section id="platforms" class="band-2">
+  <div class="wrap">
+    <div class="head">
+      <div class="row"><h2>Where it runs</h2><span class="no mono">02</span></div>
+      <p>One program for the desk, one for the van. The browser version works on an iPad with an Apple Pencil, and is meant for a tablet or larger.</p>
+    </div>
+    <table>
+      <thead><tr><th scope="col">Form</th><th scope="col">What you need</th><th scope="col">Good for</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><span class="no mono">01</span><span class="form">Desktop</span></th><td data-label="What you need">Windows, macOS or Linux</td><td data-label="Good for">Full documents, PDF import, exports to PDF, SVG and Excel</td></tr>
+        <tr><th scope="row"><span class="no mono">02</span><span class="form">Browser</span></th><td data-label="What you need">A current browser, nothing to install</td><td data-label="Good for">Trying it out, sketching on a tablet, keeping working files in the browser</td></tr>
+        <tr><th scope="row"><span class="no mono">03</span><span class="form">Command line</span></th><td data-label="What you need">.NET</td><td data-label="Good for">Exporting and checking files in a script</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section class="close">
   <div class="wrap">
     <div>
       <h2>Try it in a minute</h2>
-      <p class="lead muted">The demo keeps your files in your own browser. Nothing is uploaded.</p>
+      <p class="lead muted">Your files stay in your own browser. Nothing is uploaded.</p>
       <div class="actions">
-        <a class="btn primary" href="./app/">Open the demo</a>
-        <a class="btn secondary" href="https://github.com/ClumsyPenguin/Eendraad">Source on GitHub</a>
+        <a class="btn primary" href="./app/">Jump right into it</a>
+        <a class="quiet" href="https://github.com/ClumsyPenguin/Eendraad">Source on GitHub</a>
       </div>
     </div>
     <figure class="plate">
-      <div class="art"><img src="img/floor-plan.png" width="1300" height="800" loading="lazy" alt="The Floor plan tab with a drawn room, symbols placed on it and the palette beside it."></div>
+      <div class="art"><img src="img/floor-plan.png" width="1100" height="700" loading="lazy" alt="The Floor plan tab with a drawn room, symbols placed on it and the palette beside it."></div>
       <figcaption><span class="fig mono">Fig. 6</span><span>The Floor plan tab with its palette.</span></figcaption>
     </figure>
   </div>

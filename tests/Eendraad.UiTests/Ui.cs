@@ -88,9 +88,9 @@ public static class Ui
         return path;
     }
 
-    public static MainWindow OpenApp(string? file = null, string tab = "Schema")
+    public static MainWindow OpenApp(string? file = null, string tab = "Schema", double width = 1300, double height = 800)
     {
-        var w = new MainWindow { Width = 1300, Height = 800 };
+        var w = new MainWindow { Width = width, Height = height };
         w.Show();
         if (file != null) w.OpenFile(file);
         Settle();
